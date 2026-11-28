@@ -3,6 +3,19 @@ export type WindowStyleType = 'rect' | 'arch';
 export type StreetSide = 'north' | 'south' | 'east' | 'west';
 export type WallAppearance = Partial<Pick<View3DSettings, "wallColor" | "wallMaterial" | "wallPatternScale" | "wallRoughness">>;
 export interface View3DSettings {
+  showStreetMarkings?: boolean;
+  showStreetCurbs?: boolean;
+  showStreetTrees?: boolean;
+  showStreetLights?: boolean;
+  showStreetGreenery?: boolean;
+
+  stairColor?: string;
+  stairLandingColor?: string;
+  stairLandingThickness?: number;
+  stairRailing?: 'none' | 'metal' | 'glass';
+  stairRailingSide?: 'left' | 'right' | 'both';
+  stairRailingHeight?: number;
+  stairRailingColor?: string;
   windowFrameWidth?: number;
   windowGrille?: "none" | "vertical" | "grid";
   windowGrilleColor?: string;
