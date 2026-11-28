@@ -506,5 +506,12 @@ export const SlabsSection: React.FC<SectionProps> = ({settings, update}) => (
     <ToggleRow label="إظهار الأسقف" checked={settings.showSlab} onChange={v => update({showSlab:v})} />
     <SliderRow label="سماكة السقف (م)" value={settings.slabThickness} min={0.05} max={1} step={0.01} display={String(settings.slabThickness)} onChange={v => update({slabThickness:v})} />
     <ColorPicker label="لون السقف" value={settings.slabColor} onChange={v => update({slabColor:v})} />
+    <ButtonGroup label="تشطيب حافة السقف" selected={settings.slabEdgeStyle ?? 'stone'} options={[{value:'stone',label:'حجر متناوب'},{value:'smooth',label:'مصمت'},{value:'none',label:'بدون'}]} onChange={v=>update({slabEdgeStyle:v})}/>
+    <ColorPicker label="لون الحافة" value={settings.slabBorderColor} onChange={v=>update({slabBorderColor:v})}/>
+    <ButtonGroup label="درابزين البروزات المكشوفة" selected={settings.balconyRailing ?? 'none'} options={[{value:'none',label:'بدون'},{value:'metal',label:'معدني'},{value:'glass',label:'زجاجي'},{value:'solid',label:'مصمت'}]} onChange={v=>update({balconyRailing:v})}/>
+    {(settings.balconyRailing ?? 'none') !== 'none' && <>
+      <SliderRow label="ارتفاع الدرابزين (م)" value={settings.balconyRailingHeight ?? 1.1} min={0.8} max={1.5} step={0.05} display={String(settings.balconyRailingHeight ?? 1.1)} onChange={v=>update({balconyRailingHeight:v})}/>
+      <ColorPicker label="لون الدرابزين" value={settings.balconyRailingColor ?? '#526575'} onChange={v=>update({balconyRailingColor:v})}/>
+    </>}
   </SectionShell>
 );

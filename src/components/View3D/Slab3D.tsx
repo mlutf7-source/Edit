@@ -17,6 +17,11 @@ interface Props {
   thickness?: number;
   slabColor?: string;
   bottomColor?: string;
+  edgeStyle?: 'stone' | 'smooth' | 'none';
+  edgeColor?: string;
+  railing?: 'none' | 'metal' | 'glass' | 'solid';
+  railingHeight?: number;
+  railingColor?: string;
   showLight?: boolean;
   lightColor?: string;
   lightIntensity?: number;
@@ -75,6 +80,8 @@ export const Slab3D: React.FC<Props> = ({
   thickness = 0.30,
   slabColor = '#d9d4c8',
   bottomColor = DEFAULT_BOTTOM_COLOR,
+  edgeStyle = 'stone', edgeColor = STONE_PROUD_COLOR,
+  railing = 'none', railingHeight = 1.1, railingColor = '#526575',
   showLight = false,
   lightColor = '#FFE6A8',
   lightIntensity = 2.5,
@@ -117,6 +124,7 @@ export const Slab3D: React.FC<Props> = ({
     [walls, aboveWalls, roundedCorners]
   );
 
+  const upper = React.useMemo(() => extractAllBuildingFootprints(aboveWalls), [aboveWalls]);
   if (!footprints || footprints.length === 0) return null;
 
   const extrudeSettings = {
@@ -190,7 +198,7 @@ export const Slab3D: React.FC<Props> = ({
             </mesh>
 
             {/* 2) نمط الحجر المتناوب */}
-            {allStones.map(({ edge, stone, idx }) => {
+            {edgeStyle === 'stone' && allStones.map(({ edge, stone, idx }) => {
               const offsetX = Math.cos(edge.angle) * stone.offsetAlong;
               const offsetZ = -Math.sin(edge.angle) * stone.offsetAlong;
               return (
@@ -206,7 +214,7 @@ export const Slab3D: React.FC<Props> = ({
                 >
                   <boxGeometry args={[stone.segLen, thickness, stone.depth]} />
                   <meshStandardMaterial
-                    color={stone.color}
+                    color={stone.color === STONE_PROUD_COLOR ? edgeColor : new THREE.Color(edgeColor).multiplyScalar(0.82)}
                     roughness={0.35}
                     metalness={0.1}
                   />
@@ -214,9 +222,35 @@ export const Slab3D: React.FC<Props> = ({
               );
             })}
 
+            {edgeStyle === 'smooth' && edges.map((edge,i)=>(
+              <mesh key={`edge-${i}`} position={[edge.midX+edge.outX*0.009,borderY,edge.midZ+edge.outZ*0.009]} rotation={[0,edge.angle,0]}>
+                <boxGeometry args={[edge.len,thickness,0.02]}/><meshStandardMaterial color={edgeColor}/>
+              </mesh>
+            ))}
+            {/* Only exposed edges of intermediate slabs; never automatically enclose the roof. */}
+            {railing !== 'none' && upper.length > 0 && edges.map((edge,i)=>{
+              const dx=Math.cos(edge.angle), dz=-Math.sin(edge.angle);
+              const covered=(t:number)=>upper.some(f=>insideRing({x:edge.midX+dx*t-edge.outX*0.12,y:edge.midZ+dz*t-edge.outZ*0.12},f.polygon));
+              const n=Math.max(1,Math.ceil(edge.len/0.25));
+              const spans: [number,number][]=[];
+              for(let j=0;j<n;j++){
+                const a=-edge.len/2+j*edge.len/n,b=a+edge.len/n;
+                if(covered(a)||covered((a+b)/2)||covered(b))continue;
+                const last=spans[spans.length-1]; if(last && Math.abs(last[1]-a)<1e-6)last[1]=b; else spans.push([a,b]);
+              }
+              return spans.map(([a,b],k)=>{
+                const len=b-a, h=Math.max(0.8,Math.min(1.5,railingHeight));
+                if(len<0.02)return null;
+                return <group key={`rail-${i}-${k}`} position={[edge.midX+dx*(a+b)/2-edge.outX*0.04,thickness,edge.midZ+dz*(a+b)/2-edge.outZ*0.04]} rotation={[0,edge.angle,0]}>
+                  {railing !== 'metal' && <mesh position={[0,h/2,0]}><boxGeometry args={[len,h,railing==='glass'?0.018:0.08]}/><meshStandardMaterial color={railingColor} transparent={railing==='glass'} opacity={railing==='glass'?0.45:1} depthWrite={railing!=='glass'}/></mesh>}
+                  {railing === 'metal' && Array.from({length:Math.max(1,Math.ceil(len/0.12))},(_,j)=> <mesh key={j} position={[-len/2+(j+0.5)*len/Math.max(1,Math.ceil(len/0.12)),h/2,0]}><boxGeometry args={[0.025,h,0.025]}/><meshStandardMaterial color={railingColor}/></mesh>)}
+                  <mesh position={[0,h,0]}><boxGeometry args={[len,0.04,0.05]}/><meshStandardMaterial color={railingColor}/></mesh>
+                </group>;
+              });
+            })}
             {/* 3) شريط الإضاءة LED */}
             {showLight &&
-              edges.map((edge, i) => (
+              edges.filter(edge=>edge.len>LIGHT_INSET*2).map((edge, i) => (
                 <mesh
                   key={`light-${fIdx}-${i}`}
                   position={[
