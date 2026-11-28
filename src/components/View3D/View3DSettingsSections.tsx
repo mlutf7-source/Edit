@@ -385,6 +385,12 @@ export const StreetsSection: React.FC<SectionProps> = ({ settings, update }) => 
   ];
   return (
     <SectionShell title="الأرضية والشوارع">
+      <ToggleRow label="خطوط الشوارع" checked={settings.showStreetMarkings ?? true} onChange={v => update({showStreetMarkings: v})} />
+      <ToggleRow label="البردورات" checked={settings.showStreetCurbs ?? true} onChange={v => update({showStreetCurbs: v})} />
+      <ToggleRow label="أشجار الرصيف" checked={settings.showStreetTrees ?? false} onChange={v => update({showStreetTrees: v})} />
+      <ToggleRow label="أعمدة الإنارة" checked={settings.showStreetLights ?? false} onChange={v => update({showStreetLights: v})} />
+      <ToggleRow label="المساحات الخضراء" checked={settings.showStreetGreenery ?? false} onChange={v => update({showStreetGreenery: v})} />
+
       <ColorPicker
         label="لون بلاط الرصيف"
         value={settings.groundTileColor}
@@ -503,6 +509,15 @@ export const BalconyLightSection: React.FC<SectionProps> = ({ settings, update }
 // Existing slab settings, exposed without changing scene geometry logic.
 export const SlabsSection: React.FC<SectionProps> = ({settings, update}) => (
   <SectionShell title="الأسقف الخرسانية">
+    <ColorPicker label="لون الدرج" value={settings.stairColor ?? '#f5f0e8'} onChange={v=>update({stairColor:v})}/>
+    <ColorPicker label="لون البسطات" value={settings.stairLandingColor ?? '#f5f0e8'} onChange={v=>update({stairLandingColor:v})}/>
+    <SliderRow label="سماكة البسطة (م)" value={settings.stairLandingThickness ?? 0.2} min={0.1} max={0.4} step={0.01} display={String(settings.stairLandingThickness ?? 0.2)} onChange={v=>update({stairLandingThickness:v})}/>
+    <ButtonGroup label="درابزين السلم" selected={settings.stairRailing ?? 'none'} options={[{value:'none',label:'بدون'},{value:'metal',label:'معدني'},{value:'glass',label:'زجاجي'}]} onChange={v=>update({stairRailing:v})}/>
+    {(settings.stairRailing ?? 'none') !== 'none' && <>
+      <ButtonGroup label="جانب الدرابزين" selected={settings.stairRailingSide ?? 'both'} options={[{value:'left',label:'يسار'},{value:'right',label:'يمين'},{value:'both',label:'الجانبان'}]} onChange={v=>update({stairRailingSide:v})}/>
+      <SliderRow label="ارتفاع درابزين السلم (م)" value={settings.stairRailingHeight ?? 1} min={0.8} max={1.3} step={0.05} display={String(settings.stairRailingHeight ?? 1)} onChange={v=>update({stairRailingHeight:v})}/>
+      <ColorPicker label="لون درابزين السلم" value={settings.stairRailingColor ?? '#526575'} onChange={v=>update({stairRailingColor:v})}/>
+    </>}
     <ToggleRow label="إظهار الأسقف" checked={settings.showSlab} onChange={v => update({showSlab:v})} />
     <SliderRow label="سماكة السقف (م)" value={settings.slabThickness} min={0.05} max={1} step={0.01} display={String(settings.slabThickness)} onChange={v => update({slabThickness:v})} />
     <ColorPicker label="لون السقف" value={settings.slabColor} onChange={v => update({slabColor:v})} />
