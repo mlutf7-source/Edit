@@ -48,6 +48,10 @@ export interface View3DSettings {
                                                                   slabThickness: number;
                                                                     slabColor: string;
                                                                       slabBorderColor: string;
+  slabEdgeStyle?: 'stone' | 'smooth' | 'none';
+  balconyRailing?: 'none' | 'metal' | 'glass' | 'solid';
+  balconyRailingHeight?: number;
+  balconyRailingColor?: string;
                                                                         slabBorderJointSpacing: number;
                                                                           slabBorderProtrusion: number;
                                                                             // ✅ إعدادات سور محيط الأرض
