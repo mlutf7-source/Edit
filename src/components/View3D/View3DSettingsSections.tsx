@@ -286,6 +286,12 @@ export const CorniceSection: React.FC<SectionProps> = ({ settings, update }) => 
       value={settings.corniceColor}
       onChange={(v) => update({ corniceColor: v })}
     />
+      <ButtonGroup label="كورنيش أفقي" selected={settings.facadeCornice || 'none'} options={[{value:'none',label:'بدون'},{value:'simple',label:'بسيط'},{value:'stepped',label:'متدرج'}]} onChange={v=>update({facadeCornice:v==='none'?false:v})}/>
+    <ToggleRow label="حزام أفقي زخرفي" checked={!!settings.facadeBelt} onChange={v=>update({facadeBelt:v})}/>
+    <ButtonGroup label="زخارف الجدران المصمتة" selected={settings.facadeScreen || 'none'} options={[{value:'none',label:'بدون'},{value:'fins',label:'شرائح رأسية'},{value:'lattice',label:'شبكية'}]} onChange={v=>update({facadeScreen:v==='none'?false:v})}/>
+    <ColorPicker label="لون زخارف الواجهة" value={settings.facadeColor??'#eee8dc'} onChange={v=>update({facadeColor:v})}/>
+    <SliderRow label="ارتفاع الحزام (م)" value={settings.facadeBandHeight??.16} min={.04} max={.4} step={.01} display={`${Math.round((settings.facadeBandHeight??.16)*100)} سم`} onChange={v=>update({facadeBandHeight:v})}/>
+    <SliderRow label="بروز الزخارف (م)" value={settings.facadeDepth??.08} min={.02} max={.3} step={.01} display={`${Math.round((settings.facadeDepth??.08)*100)} سم`} onChange={v=>update({facadeDepth:v})}/>
   </SectionShell>
 );
 // ============================================================
