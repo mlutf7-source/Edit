@@ -6,7 +6,7 @@ import { DEFAULT_VIEW3D_SETTINGS, type View3DSettings } from './view3dTypes';
 import {
   DimensionsSection, SlabsSection, WallsSection, DoorsSection, WindowsSection,
   CorniceSection, FenceSection, ViewScopeSection, StreetsSection,
-  BalconyLightSection,
+  BalconyLightSection, SceneLightingSection,
 } from './View3DSettingsSections';
 interface Props {
   walls?: Wall[];
@@ -123,6 +123,7 @@ export const View3DSettingsDialog: React.FC<Props> = ({
             <div hidden={category !== 'all' && category !== 'outside'}>
               <FenceSection {...sectionProps} />
               <StreetsSection {...sectionProps} />
+              <SceneLightingSection settings={settings} update={patch => onChange({...settings,...patch})} />
               <BalconyLightSection {...sectionProps} />
             </div>
           </div>

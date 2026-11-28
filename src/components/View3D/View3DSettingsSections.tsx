@@ -536,3 +536,14 @@ export const SlabsSection: React.FC<SectionProps> = ({settings, update}) => (
     </>}
   </SectionShell>
 );
+
+export const SceneLightingSection: React.FC<SectionProps> = ({settings, update}) => (
+  <SectionShell title="الإضاءة والسماء والظلال">
+    <ButtonGroup label="وقت العرض" selected={settings.lightingMode ?? 'day'} options={[{value:'day',label:'نهاري'},{value:'sunset',label:'غروب'},{value:'night',label:'ليلي'}]} onChange={v=>update({lightingMode:v, skyColor:undefined})}/>
+    <SliderRow label="شدة إضاءة المشهد" value={settings.sceneLightStrength ?? 1} min={0.2} max={2} step={0.1} display={`${Math.round((settings.sceneLightStrength ?? 1)*100)}%`} onChange={v=>update({sceneLightStrength:v})}/>
+    <SliderRow label="اتجاه الشمس" value={settings.sunAzimuth ?? 45} min={0} max={360} step={5} display={`${settings.sunAzimuth ?? 45}°`} onChange={v=>update({sunAzimuth:v})}/>
+    <ColorPicker label="لون السماء" value={settings.skyColor || (settings.lightingMode === 'night' ? '#101b35' : settings.lightingMode === 'sunset' ? '#e9a184' : '#87CEEB')} onChange={v=>update({skyColor:v})}/>
+    <ToggleRow label="إظهار الظلال (نهاراً وغروباً)" checked={settings.sceneShadows ?? true} onChange={v=>update({sceneShadows:v})}/>
+    <ButtonGroup label="دقة الظلال" selected={settings.shadowQuality ?? 'low'} options={[{value:'low',label:'اقتصادية'},{value:'high',label:'عالية'}]} onChange={v=>update({shadowQuality:v})}/>
+  </SectionShell>
+);
