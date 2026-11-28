@@ -32,41 +32,43 @@ import type {
                       } from './view3dTypes';
                       import { SectionContext } from './SectionContext';
                       export type CameraPreset = 'top' | 'front' | 'back' | 'left' | 'right' | '3d';
-                      export interface Scene3DHandle {
+                      export type CaptureOptions = { factor: number; format: "png" | "jpeg"; background: "scene" | "white" | "transparent" };
+export interface Scene3DHandle {
                         setView: (preset: CameraPreset) => void;
                           /** ✅ التقاط صورة عالية الدقة (factor = مضاعف الدقة) */
-                            captureImage: (factor?: number) => string;
+                            captureImage: (options?: CaptureOptions) => string;
                             }
                             // ============================================================
                             // ✅ مكوّن مساعد داخل Canvas — يوفر دالة التقاط الصورة
                             // ============================================================
                                    const CaptureHelper: React.FC<{
-                                       onReady: (fn: (factor: number) => string) => void;
+                                       onReady: (fn: (options: CaptureOptions) => string) => void;
                                        }> = ({ onReady }) => {
                                          const { gl, scene, camera } = useThree();
                                            React.useEffect(() => {
-                                               const capture = (factor: number): string => {
-                                                     const originalSize = new THREE.Vector2();
-                                                           gl.getSize(originalSize);
-                                                                 const originalPR = gl.getPixelRatio();
-                                                                       // ✅ حد أقصى آمن لأبعاد البافر (حسب حد GPU)
-                                                                             const MAX_DIM = 4096;
-                                                                                   const maxFactorAllowed = Math.floor(
-                                                                                           Math.min(MAX_DIM / originalSize.x, MAX_DIM / originalSize.y),
-                                                                                                 );
-                                                                                                       const safeFactor = Math.max(1, Math.min(factor, maxFactorAllowed));
-                                                                                                             try {
-                                                                                                                     // ✅ setPixelRatio فقط — لا نستخدم setSize (تجنباً للمضاعفة)
-                                                                                                                             gl.setPixelRatio(safeFactor);
-                                                                                                                                     gl.render(scene, camera);
-                                                                                                                                             const dataUrl = gl.domElement.toDataURL('image/png', 1.0);
-                                                                                                                                                     return dataUrl;
-                                                                                                                                                           } finally {
-                                                                                                                                                                   gl.setPixelRatio(originalPR);
-                                                                                                                                                                           gl.render(scene, camera);
-                                                                                                                                                                                 }
-                                                                                                                                                                                     };
-                                                                                                                                                                                         onReady(capture);
+                                               const capture = (options: CaptureOptions): string => {
+      const size = gl.getSize(new THREE.Vector2());
+      if (size.x <= 0 || size.y <= 0 || gl.getContext().isContextLost()) throw new Error('مشهد المنظور غير جاهز.');
+      const originalPR = gl.getPixelRatio();
+      const originalBackground = scene.background;
+      const clearColor = gl.getClearColor(new THREE.Color());
+      const clearAlpha = gl.getClearAlpha();
+      const limit = Math.min(4096, gl.capabilities.maxTextureSize, gl.getContext().getParameter(gl.getContext().MAX_RENDERBUFFER_SIZE));
+      const factor = Math.min(options.factor, limit / size.x, limit / size.y, Math.sqrt(8000000 / (size.x * size.y)));
+      try {
+        if (options.background === 'white' || (options.background === 'transparent' && options.format === 'jpeg')) scene.background = new THREE.Color('#ffffff');
+        else if (options.background === 'transparent') { scene.background = null; gl.setClearColor(0x000000, 0); }
+        gl.setPixelRatio(factor);
+        gl.render(scene, camera);
+        return gl.domElement.toDataURL(options.format === 'jpeg' ? 'image/jpeg' : 'image/png', 0.92);
+      } finally {
+        scene.background = originalBackground;
+        gl.setClearColor(clearColor, clearAlpha);
+        gl.setPixelRatio(originalPR);
+        gl.render(scene, camera);
+      }
+    };
+    onReady(capture);
                                                                                                                                                                                            }, [gl, scene, camera, onReady]);
                                                                                                                                                                                              return null;
                                                                                                                                                                                              };
@@ -123,7 +125,7 @@ sectionPosition?: number;
 export const Scene3D = React.forwardRef<Scene3DHandle, Props>(function Scene3D({ roundedCorners = [], walls, windows, doors, openings = [], columns, stairs, stairElements, floorHeights, settings, selected, onPick, viewMode = "normal", sectionAxis = "none", sectionPosition = 50,
 }, ref) {    
   const controlsRef = React.useRef<any>(null);
-                                                                                                                                                                                  const captureRef = React.useRef<((factor: number) => string) | null>(null);
+                                                                                                                                                                                  const captureRef = React.useRef<((options: CaptureOptions) => string) | null>(null);
                                                                                                                                                                               const EMPTY_PLANES: THREE.Plane[] = React.useMemo(() => [], []);
                                                                                                                                                                                     React.useImperativeHandle(ref, () => ({
                                                                                                                                                                                         setView: (preset: CameraPreset) => {
@@ -142,8 +144,8 @@ camera.position.copy(center).add(new THREE.Vector3().setFromSphericalCoords(dist
 camera.lookAt(center);
 if (typeof c.update === 'function') c.update();
                                                                                                                                                                                                                                                                                             },
-                                                                                                                                                                                                                                                                                                captureImage: (factor: number = 4) => {
-                                                                                                                                                                                                                                                                                                      return captureRef.current ? captureRef.current(factor) : '';
+                                                                                                                                                                                                                                                                                                captureImage: (options: CaptureOptions = { factor: 2, format: "png", background: "scene" }) => {
+                                                                                                                                                                                                                                                                                                      return captureRef.current ? captureRef.current(options) : '';
                                                                                                                                                                                                                                                                                                           },
                                                                                                                                                                                                                                                                                                             }));
                                                                                                                                                                                                                                                                                                               const visibleWalls = React.useMemo(
@@ -291,6 +293,7 @@ onPointerMissed={() => onPick?.(null)}
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             antialias: true,
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     powerPreference: 'high-performance',
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             preserveDrawingBuffer: true,
+          alpha: true,
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   }}
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         onCreated={({ gl }) => {
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 gl.localClippingEnabled = true;

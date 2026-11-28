@@ -2,13 +2,14 @@ import type { PickTarget } from './Pickable';
 import { WallsSection } from './View3DSettingsSections';
 import { resolveSettingsForFloor } from './view3dTypes';
 import React, { useRef, useState } from 'react';
-import { Scene3D, type Scene3DHandle, type CameraPreset } from './Scene3D';
+import { Scene3D, type Scene3DHandle, type CameraPreset, type CaptureOptions } from './Scene3D';
 import { View3DSettingsDialog } from './View3DSettingsDialog';
 import { StudioIcon, type StudioIconName } from '../Toolbar/StudioIcon';
 import type { View3DSettings } from './view3dTypes';
 import type { RoundedCorner, Wall, Window as WindowType, Door, Opening, Column, Stair, StairElement } from '../../core/types';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
+import { Capacitor } from '@capacitor/core';
 interface Props {
   walls: Wall[];
   roundedCorners?: RoundedCorner[];
@@ -54,6 +55,9 @@ export const View3DPanel: React.FC<Props> = ({
   const wall = selected?.kind === "wall" ? walls.find(w=>w.id===selected.id && w.type==="exterior") : undefined;
   const [showSettings, setShowSettings] = useState(false);
   const [capturing, setCapturing] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportOptions, setExportOptions] = useState<CaptureOptions>({factor:2,format:'png',background:'scene'});
+  const captureLock = useRef(false);
   const [activeCamera, setActiveCamera] = useState<CameraPreset>('3d');
   const [notice, setNotice] = useState('');
   const sceneRef = useRef<Scene3DHandle>(null);
@@ -61,43 +65,40 @@ export const View3DPanel: React.FC<Props> = ({
     sceneRef.current?.setView(preset);
     setActiveCamera(preset);
   };
-  const handleCapture = async () => {
-    if (capturing) return;
+  const handleCapture = async (action: 'save' | 'share') => {
+    if (captureLock.current) return;
+    captureLock.current = true;
     setCapturing(true);
     setNotice('');
+    setSelected(null);
+    setEditWall(false);
     try {
-      await new Promise(resolve => setTimeout(resolve, 100));
-      const dataUrl = sceneRef.current?.captureImage(4) ?? '';
-      if (!dataUrl.startsWith('data:image/')) throw new Error('تعذر التقاط صورة المنظور.');
-      const fileName = `scene3d_${Date.now()}.png`;
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      const dataUrl = sceneRef.current?.captureImage(exportOptions) ?? '';
+      if (!dataUrl.startsWith(`data:image/${exportOptions.format};`)) throw new Error('تعذر التقاط الصورة بالصيغة المطلوبة.');
+      const fileName = `scene3d_${Date.now()}.${exportOptions.format === 'jpeg' ? 'jpg' : 'png'}`;
       const base64 = dataUrl.split(',')[1];
-      if (!base64) throw new Error('تعذر تجهيز الصورة للحفظ.');
-      try {
-        const result = await Filesystem.writeFile({
-          path: fileName, data: base64, directory: Directory.Cache,
-        });
-        await Share.share({
-          title: 'صورة المنظور ثلاثي الأبعاد',
-          text: 'صورة عالية الدقة للمنظور',
-          url: result.uri,
-          dialogTitle: 'حفظ أو مشاركة الصورة',
-        });
-      } catch (nativeError) {
-        // On browsers, use a regular download when native sharing is unavailable.
-        const link = document.createElement('a');
-        link.href = dataUrl;
-        link.download = fileName;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        setNotice('تم إرسال الصورة إلى تنزيلات المتصفح.');
-        console.info('Native share unavailable; browser download used.', nativeError);
+      if (!base64) throw new Error('تعذر تجهيز الصورة.');
+      if (Capacitor.isNativePlatform()) {
+        const result = await Filesystem.writeFile({path:fileName,data:base64,directory:action === 'share' ? Directory.Cache : Directory.Documents});
+        if (action === 'share') await Share.share({title:'صورة المنظور ثلاثي الأبعاد',files:[result.uri],dialogTitle:'مشاركة الصورة'});
+        else setNotice(`تم حفظ الصورة في مستندات التطبيق: ${fileName}`);
+      } else {
+        const blob = await (await fetch(dataUrl)).blob();
+        const file = new File([blob],fileName,{type:blob.type});
+        if (action === 'share' && navigator.canShare?.({files:[file]})) await navigator.share({files:[file],title:'صورة المنظور ثلاثي الأبعاد'});
+        else {
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a'); link.href=url; link.download=fileName;
+          document.body.appendChild(link); link.click(); link.remove();
+          setTimeout(()=>URL.revokeObjectURL(url), 30000);
+          setNotice('تم طلب تنزيل الصورة من المتصفح.');
+        }
       }
+      setExportOpen(false);
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'تعذر حفظ صورة المنظور.');
-    } finally {
-      setCapturing(false);
-    }
+      if (!(error instanceof Error && error.name === 'AbortError')) setNotice(error instanceof Error ? error.message : 'تعذر حفظ أو مشاركة الصورة.');
+    } finally { captureLock.current=false; setCapturing(false); }
   };
   return (
     <section
@@ -113,7 +114,7 @@ export const View3DPanel: React.FC<Props> = ({
           <span>المنظور ثلاثي الأبعاد</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-          <button type="button" onClick={handleCapture} disabled={capturing || walls.length === 0} style={{ ...buttonBase, opacity: capturing || walls.length === 0 ? .5 : 1, cursor: capturing ? 'wait' : 'pointer' }} title="حفظ صورة عالية الدقة">
+          <button type="button" onClick={() => setExportOpen(true)} disabled={capturing || walls.length === 0} style={{ ...buttonBase, opacity: capturing || walls.length === 0 ? .5 : 1, cursor: capturing ? 'wait' : 'pointer' }} title="حفظ صورة عالية الدقة">
             <StudioIcon name="download" size={17} /> {capturing ? 'جارٍ التجهيز…' : 'حفظ صورة'}
           </button>
           <button type="button" onClick={() => setShowSettings(true)} style={buttonBase} title="إعدادات المنظور">
@@ -124,6 +125,17 @@ export const View3DPanel: React.FC<Props> = ({
           </button>
         </div>
       </header>
+      {exportOpen && <div style={{position:'absolute',inset:0,zIndex:30,background:'#0009',display:'grid',placeItems:'center',padding:12}}>
+        <div role="dialog" aria-modal="true" aria-label="تصدير صورة المنظور" style={{background:'#102338',border:'1px solid #40c8ed',borderRadius:12,padding:16,width:'min(360px,100%)',maxHeight:'90%',overflow:'auto',display:'grid',gap:12}}>
+          <strong style={{textAlign:'center',color:'#8ee8f5'}}>تصدير صورة المنظور</strong>
+          <label>الدقة <select disabled={capturing} style={buttonBase} value={exportOptions.factor} onChange={e=>setExportOptions(v=>({...v,factor:Number(e.target.value)}))}><option value={1}>عادية ×1</option><option value={2}>عالية ×2</option><option value={4}>فائقة ×4 (حسب الجهاز)</option></select></label>
+          <label>الصيغة <select disabled={capturing} style={buttonBase} value={exportOptions.format} onChange={e=>setExportOptions(v=>({...v,format:e.target.value as CaptureOptions['format'],background:e.target.value==='jpeg'&&v.background==='transparent'?'white':v.background}))}><option value="png">PNG</option><option value="jpeg">JPEG</option></select></label>
+          <label>الخلفية <select disabled={capturing} style={buttonBase} value={exportOptions.background} onChange={e=>setExportOptions(v=>({...v,background:e.target.value as CaptureOptions['background']}))}><option value="scene">خلفية المشهد</option><option value="white">بيضاء</option>{exportOptions.format==='png'&&<option value="transparent">شفافة</option>}</select></label>
+          <small>تُصدّر زاوية العرض والقطاع الحاليان. الخلفية الشفافة لا تخفي الأرضية.</small>
+          {notice&&<small role="status">{notice}</small>}
+          <div style={{display:'flex',gap:6,flexWrap:'wrap'}}><button style={buttonBase} disabled={capturing} onClick={()=>void handleCapture('save')}>حفظ</button><button style={buttonBase} disabled={capturing} onClick={()=>void handleCapture('share')}>مشاركة</button><button style={buttonBase} disabled={capturing} onClick={()=>setExportOpen(false)}>إلغاء</button></div>
+        </div>
+      </div>}
       {notice && <div role="status" style={{ padding: '9px 14px', background: '#15354b', color: '#b8edff', fontSize: 13, borderBottom: '1px solid #246078' }}>{notice}</div>}
       <main style={{ flex: 1, position: 'relative', minHeight: 0 }}>
         {walls.length === 0 ? (
