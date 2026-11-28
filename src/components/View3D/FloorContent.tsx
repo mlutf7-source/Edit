@@ -1,3 +1,4 @@
+import { Pickable, type PickTarget } from './Pickable';
 import { FacadeDecorations, type FacadePath } from './FacadeDecorations';
 import { getCurvedWallGeometry } from '../../core/curvedWallGeometry';
 import { computeCorner } from '../Canvas/canvasRenderer/computeCorner';
@@ -32,6 +33,8 @@ import type { WallMaterialType, View3DSettings } from './view3dTypes';
 
 interface Props {
   floorIndex: number;
+  selected?: PickTarget | null;
+  onPick?: (target: PickTarget) => void;
   roundedCorners?: RoundedCorner[];
   normalWalls: Wall[];
   windows: WindowType[];
@@ -50,7 +53,7 @@ interface Props {
 }
 
 export const FloorContent: React.FC<Props> = ({
-  floorIndex,
+  floorIndex, selected, onPick,
   roundedCorners = [],
   normalWalls,
   windows,
@@ -151,8 +154,8 @@ export const FloorContent: React.FC<Props> = ({
         return fWalls.flatMap((wall) => {
           if (wall.curveRadius) {
             return [(
-              <CurvedWallMesh
-                key={`curved-${wall.id}`}
+              <Pickable key={`curved-${wall.id}`} target={{kind:'wall',id:wall.id,floor:floorIndex}} selected={selected} onPick={onPick}><CurvedWallMesh
+                
                 wall={wall}
                 height={viewHeight}
                 {...appearance(wall)}
@@ -162,7 +165,7 @@ export const FloorContent: React.FC<Props> = ({
                 openings={fOpenings}   // ✅ جديد
                 doors={fDoors}
                 doorElevations={doorElevations}
-              />
+              /></Pickable>
             )];
           }
 
@@ -173,14 +176,14 @@ export const FloorContent: React.FC<Props> = ({
           );
 
           return boxes.flatMap(box=>trimBox(wall,box)).map((box, idx) => (
-            <WallMesh
-              key={`${wall.id}-${idx}`}
+            <Pickable key={`${wall.id}-${idx}`} target={{kind:'wall',id:wall.id,floor:floorIndex}} selected={selected} onPick={onPick}><WallMesh
+              
               wall={wall}
 box={box}
               {...appearance(wall)}
               isCut={isCut}
               cutColor={settings.cutSectionColor ?? '#B0B0B0'}
-            />
+            /></Pickable>
           ));
         });
       })()}
@@ -225,8 +228,8 @@ box={box}
         const wall = fWalls.find((w) => w.id === win.wallId);
         if (!wall) return null;
         return (
-          <Window3D
-            key={win.id}
+          <Pickable key={win.id} target={{kind:'window',id:win.id,floor:floorIndex}} selected={selected} onPick={onPick}><Window3D
+            
             wall={wall}
             window={win}
             frameColor={settings.windowFrameColor}
@@ -238,7 +241,7 @@ box={box}
             frameWidth={settings.windowFrameWidth}
             grille={settings.windowGrille}
             grilleColor={settings.windowGrilleColor}
-          />
+          /></Pickable>
         );
       })}
 
@@ -247,8 +250,8 @@ box={box}
         const wall = fWalls.find((w) => w.id === door.wallId);
         if (!wall) return null;
         return (
-          <Door3D
-            key={door.id}
+          <Pickable key={door.id} target={{kind:'door',id:door.id,floor:floorIndex}} selected={selected} onPick={onPick}><Door3D
+            
             wall={wall}
             door={door}
             color={settings.doorColor}
@@ -267,7 +270,7 @@ box={box}
             windowGlassColor={settings.windowGlassColor}
             windowGlassOpacity={settings.windowGlassOpacity}
             elevation={getDoorElevation(door)}
-          />
+          /></Pickable>
         );
       })}
 

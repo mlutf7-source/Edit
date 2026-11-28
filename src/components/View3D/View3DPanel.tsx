@@ -1,3 +1,6 @@
+import type { PickTarget } from './Pickable';
+import { WallsSection } from './View3DSettingsSections';
+import { resolveSettingsForFloor } from './view3dTypes';
 import React, { useRef, useState } from 'react';
 import { Scene3D, type Scene3DHandle, type CameraPreset } from './Scene3D';
 import { View3DSettingsDialog } from './View3DSettingsDialog';
@@ -42,6 +45,13 @@ export const View3DPanel: React.FC<Props> = ({
   roundedCorners = [], walls, windows, doors, openings, columns, stairs, stairElements, floorHeights,
   maxFloor, settings, onChange, onUpdateFloorOverride, onClearFloorOverride, onClose,
 }) => {
+  const [selected,setSelected] = useState<PickTarget | null>(null);
+  const [picking,setPicking] = useState(false);
+  const [viewMode,setViewMode] = useState<"normal"|"transparent"|"wireframe">("normal");
+  const [axis,setAxis] = useState<"none"|"x"|"z"|"y">("none");
+  const [position,setPosition] = useState(50);
+  const [editWall,setEditWall] = useState(false);
+  const wall = selected?.kind === "wall" ? walls.find(w=>w.id===selected.id && w.type==="exterior") : undefined;
   const [showSettings, setShowSettings] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const [activeCamera, setActiveCamera] = useState<CameraPreset>('3d');
@@ -126,6 +136,9 @@ export const View3DPanel: React.FC<Props> = ({
           <>
             <Scene3D
               ref={sceneRef}
+              selected={picking ? selected : null}
+              onPick={picking ? setSelected : undefined}
+              viewMode={viewMode} sectionAxis={axis} sectionPosition={position}
               walls={walls}
               roundedCorners={roundedCorners}
               windows={windows}
@@ -137,6 +150,14 @@ export const View3DPanel: React.FC<Props> = ({
               floorHeights={floorHeights}
               settings={settings}
             />
+            <div style={{position:'absolute',top:8,right:8,left:8,zIndex:6,display:'flex',gap:5,flexWrap:'wrap',alignItems:'center'}}>
+              <button style={buttonBase} onClick={()=>{setPicking(!picking);setSelected(null);setEditWall(false)}} aria-pressed={picking}>{picking?'إنهاء التحديد':'تحديد عنصر'}</button>
+              <select style={buttonBase} aria-label="وضع العرض" value={viewMode} onChange={e=>setViewMode(e.target.value as typeof viewMode)}><option value="normal">معماري</option><option value="transparent">شفاف</option><option value="wireframe">شبكي</option></select>
+              <select style={buttonBase} aria-label="القطاع" value={axis} onChange={e=>setAxis(e.target.value as typeof axis)}><option value="none">بدون قطاع</option><option value="y">أفقي</option><option value="x">رأسي X</option><option value="z">رأسي Z</option></select>
+              {axis!=='none'&&<label style={buttonBase}>{position}% <input aria-label="موضع القطاع" type="range" min={0} max={100} value={position} onChange={e=>setPosition(Number(e.target.value))}/></label>}
+              {picking&&selected&&<div style={buttonBase}>{selected.kind==='wall'?'جدار':selected.kind==='window'?'نافذة':'باب'} — دور {selected.floor} {wall&&<button style={buttonBase} onClick={()=>setEditWall(true)}>خصائص الجدار</button>}<button style={buttonBase} onClick={()=>setSelected(null)}>إلغاء</button></div>}
+            </div>
+            {editWall&&wall&&<div style={{position:'absolute',top:65,right:8,width:'min(340px,90vw)',maxHeight:'65%',overflow:'auto',background:'#102338',padding:12,zIndex:8,border:'1px solid #31566c',borderRadius:10}}><button style={buttonBase} onClick={()=>setEditWall(false)}>إغلاق الخصائص</button><WallsSection settings={{...resolveSettingsForFloor(settings,wall.floor??0),...settings.wallOverrides?.[wall.id]}} update={patch=>{const current=settings.wallOverrides?.[wall.id]??{};const next={...current};if(patch.wallColor!==undefined)next.wallColor=patch.wallColor;if(patch.wallMaterial!==undefined)next.wallMaterial=patch.wallMaterial;if(patch.wallPatternScale!==undefined)next.wallPatternScale=patch.wallPatternScale;if(patch.wallRoughness!==undefined)next.wallRoughness=patch.wallRoughness;onChange({...settings,wallOverrides:{...settings.wallOverrides,[wall.id]:next}})}}/></div>}
             <nav aria-label="زوايا عرض الكاميرا" style={{ position: 'absolute', bottom: 'max(16px, env(safe-area-inset-bottom))', left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: 6, padding: 7, borderRadius: 12, border: '1px solid rgba(87, 200, 222, .38)', background: 'rgba(7, 30, 46, .94)', zIndex: 5, maxWidth: 'calc(100vw - 24px)', overflowX: 'auto', scrollbarWidth: 'thin', direction: 'rtl', boxShadow: '0 8px 24px rgba(0, 0, 0, .35)' }}>
               {CAMERA_BUTTONS.map(button => (
                 <button
