@@ -297,12 +297,12 @@ box={box}
 
       {/* 7 — السلالم القديمة */}
       {fStairs.map((s) => (
-        <Stair3D key={s.id} stair={s} floorHeight={floorHeight} />
+        <Stair3D key={s.id} stair={s} floorHeight={floorHeight} settings={settings} />
       ))}
 
       {/* 8 — عناصر السلم المتعدد */}
       {fStairElements.map((el) => (
-        <StairElement3D key={el.id} element={el} />
+        <StairElement3D key={el.id} element={el} settings={settings} />
       ))}
     </>
   );
