@@ -20,6 +20,19 @@ export function RoundedCornerMesh({g,height,exterior,matProps,texture,repeatScal
       else uv.setXY(i,pos.getX(i)*repeatScale,pos.getY(i)*repeatScale);
     }
     uv.needsUpdate=true;
+    // Smooth only cylindrical faces; preserve planar caps and end faces.
+    for(let i=0;i<pos.count;i+=3){
+      if(Math.abs(normal.getZ(i))>0.5) continue;
+      const radii=[0,1,2].map(j=>Math.hypot(pos.getX(i+j)-g.center.x,pos.getY(i+j)-g.center.y));
+      const outer=radii.every(r=>Math.abs(r-g.radius)<1e-4);
+      const inner=radii.every(r=>Math.abs(r-g.innerRadius)<1e-4);
+      if(!outer&&!inner) continue;
+      for(let j=i;j<i+3;j++){
+        const x=pos.getX(j)-g.center.x,y=pos.getY(j)-g.center.y,r=Math.hypot(x,y)||1;
+        const sign=outer?1:-1; normal.setXYZ(j,sign*x/r,sign*y/r,0);
+      }
+    }
+    normal.needsUpdate=true;
     // ExtrudeGeometry is non-indexed: separate inner curved face from exterior.
     const groups=geo.groups.slice(); geo.clearGroups();
     for(const group of groups) {

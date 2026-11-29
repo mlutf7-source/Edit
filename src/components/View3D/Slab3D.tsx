@@ -25,6 +25,7 @@ interface Props {
   showLight?: boolean;
   lightColor?: string;
   lightIntensity?: number;
+  lightOffset?: number;
 }
 
 // ✅ نمط الحجر المتناوب
@@ -38,9 +39,7 @@ const STONE_OVERLAP = 0.002;
 const DEFAULT_BOTTOM_COLOR = '#F8F8F5';
 
 // ✅ الإضاءة
-const LIGHT_THICKNESS = 0.1;
 const LIGHT_DEPTH = 0.02;
-const LIGHT_INSET = 0.04;
 
 function buildStonePattern(len: number, startProud: boolean) {
   const stones: {
@@ -85,9 +84,10 @@ export const Slab3D: React.FC<Props> = ({
   showLight = false,
   lightColor = '#FFE6A8',
   lightIntensity = 2.5,
+  lightOffset = 0.10,
 }) => {
   // ✅ استخدام الدالة الجديدة التي تدعم المصفوفة
-  const footprints = React.useMemo(
+  const footprintData = React.useMemo(
     () => {
       const footprintsFor = (ws:Wall[]) => {
         const corners = roundedCorners.flatMap(rc=>{
@@ -112,18 +112,20 @@ export const Slab3D: React.FC<Props> = ({
       };
       const lower = footprintsFor(walls);
       const upper = footprintsFor(aboveWalls);
-      if (!upper.length) return lower;
-      if (!lower.length) return upper;
+      if (!upper.length) return {lower, combined:lower};
+      if (!lower.length) return {lower, combined:upper};
       try {
         const rings = unionRings([...lower, ...upper].map(f => f.polygon));
         const outer = rings.filter(r => ringArea(r) > 0);
-        if (!outer.length) return lower;
-        return outer.map(polygon => ({polygon, valid:true, loops:[polygon, ...rings.filter(r => ringArea(r)<0 && insideRing(r[0],polygon))]}));
-      } catch (error) { console.warn('Slab union failed',error); return lower; }
+        if (!outer.length) return {lower, combined:lower};
+        return {lower, combined:outer.map(polygon => ({polygon, valid:true, loops:[polygon, ...rings.filter(r => ringArea(r)<0 && insideRing(r[0],polygon))]}))};
+      } catch (error) { console.warn('Slab union failed',error); return {lower, combined:lower}; }
     },
     [walls, aboveWalls, roundedCorners]
   );
 
+  const footprints=footprintData.combined;
+  const lower=footprintData.lower;
   const upper = React.useMemo(() => extractAllBuildingFootprints(aboveWalls), [aboveWalls]);
   if (!footprints || footprints.length === 0) return null;
 
@@ -133,7 +135,7 @@ export const Slab3D: React.FC<Props> = ({
     curveSegments: 4,
   };
   const borderY = thickness / 2;
-  const lightY = LIGHT_THICKNESS / 2;
+  const lightY = -LIGHT_DEPTH / 2;
 
   return (
     <group position={[0, yBottom, 0]}>
@@ -249,28 +251,24 @@ export const Slab3D: React.FC<Props> = ({
               });
             })}
             {/* 3) شريط الإضاءة LED */}
-            {showLight &&
-              edges.filter(edge=>edge.len>LIGHT_INSET*2).map((edge, i) => (
-                <mesh
-                  key={`light-${fIdx}-${i}`}
-                  position={[
-                    edge.midX - edge.outX * LIGHT_INSET,
-                    lightY,
-                    edge.midZ - edge.outZ * LIGHT_INSET,
-                  ]}
-                  rotation={[0, edge.angle, 0]}
-                >
-                  <boxGeometry
-                    args={[edge.len - LIGHT_INSET * 2, LIGHT_THICKNESS, LIGHT_DEPTH]}
-                  />
-                  <meshStandardMaterial
-                    color={lightColor}
-                    emissive={lightColor}
-                    emissiveIntensity={lightIntensity}
-                    toneMapped={false}
-                  />
-                </mesh>
-              ))}
+            {showLight && lower.flatMap(f=>getEdgeInfos(f.polygon)).flatMap((edge,i)=>{
+              const count=Math.max(1,Math.ceil(edge.len/0.20));
+              const len=edge.len/count;
+              return Array.from({length:count},(_,j)=>{
+                const along=(j+0.5)*len-edge.len/2;
+                const x=edge.midX+Math.cos(edge.angle)*along+edge.outX*lightOffset;
+                const z=edge.midZ-Math.sin(edge.angle)*along+edge.outZ*lightOffset;
+                const fits=[-1,1].every(side=>{
+                  const q={x:x+side*edge.outX*0.025,y:z+side*edge.outZ*0.025};
+                  return insideRing(q,footprint.polygon)&&!footprint.loops.slice(1).some(r=>insideRing(q,r))&&!lower.some(r=>insideRing(q,r.polygon));
+                });
+                if(!fits)return null;
+                return <mesh key={`light-${fIdx}-${i}-${j}`} position={[x,lightY,z]} rotation={[0,edge.angle,0]}>
+                  <boxGeometry args={[len, LIGHT_DEPTH, 0.04]}/>
+                  <meshStandardMaterial color={lightColor} emissive={lightColor} emissiveIntensity={lightIntensity} toneMapped={false}/>
+                </mesh>;
+              });
+            })}
           </group>
         );
       })}

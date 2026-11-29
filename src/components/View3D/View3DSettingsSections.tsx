@@ -507,6 +507,7 @@ export const BalconyLightSection: React.FC<SectionProps> = ({ settings, update }
           display={settings.balconyLightIntensity.toFixed(1)}
           onChange={(v) => update({ balconyLightIntensity: v })}
         />
+        <SliderRow label="بعد الإضاءة عن الجدار" value={settings.balconyLightOffset ?? 0.10} min={0.05} max={0.50} step={0.01} display={`${Math.round((settings.balconyLightOffset ?? 0.10)*100)} سم`} onChange={v=>update({balconyLightOffset:v})}/>
       </>
     )}
   </SectionShell>
