@@ -16,6 +16,7 @@ import {
   type ArchitecturalCapital,
   type ArchitecturalCorniceStyle,
 } from './view3dTypes';
+import { getWallActualLength } from '../../core/curvedWallGeometry';
 const sectionLabelStyle: React.CSSProperties = { fontSize: 12, fontWeight: 700, color: '#c5e4f0' };
 const numericInputStyle: React.CSSProperties = {
   width: 96, maxWidth: '100%', padding: '8px 10px', boxSizing: 'border-box',
@@ -48,6 +49,7 @@ export const ArchitecturalElementsSection: React.FC<SectionProps & {walls?:impor
   const [capital,setCapital]=React.useState<ArchitecturalCapital>('ionic');
   const [corniceStyle,setCorniceStyle]=React.useState<ArchitecturalCorniceStyle>('stepped');
   const [fluted,setFluted]=React.useState(true);
+  const [wallPlacement,setWallPlacement]=React.useState<'free'|'all'>('free');
   const bounds=React.useMemo(()=>{
     const pts=walls.flatMap(w=>[{x:w.start.x,z:w.start.y},{x:w.end.x,z:w.end.y}]);
     if(!pts.length)return {x:0,z:0,width:5,zWidth:5};
@@ -57,12 +59,15 @@ export const ArchitecturalElementsSection: React.FC<SectionProps & {walls?:impor
   const add=(kind:ArchitecturalElement['kind'])=>{
     const id=globalThis.crypto?.randomUUID?.()??`arch-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const column=kind==='column';
-    const element:ArchitecturalElement={id,kind,floor,x:bounds.x,z:bounds.z,y:.08,width:column ? .48 : Math.min(5,bounds.width),height:column?Math.max(2.5,settings.floorHeight-.12):.28,depth:column ? .48 : .3,rotation:0,color:'#eee4d4',material:'marble',profile,capital,baseSteps:2,fluted,mounting:'free',corniceStyle,length:column?undefined:Math.min(5,bounds.width),spanFloors:1};
-    update({architecturalElements:[...(settings.architecturalElements??[]),element]});
+    const targetWalls=!column&&wallPlacement==='all'?walls.filter(w=>(w.floor??0)===floor&&w.type==='exterior'&&w.kind!=='helper-line'):[];
+    const created:ArchitecturalElement[]=targetWalls.length?targetWalls.map(w=>{const dx=w.end.x-w.start.x,dz=w.end.y-w.start.y,len=getWallActualLength(w);return{id:id+`-${w.id}`,kind,floor,x:(w.start.x+w.end.x)/2,z:(w.start.y+w.end.y)/2,y:.08,width:len,height:.28,depth:Math.max(.3,w.thickness),rotation:Math.atan2(-dz,dx),color:'#eee4d4',material:'marble',profile,capital,baseSteps:2,fluted,mounting:'wall-mounted',corniceStyle,wallId:w.id,along:0,length:len,spanFloors:1};}):[{id,kind,floor,x:bounds.x,z:bounds.z,y:.08,width:column ? .48 : Math.min(5,bounds.width),height:column?Math.max(2.5,settings.floorHeight-.12):.28,depth:column ? .48 : .3,rotation:0,color:'#eee4d4',material:'marble',profile,capital,baseSteps:2,fluted,mounting:'free',corniceStyle,length:column?undefined:Math.min(5,bounds.width),spanFloors:1}];
+    update({architecturalElements:[...(settings.architecturalElements??[]),...created]});
   };
   const card=(label:string,kind:ArchitecturalElement['kind'])=><button type="button" key={label} onClick={()=>add(kind)} style={{background:'#0b1b2b',border:'1px solid #31566c',borderRadius:9,color:'#dff8ff',padding:8,textAlign:'center',font:'inherit',cursor:'pointer',minHeight:76}}><svg aria-hidden="true" viewBox="0 0 42 38" width="42" height="38" style={{display:'block',margin:'0 auto 4px',color:'#9ce8f1'}}><path d="M7 34h28M10 31h22M14 9h14M11 6h20M16 10v20m10-20v20M13 30h16" fill="none" stroke="currentColor" strokeWidth="2.4"/><path d="M18 10h6v20h-6z" fill="currentColor" opacity=".2"/></svg>{label}</button>;
   return <SectionShell title="مكتبة العناصر المعمارية">
     <p style={{margin:'0 0 8px',fontSize:12,lineHeight:1.7,color:'#aac8d8'}}>عناصر زخرفية ثلاثية الأبعاد محفوظة مع المشروع، ولا تدخل في الكميات الإنشائية.</p>
+    <FormRow label="وضع إضافة الكرانيش"><select style={numericInputStyle} value={wallPlacement} onChange={e=>setWallPlacement(e.target.value as 'free'|'all')}><option value="free">عنصر حر</option><option value="all" disabled={!walls.some(w=>(w.floor??0)===floor&&w.type==='exterior')}>تثبيت على جميع الجدران الخارجية لهذا الدور</option></select></FormRow>
+    {wallPlacement==='all'&&<small style={{display:'block',marginBottom:8,color:'#a9dce7'}}>تُتبع مسارات الجدران المستقيمة والمقوسة، مع وصلات تغطي التقاء المسارات عند الأركان.</small>}
     <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(82px,1fr))',gap:6}}>{card('عمود معماري','column')}{card('كرنيش علوي','roof-cornice')}{card('حزام دور','belt')}{card('كرنيش بلكونة','balcony-cornice')}</div>
     <FormRow label="شكل العمود"><select style={numericInputStyle} value={profile} onChange={e=>setProfile(e.target.value as ArchitecturalColumnProfile)}><option value="round">دائري</option><option value="square">مربع</option><option value="hexagonal">سداسي</option><option value="octagonal">مثمن</option><option value="half-round">نصف دائري جداري</option><option value="pilaster">كتف جداري</option></select></FormRow>
     <FormRow label="التاج"><select style={numericInputStyle} value={capital} onChange={e=>setCapital(e.target.value as ArchitecturalCapital)}><option value="none">بدون</option><option value="doric">دوري</option><option value="ionic">أيوني</option><option value="corinthian">كورنثي</option><option value="modern">حديث</option></select></FormRow>
@@ -175,7 +180,9 @@ export const WallsSection: React.FC<SectionProps> = ({ settings, update }) => (
     </>}
     <SliderRow label="حجم نقشة الخامة" value={settings.wallPatternScale ?? 1} min={0.5} max={3} step={0.1} display={`${(settings.wallPatternScale ?? 1).toFixed(1)}×`} onChange={v => update({wallPatternScale:v})}/>
     <SliderRow label="خشونة السطح" value={settings.wallRoughness ?? 0.6} min={0.05} max={1} step={0.05} display={settings.wallRoughness == null ? 'حسب الخامة' : `${Math.round(settings.wallRoughness*100)}%`} onChange={v=>update({wallRoughness:v})}/>
-    <button type="button" onClick={()=>update({wallRoughness:null,wallPatternScale:1})} style={{...numericInputStyle,width:'100%'}}>استعادة خصائص الخامة الافتراضية</button>
+    <SliderRow label="الانعكاس المعدني" value={settings.wallMetalness ?? 0.05} min={0} max={1} step={0.05} display={settings.wallMetalness==null?'حسب الخامة':`${Math.round(settings.wallMetalness*100)}%`} onChange={v=>update({wallMetalness:v})}/>
+    <SliderRow label="تفاصيل البروز السطحي" value={settings.wallBumpStrength ?? 0.025} min={0} max={0.12} step={0.005} display={`${Math.round((settings.wallBumpStrength ?? 0.025)*100)} سم`} onChange={v=>update({wallBumpStrength:v})}/>
+    <button type="button" onClick={()=>update({wallRoughness:null,wallMetalness:null,wallBumpStrength:0.025,wallPatternScale:1})} style={{...numericInputStyle,width:'100%'}}>استعادة خصائص الخامة الافتراضية</button>
   </SectionShell>
 );
 // ============================================================
@@ -594,11 +601,15 @@ export const SlabsSection: React.FC<SectionProps> = ({settings, update}) => (
 
 export const SceneLightingSection: React.FC<SectionProps> = ({settings, update}) => (
   <SectionShell title="الإضاءة والسماء والظلال">
+    <ButtonGroup label="جودة عرض المشهد" selected={settings.renderQuality??'fast'} options={[{value:'fast',label:'سريع'},{value:'high',label:'عالية'}]} onChange={v=>update({renderQuality:v as 'fast'|'high'})}/>
     <ButtonGroup label="وقت العرض" selected={settings.lightingMode ?? 'day'} options={[{value:'day',label:'نهاري'},{value:'sunset',label:'غروب'},{value:'night',label:'ليلي'}]} onChange={v=>update({lightingMode:v, skyColor:undefined})}/>
     <SliderRow label="شدة إضاءة المشهد" value={settings.sceneLightStrength ?? 1} min={0.2} max={2} step={0.1} display={`${Math.round((settings.sceneLightStrength ?? 1)*100)}%`} onChange={v=>update({sceneLightStrength:v})}/>
+    <SliderRow label="شدة انعكاسات البيئة على المواد" value={settings.environmentIntensity ?? .35} min={0} max={1.5} step={.05} display={`${Math.round((settings.environmentIntensity ?? .35)*100)}%`} onChange={v=>update({environmentIntensity:v})}/>
+    <SliderRow label="التعريض اللوني" value={settings.toneExposure ?? 1} min={.5} max={1.5} step={.05} display={`${Math.round((settings.toneExposure ?? 1)*100)}%`} onChange={v=>update({toneExposure:v})}/>
     <SliderRow label="اتجاه الشمس" value={settings.sunAzimuth ?? 45} min={0} max={360} step={5} display={`${settings.sunAzimuth ?? 45}°`} onChange={v=>update({sunAzimuth:v})}/>
     <ColorPicker label="لون السماء" value={settings.skyColor || (settings.lightingMode === 'night' ? '#101b35' : settings.lightingMode === 'sunset' ? '#e9a184' : '#87CEEB')} onChange={v=>update({skyColor:v})}/>
     <ToggleRow label="إظهار الظلال (نهاراً وغروباً)" checked={settings.sceneShadows ?? true} onChange={v=>update({sceneShadows:v})}/>
+    <ToggleRow label="ظلال تماس ناعمة أسفل المبنى" checked={settings.contactShadows ?? true} onChange={v=>update({contactShadows:v})}/>
     <ButtonGroup label="دقة الظلال" selected={settings.shadowQuality ?? 'low'} options={[{value:'low',label:'اقتصادية'},{value:'high',label:'عالية'}]} onChange={v=>update({shadowQuality:v})}/>
   </SectionShell>
 );

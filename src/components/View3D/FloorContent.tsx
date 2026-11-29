@@ -167,7 +167,7 @@ export const FloorContent: React.FC<Props> = ({
     if (!patch || !wallTextures) return {matProps, texture, repeatScale};
     const effective = {...settings, ...patch};
     const props = getWallMaterialProps(effective.wallMaterial, effective.wallColor);
-    return {matProps: effective.wallRoughness == null ? props : {...props, roughness: Math.max(0.05, Math.min(1, effective.wallRoughness))}, texture: wallTextures[effective.wallMaterial] ?? null, repeatScale: getTextureRepeatScale() / Math.max(0.5, Math.min(3, effective.wallPatternScale ?? 1))};
+    return {matProps:{...props,roughness:effective.wallRoughness==null?props.roughness:Math.max(.05,Math.min(1,effective.wallRoughness)),metalness:effective.wallMetalness==null?props.metalness:Math.max(0,Math.min(1,effective.wallMetalness)),bumpScale:effective.wallBumpStrength??.025}, texture: wallTextures[effective.wallMaterial] ?? null, repeatScale: getTextureRepeatScale() / Math.max(0.5, Math.min(3, effective.wallPatternScale ?? 1))};
   };
   const facadePaths = React.useMemo(() => {
     const paths: FacadePath[] = [];

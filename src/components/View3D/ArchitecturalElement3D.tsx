@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { useThree, type ThreeEvent } from '@react-three/fiber';
 import { Pickable, type PickTarget } from './Pickable';
 import type { ArchitecturalElement } from './view3dTypes';
+import type { Wall } from '../../core/types';
+import { getCurvedWallGeometry, getWallActualLength } from '../../core/curvedWallGeometry';
 
 const mat: Record<ArchitecturalElement['material'], { roughness:number; metalness:number }> = {
   marble:{roughness:.28,metalness:0}, stone:{roughness:.82,metalness:0},
@@ -32,9 +34,17 @@ function ArchitecturalColumn({ element, height }: { element:ArchitecturalElement
   </group>;
 }
 
-function HorizontalProfile({element}:{element:ArchitecturalElement}) {
+function HorizontalProfile({element,wall}:{element:ArchitecturalElement;wall?:Wall}) {
   const length=Math.max(.1,element.length??element.width), h=Math.max(.05,element.height), depth=Math.max(.04,element.depth);
   const layers=element.corniceStyle==='stepped'?3:element.corniceStyle==='ornate'?2:1;
+  if(wall&&element.wallId){
+    const curve=getCurvedWallGeometry(wall), pathLength=getWallActualLength(wall), start=Math.max(0,Math.min(pathLength,element.along??0)), span=Math.max(.05,Math.min(element.length??(pathLength-start),pathLength-start));
+    const count=Math.max(1,Math.min(160,Math.ceil(span/(curve?.radius?0.22:0.5))));
+    const points=Array.from({length:count+1},(_,i)=>{const t=(start+span*i/count)/pathLength;if(!curve)return{x:wall.start.x+(wall.end.x-wall.start.x)*t,z:wall.start.y+(wall.end.y-wall.start.y)*t};const a=curve.startAngle+curve.arcSpan*t;return{x:curve.center.x+Math.cos(a)*curve.outerRadius,z:curve.center.y+Math.sin(a)*curve.outerRadius};});
+    const layerMeshes=Array.from({length:layers},(_,layer)=>{const scale=1+layer*.13,layerH=h/layers,layerDepth=depth*scale;return points.slice(0,-1).map((p,i)=>{const q=points[i+1],dx=q.x-p.x,dz=q.z-p.z,segLen=Math.hypot(dx,dz)+Math.min(.08,pathLength/count*.2),angle=Math.atan2(-dz,dx);return <mesh key={`${layer}-${i}`} castShadow receiveShadow position={[(p.x+q.x)/2,element.y+layerH*(layer+.5),(p.z+q.z)/2]} rotation={[0,angle,0]}><boxGeometry args={[segLen,layerH,layerDepth]}/><meshStandardMaterial color={element.color} {...mat[element.material]}/></mesh>;});}).flat();
+    const endPoints=[points[0],points[points.length-1]];
+    return <group>{layerMeshes}{endPoints.map((p,i)=><mesh key={`joint-${i}`} castShadow receiveShadow position={[p.x,element.y+h/2,p.z]}><cylinderGeometry args={[depth*.56,depth*.56,h,12]}/><meshStandardMaterial color={element.color} {...mat[element.material]}/></mesh>)}</group>;
+  }
   return <group position={[element.x,element.y,element.z]} rotation={[0,element.rotation,0]}>
     {Array.from({length:layers},(_,i)=>{const scale=1+i*.18, layerH=h/layers;return <mesh key={i} castShadow receiveShadow position={[0,layerH*(i+.5),0]}><boxGeometry args={[length*scale,layerH,depth*scale]}/><meshStandardMaterial color={element.color} {...mat[element.material]}/></mesh>;})}
     {element.corniceStyle==='ornate'&&Array.from({length:Math.max(2,Math.floor(length/.24))},(_,i)=>{const count=Math.max(2,Math.floor(length/.24)), x=-length/2+(i+.5)*length/count;return <mesh key={`dentil${i}`} castShadow position={[x,h*.22,depth*.62]}><boxGeometry args={[Math.min(.12,length/count*.55),h*.34,depth*.22]}/><meshStandardMaterial color={element.color} {...mat[element.material]}/></mesh>;})}
@@ -42,13 +52,13 @@ function HorizontalProfile({element}:{element:ArchitecturalElement}) {
   </group>;
 }
 
-export function ArchitecturalElement3D({element,height,baseY=0,selected,onPick,onMove,lockDrag}:{element:ArchitecturalElement;height:number;baseY?:number;selected?:PickTarget|null;onPick?:(p:PickTarget)=>void;onMove?:(id:string,x:number,z:number)=>void;lockDrag?:(locked:boolean)=>void}) {
+export function ArchitecturalElement3D({element,height,baseY=0,wall,selected,onPick,onMove,lockDrag}:{element:ArchitecturalElement;height:number;baseY?:number;wall?:Wall;selected?:PickTarget|null;onPick?:(p:PickTarget)=>void;onMove?:(id:string,x:number,z:number)=>void;lockDrag?:(locked:boolean)=>void}) {
   const {camera,gl,raycaster,pointer}=useThree();
   const cleanup=React.useRef<(()=>void)|null>(null);
   React.useEffect(()=>()=>cleanup.current?.(),[]);
   const target:PickTarget={kind:'architecturalElement',id:element.id,floor:element.floor};
   const start=(event:ThreeEvent<PointerEvent>)=>{
-    if(!selected||selected.kind!==target.kind||selected.id!==target.id||event.button!==0||!onMove||cleanup.current)return;
+    if(element.wallId||!selected||selected.kind!==target.kind||selected.id!==target.id||event.button!==0||!onMove||cleanup.current)return;
     event.stopPropagation();const canvas=gl.domElement,id=event.pointerId,plane=new THREE.Plane(new THREE.Vector3(0,1,0),-(baseY+element.y));let moved=false;
     const rayPoint=(clientX:number,clientY:number)=>{const rect=canvas.getBoundingClientRect();pointer.set((clientX-rect.left)/rect.width*2-1,-((clientY-rect.top)/rect.height)*2+1);raycaster.setFromCamera(pointer,camera);return raycaster.ray.intersectPlane(plane,new THREE.Vector3());};
     const origin=rayPoint(event.clientX,event.clientY);if(!origin)return;lockDrag?.(true);try{canvas.setPointerCapture(id);}catch{}
@@ -57,6 +67,6 @@ export function ArchitecturalElement3D({element,height,baseY=0,selected,onPick,o
     cleanup.current=finish;window.addEventListener('pointermove',move,{passive:false});window.addEventListener('pointerup',finish);window.addEventListener('pointercancel',finish);window.addEventListener('blur',finish);canvas.addEventListener('lostpointercapture',finish);
   };
   return <Pickable target={target} selected={selected} onPick={onPick}><group onPointerDown={start}>
-    {element.kind==='column'?<ArchitecturalColumn element={element} height={height}/>:<HorizontalProfile element={element}/>}
+    {element.kind==='column'?<ArchitecturalColumn element={element} height={height}/>:<HorizontalProfile element={element} wall={wall}/>}
   </group></Pickable>;
 }

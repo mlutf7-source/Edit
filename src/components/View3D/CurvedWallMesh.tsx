@@ -334,7 +334,12 @@ export const CurvedWallMesh: React.FC<Props> = ({
       const tex = own(texture.clone());
       tex.needsUpdate = true;
       tex.repeat.set(1, 1);
-      return own(new THREE.MeshStandardMaterial({ ...matProps, map: tex, clippingPlanes, side: THREE.DoubleSide }));
+      const source=texture.userData as {surfaceRoughnessMap?:THREE.Texture;surfaceBumpMap?:THREE.Texture};
+      const roughnessMap=source.surfaceRoughnessMap?own(source.surfaceRoughnessMap.clone()):undefined;
+      const bumpMap=source.surfaceBumpMap?own(source.surfaceBumpMap.clone()):undefined;
+      if(roughnessMap)roughnessMap.repeat.copy(tex.repeat);
+      if(bumpMap)bumpMap.repeat.copy(tex.repeat);
+      return own(new THREE.MeshStandardMaterial({ ...matProps, map: tex, roughnessMap, bumpMap, bumpScale:matProps.bumpScale??0.025, clippingPlanes, side: THREE.DoubleSide }));
     })();
     const interiorMaterial = own(new THREE.MeshStandardMaterial({
       color: INTERIOR_PAINT_COLOR,

@@ -44,7 +44,12 @@ export const WallMesh: React.FC<Props> = ({
       const tex = own(texture.clone());
       tex.needsUpdate = true;
       tex.repeat.set(wall ? 1 : w * repeatScale, wall ? 1 : h * repeatScale);
-      return own(new THREE.MeshStandardMaterial({ ...matProps, map: tex, clippingPlanes }));
+      const source=texture.userData as {surfaceRoughnessMap?:THREE.Texture;surfaceBumpMap?:THREE.Texture};
+      const roughnessMap=source.surfaceRoughnessMap?own(source.surfaceRoughnessMap.clone()):undefined;
+      const bumpMap=source.surfaceBumpMap?own(source.surfaceBumpMap.clone()):undefined;
+      if(roughnessMap)roughnessMap.repeat.copy(tex.repeat);
+      if(bumpMap)bumpMap.repeat.copy(tex.repeat);
+      return own(new THREE.MeshStandardMaterial({ ...matProps, map: tex, roughnessMap, bumpMap, bumpScale:matProps.bumpScale??0.025, clippingPlanes }));
     })();
 
     // ✅ الطلاء الداخلي
