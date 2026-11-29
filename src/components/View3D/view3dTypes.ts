@@ -1,8 +1,16 @@
 export type WallMaterialType = 'plain' | 'marble' | 'block' | 'stone' | 'granite' | 'brick' | 'concrete' | 'wood' | 'porcelain' | 'cladding' | 'glass';
 export type WindowStyleType = 'rect' | 'arch';
 export type StreetSide = 'north' | 'south' | 'east' | 'west';
-export type WallAppearance = Partial<Pick<View3DSettings, "wallColor" | "wallMaterial" | "wallPatternScale" | "wallRoughness">>;
+export type WallAppearance = Partial<Pick<View3DSettings, "wallColor" | "wallMaterial" | "wallPatternScale" | "wallRoughness" | "marbleRelief" | "marbleCourse" | "marbleDepth" | "marbleCornerWidth">>;
+export type MarbleRelief = 'none' | 'bands' | 'alternating' | 'quoins' | 'pilasters';
+export type FacadeBlockKind = 'squares' | 'diamonds' | 'flutes' | 'frame' | 'dentils' | 'crosses';
+export interface FacadeBlock { id:string; kind:FacadeBlockKind; x:number; y:number; width:number; height:number; depth:number; color:string }
 export interface View3DSettings {
+  marbleRelief?: MarbleRelief;
+  marbleCourse?: number;
+  marbleDepth?: number;
+  marbleCornerWidth?: number;
+  facadeBlocks?: Record<string, FacadeBlock[]>;
   balconyLightOffset?: number;
   lightingMode?: 'day' | 'sunset' | 'night';
   sceneLightStrength?: number;
