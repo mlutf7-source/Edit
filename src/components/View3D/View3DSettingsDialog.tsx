@@ -7,6 +7,7 @@ import {
   DimensionsSection, SlabsSection, WallsSection, DoorsSection, WindowsSection,
   CorniceSection, FenceSection, ViewScopeSection, StreetsSection,
   BalconyLightSection, SceneLightingSection,
+  ArchitecturalElementsSection,
 } from './View3DSettingsSections';
 interface Props {
   walls?: Wall[];
@@ -119,6 +120,7 @@ export const View3DSettingsDialog: React.FC<Props> = ({
               <DoorsSection {...sectionProps} />
               <WindowsSection {...sectionProps} />
               <CorniceSection {...sectionProps} />
+              <ArchitecturalElementsSection {...sectionProps} walls={walls} floor={editingTarget==='global'?0:editingTarget} />
             </div>
             <div hidden={category !== 'all' && category !== 'outside'}>
               <FenceSection {...sectionProps} />

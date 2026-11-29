@@ -11,6 +11,10 @@ import {
   type WallMaterialType,
   type WindowStyleType,
   type StreetSide,
+  type ArchitecturalElement,
+  type ArchitecturalColumnProfile,
+  type ArchitecturalCapital,
+  type ArchitecturalCorniceStyle,
 } from './view3dTypes';
 const sectionLabelStyle: React.CSSProperties = { fontSize: 12, fontWeight: 700, color: '#c5e4f0' };
 const numericInputStyle: React.CSSProperties = {
@@ -38,6 +42,34 @@ interface SectionProps {
   settings: View3DSettings;
   update: (patch: Partial<View3DSettings>) => void;
 }
+
+export const ArchitecturalElementsSection: React.FC<SectionProps & {walls?:import('../../core/types').Wall[];floor?:number}> = ({settings,update,walls=[],floor=0}) => {
+  const [profile,setProfile]=React.useState<ArchitecturalColumnProfile>('round');
+  const [capital,setCapital]=React.useState<ArchitecturalCapital>('ionic');
+  const [corniceStyle,setCorniceStyle]=React.useState<ArchitecturalCorniceStyle>('stepped');
+  const [fluted,setFluted]=React.useState(true);
+  const bounds=React.useMemo(()=>{
+    const pts=walls.flatMap(w=>[{x:w.start.x,z:w.start.y},{x:w.end.x,z:w.end.y}]);
+    if(!pts.length)return {x:0,z:0,width:5,zWidth:5};
+    const minX=Math.min(...pts.map(p=>p.x)),maxX=Math.max(...pts.map(p=>p.x)),minZ=Math.min(...pts.map(p=>p.z)),maxZ=Math.max(...pts.map(p=>p.z));
+    return {x:(minX+maxX)/2,z:(minZ+maxZ)/2,width:Math.max(1,maxX-minX),zWidth:Math.max(1,maxZ-minZ)};
+  },[walls]);
+  const add=(kind:ArchitecturalElement['kind'])=>{
+    const id=globalThis.crypto?.randomUUID?.()??`arch-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const column=kind==='column';
+    const element:ArchitecturalElement={id,kind,floor,x:bounds.x,z:bounds.z,y:.08,width:column ? .48 : Math.min(5,bounds.width),height:column?Math.max(2.5,settings.floorHeight-.12):.28,depth:column ? .48 : .3,rotation:0,color:'#eee4d4',material:'marble',profile,capital,baseSteps:2,fluted,mounting:'free',corniceStyle,length:column?undefined:Math.min(5,bounds.width),spanFloors:1};
+    update({architecturalElements:[...(settings.architecturalElements??[]),element]});
+  };
+  const card=(label:string,kind:ArchitecturalElement['kind'])=><button type="button" key={label} onClick={()=>add(kind)} style={{background:'#0b1b2b',border:'1px solid #31566c',borderRadius:9,color:'#dff8ff',padding:8,textAlign:'center',font:'inherit',cursor:'pointer',minHeight:76}}><svg aria-hidden="true" viewBox="0 0 42 38" width="42" height="38" style={{display:'block',margin:'0 auto 4px',color:'#9ce8f1'}}><path d="M7 34h28M10 31h22M14 9h14M11 6h20M16 10v20m10-20v20M13 30h16" fill="none" stroke="currentColor" strokeWidth="2.4"/><path d="M18 10h6v20h-6z" fill="currentColor" opacity=".2"/></svg>{label}</button>;
+  return <SectionShell title="مكتبة العناصر المعمارية">
+    <p style={{margin:'0 0 8px',fontSize:12,lineHeight:1.7,color:'#aac8d8'}}>عناصر زخرفية ثلاثية الأبعاد محفوظة مع المشروع، ولا تدخل في الكميات الإنشائية.</p>
+    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(82px,1fr))',gap:6}}>{card('عمود معماري','column')}{card('كرنيش علوي','roof-cornice')}{card('حزام دور','belt')}{card('كرنيش بلكونة','balcony-cornice')}</div>
+    <FormRow label="شكل العمود"><select style={numericInputStyle} value={profile} onChange={e=>setProfile(e.target.value as ArchitecturalColumnProfile)}><option value="round">دائري</option><option value="square">مربع</option><option value="hexagonal">سداسي</option><option value="octagonal">مثمن</option><option value="half-round">نصف دائري جداري</option><option value="pilaster">كتف جداري</option></select></FormRow>
+    <FormRow label="التاج"><select style={numericInputStyle} value={capital} onChange={e=>setCapital(e.target.value as ArchitecturalCapital)}><option value="none">بدون</option><option value="doric">دوري</option><option value="ionic">أيوني</option><option value="corinthian">كورنثي</option><option value="modern">حديث</option></select></FormRow>
+    <FormRow label="نمط الكرنيش"><select style={numericInputStyle} value={corniceStyle} onChange={e=>setCorniceStyle(e.target.value as ArchitecturalCorniceStyle)}><option value="straight">مستقيم</option><option value="arched">مقوس</option><option value="stepped">متدرج</option><option value="ornate">مزخرف</option></select></FormRow>
+    <ToggleRow label="تخديد العمود" checked={fluted} onChange={setFluted}/>
+  </SectionShell>;
+};
 // ============================================================
 // قسم الأبعاد
 // ============================================================

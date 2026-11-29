@@ -1,6 +1,6 @@
 import React from 'react';
 import * as THREE from 'three';
-export type PickTarget = {kind:'wall'|'window'|'door'|'facadeBlock';id:string;floor:number;wallId?:string};
+export type PickTarget = {kind:'wall'|'window'|'door'|'facadeBlock'|'architecturalElement';id:string;floor:number;wallId?:string};
 export function Pickable({target,selected,onPick,children}:{target:PickTarget;selected?:PickTarget|null;onPick?:(target:PickTarget)=>void;children:React.ReactNode}) {
  const ref=React.useRef<THREE.Group>(null);
  const active=selected?.id===target.id&&selected.kind===target.kind&&selected.floor===target.floor;
