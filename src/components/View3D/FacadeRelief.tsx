@@ -1,0 +1,46 @@
+import React from 'react';
+import * as THREE from 'three';
+import type { FacadePath } from './FacadeDecorations';
+import type { View3DSettings } from './view3dTypes';
+import { useSectionPlanes } from './SectionContext';
+export function FacadeRelief({paths,settings,height}:{paths:FacadePath[];settings:View3DSettings;height:number}) {
+ const planes=useSectionPlanes();
+ const meshes=React.useMemo(()=>{
+  const batches=new Map<string,number[]>();
+  for(const p of paths){
+   if((!p.clear&&!p.corner)||p.length<.01)continue;
+   const patch=p.wallId?settings.wallOverrides?.[p.wallId]:undefined;
+   const color=patch?.wallColor??settings.wallColor;
+   const lengths=[0]; for(let i=1;i<p.points.length;i++)lengths.push(lengths[i-1]+Math.hypot(p.points[i].x-p.points[i-1].x,p.points[i].y-p.points[i-1].y));
+   const total=lengths[lengths.length-1];
+   const point=(s:number,y:number,d:number)=>{let i=1;while(i<lengths.length-1&&lengths[i]<s)i++;const t=(s-lengths[i-1])/(lengths[i]-lengths[i-1]||1);const a=p.points[i-1],b=p.points[i],n=p.normals[i-1],m=p.normals[i];return [a.x+(b.x-a.x)*t+(n.x+(m.x-n.x)*t)*d,y,a.y+(b.y-a.y)*t+(n.y+(m.y-n.y)*t)*d];};
+   const panel=(x:number,y:number,w:number,h:number,d:number,c:string)=>{
+    const l=Math.max(0,x),r=Math.min(total,x+w),lo=Math.max(0,y),hi=Math.min(height,y+h);if(r-l<.005||hi-lo<.005)return;
+    const v=batches.get(c)??[];batches.set(c,v);if(v.length>1800000)return;
+    const q=(a:number[],b:number[],c:number[],d:number[])=>v.push(...a,...b,...c,...a,...c,...d);
+    const cuts=[l,...lengths.filter(s=>s>l&&s<r),r];
+    for(let i=1;i<cuts.length;i++){const a=cuts[i-1],b=cuts[i];const A=point(a,lo,d),B=point(b,lo,d),C=point(b,hi,d),D=point(a,hi,d);q(A,B,C,D);q(D,C,point(b,hi,.001),point(a,hi,.001));q(point(a,lo,.001),point(b,lo,.001),B,A);if(i===1)q(point(a,lo,.001),A,D,point(a,hi,.001));if(i===cuts.length-1)q(B,point(b,lo,.001),point(b,hi,.001),C);}
+   };
+   const course=Math.max(.15,patch?.marbleCourse??settings.marbleCourse??.3),depth=Math.max(.01,patch?.marbleDepth??settings.marbleDepth??.04),cw=patch?.marbleCornerWidth??settings.marbleCornerWidth??.5;
+   if((patch?.wallMaterial??settings.wallMaterial)==='marble'){
+    const mode=patch?.marbleRelief??settings.marbleRelief;
+    for(let row=0;row<Math.min(100,Math.ceil(height/course));row++){
+     const y=row*course+.008,h=course-.016;
+     if(mode==='bands'&&row%2===0)panel(0,y,total,h,depth,color);
+     if(mode==='alternating')for(let x=(row%2)*course-course*2;x<total;x+=course*2)panel(x+.008,y,course-.016,h,depth,color);
+     if(mode==='quoins'||mode==='pilasters'){const w=Math.min(total/2,cw*(mode==='quoins'&&row%2? .6:1));if(p.corner)panel(0,y,total,h,depth,color);else {panel(0,y,w,h,depth,color);panel(total-w,y,w,h,depth,color);}}
+    }
+   }
+   for(const b of (p.wallId?settings.facadeBlocks?.[p.wallId]??[]:[])){
+    const {x,y,width:w,height:h,depth:d,color:c}=b;if(w<=0||h<=0||d<=0)continue;
+    const t=Math.min(w,h)*.1;
+    if(b.kind==='frame'){panel(x,y,w,t,d,c);panel(x,y+h-t,w,t,d,c);panel(x,y+t,t,h-2*t,d,c);panel(x+w-t,y+t,t,h-2*t,d,c);continue;}
+    const nx=Math.min(24,Math.max(1,Math.round(w/.22))),ny=b.kind==='flutes'||b.kind==='dentils'?1:Math.min(24,Math.max(1,Math.round(h/.22)));
+    for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){const a=x+i*w/nx,z=y+j*h/ny,u=w/nx,v=h/ny;if(b.kind==='flutes')panel(a+u*.3,z,u*.4,v,d,c);else if(b.kind==='crosses'){panel(a+u*.15,z+v*.4,u*.7,v*.2,d,c);panel(a+u*.4,z+v*.15,u*.2,v*.7,d,c);}else if(b.kind==='diamonds'){for(let k=0;k<9;k++){const f=1-Math.abs(k-4)/5;panel(a+u*(.5-.35*f),z+v*(.15+k*.075),u*.7*f,v*.076,d,c);}}else panel(a+u*.18,z+v*.18,u*.64,v*.64,d,c);}
+   }
+  }
+  return Array.from(batches,([color,v])=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.computeVertexNormals();return {color,g};});
+ },[paths,settings,height]);
+ React.useEffect(()=>()=>meshes.forEach(m=>m.g.dispose()),[meshes]);
+ return <>{meshes.map(({color,g})=><mesh key={color} geometry={g} castShadow receiveShadow><meshStandardMaterial color={color} roughness={.65} side={THREE.DoubleSide} clippingPlanes={planes}/></mesh>)}</>;
+}

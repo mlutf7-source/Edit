@@ -135,6 +135,12 @@ export const WallsSection: React.FC<SectionProps> = ({ settings, update }) => (
       selected={settings.wallMaterial}
       onChange={(v) => update({ wallMaterial: v as WallMaterialType })}
     />
+    <ButtonGroup label="بناء الرخام المجسم" selected={settings.marbleRelief??'none'} options={[{value:'none',label:'عادي'},{value:'bands',label:'أحزمة بارزة'},{value:'alternating',label:'قطع متبادلة'},{value:'quoins',label:'أركان متداخلة'},{value:'pilasters',label:'إطارات رأسية'}]} onChange={v=>update({marbleRelief:v as View3DSettings['marbleRelief']})}/>
+    {settings.marbleRelief && settings.marbleRelief!=='none' && <>
+      <SliderRow label="ارتفاع الصف" value={settings.marbleCourse??.3} min={.15} max={.6} step={.05} display={`${Math.round((settings.marbleCourse??.3)*100)} سم`} onChange={v=>update({marbleCourse:v})}/>
+      <SliderRow label="بروز الرخام" value={settings.marbleDepth??.04} min={.01} max={.15} step={.01} display={`${Math.round((settings.marbleDepth??.04)*100)} سم`} onChange={v=>update({marbleDepth:v})}/>
+      <SliderRow label="عرض منطقة الركن" value={settings.marbleCornerWidth??.5} min={.2} max={1.2} step={.05} display={`${Math.round((settings.marbleCornerWidth??.5)*100)} سم`} onChange={v=>update({marbleCornerWidth:v})}/>
+    </>}
     <SliderRow label="حجم نقشة الخامة" value={settings.wallPatternScale ?? 1} min={0.5} max={3} step={0.1} display={`${(settings.wallPatternScale ?? 1).toFixed(1)}×`} onChange={v => update({wallPatternScale:v})}/>
     <SliderRow label="خشونة السطح" value={settings.wallRoughness ?? 0.6} min={0.05} max={1} step={0.05} display={settings.wallRoughness == null ? 'حسب الخامة' : `${Math.round(settings.wallRoughness*100)}%`} onChange={v=>update({wallRoughness:v})}/>
     <button type="button" onClick={()=>update({wallRoughness:null,wallPatternScale:1})} style={{...numericInputStyle,width:'100%'}}>استعادة خصائص الخامة الافتراضية</button>

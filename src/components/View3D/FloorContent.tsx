@@ -1,4 +1,5 @@
 import { Pickable, type PickTarget } from './Pickable';
+import { FacadeRelief } from './FacadeRelief';
 import { FacadeDecorations, type FacadePath } from './FacadeDecorations';
 import { getCurvedWallGeometry } from '../../core/curvedWallGeometry';
 import { computeCorner } from '../Canvas/canvasRenderer/computeCorner';
@@ -128,23 +129,23 @@ export const FloorContent: React.FC<Props> = ({
   };
   const facadePaths = React.useMemo(() => {
     const paths: FacadePath[] = [];
-    const arc = (center:{x:number;y:number}, radius:number, start:number, span:number, clear:boolean) => {
+    const arc = (center:{x:number;y:number}, radius:number, start:number, span:number, clear:boolean, wallId?:string, corner=false) => {
       const count=Math.max(2,Math.ceil(Math.abs(span)*24));
       const normals=Array.from({length:count+1},(_,i)=>({x:Math.cos(start+span*i/count),y:Math.sin(start+span*i/count)}));
-      paths.push({points:normals.map(n=>({x:center.x+n.x*radius,y:center.y+n.y*radius})),normals,length:Math.abs(span)*radius,clear});
+      paths.push({points:normals.map(n=>({x:center.x+n.x*radius,y:center.y+n.y*radius})),normals,length:Math.abs(span)*radius,clear,wallId,corner});
     };
     for(const w of fWalls.filter(w=>w.type==='exterior')){
       const clear=![...fWindows,...fDoors,...fOpenings].some(o=>o.wallId===w.id);
-      const g=getCurvedWallGeometry(w); if(g){arc(g.center,g.outerRadius,g.startAngle,g.arcSpan,clear);continue;}
+      const g=getCurvedWallGeometry(w); if(g){arc(g.center,g.outerRadius,g.startAngle,g.arcSpan,clear,w.id);continue;}
       const dx=w.end.x-w.start.x,dy=w.end.y-w.start.y,len=Math.hypot(dx,dy);if(len<.01)continue;
       const ux=dx/len,uy=dy/len,normal={x:uy*w.normalSign,y:-ux*w.normalSign};
       let lo=0,hi=len;
       for(const c of corners){const t=c.a.id===w.id?c.g.tangentA:c.b.id===w.id?c.g.tangentB:null;if(!t)continue;const d=(t.x-w.start.x)*ux+(t.y-w.start.y)*uy;if(d<len/2)lo=Math.max(lo,d);else hi=Math.min(hi,d);}
       if(hi<=lo)continue;
       const at=(d:number)=>({x:w.start.x+ux*d+normal.x*w.thickness/2,y:w.start.y+uy*d+normal.y*w.thickness/2});
-      paths.push({points:[at(lo),at(hi)],normals:[normal,normal],length:hi-lo,clear});
+      paths.push({points:[at(lo),at(hi)],normals:[normal,normal],length:hi-lo,clear,wallId:w.id});
     }
-    for(const {g,a,b} of corners){if(a.type!=='exterior'||b.type!=='exterior')continue;let span=g.endAngle-g.startAngle;if(g.ccw){while(span>0)span-=2*Math.PI;}else{while(span<0)span+=2*Math.PI;}arc(g.center,g.radius,g.startAngle,span,false);}
+    for(const {g,a,b} of corners){if(a.type!=='exterior'||b.type!=='exterior')continue;const span=Math.atan2(Math.sin(g.endAngle-g.startAngle),Math.cos(g.endAngle-g.startAngle));arc(g.center,g.radius,g.startAngle,span,false,undefined,true);}
     return paths;
   },[fWalls,fWindows,fDoors,fOpenings,corners]);
   return (
@@ -189,6 +190,7 @@ box={box}
       })()}
 
       {corners.map(({rc,g,a,b})=><RoundedCornerMesh key={rc.id} g={g} uvStart={((g.tangentA.x-a.start.x)*(a.end.x-a.start.x)+(g.tangentA.y-a.start.y)*(a.end.y-a.start.y))/(Math.hypot(a.end.x-a.start.x,a.end.y-a.start.y)||1)} uvDirection={((g.tangentA.x-a.start.x)*(a.end.x-a.start.x)+(g.tangentA.y-a.start.y)*(a.end.y-a.start.y))<Math.pow(Math.hypot(a.end.x-a.start.x,a.end.y-a.start.y),2)/2?-1:1} height={viewHeight} exterior={a.type==='exterior'||b.type==='exterior'} {...appearance(a.type==='exterior' ? a : b)} isCut={isCut} cutColor={settings.cutSectionColor ?? '#B0B0B0'}/>)}
+      <FacadeRelief paths={facadePaths} settings={settings} height={viewHeight} />
       <FacadeDecorations paths={facadePaths} settings={settings} height={viewHeight} fullHeight={floorHeight}/>
       {/* 2 — حشو القوس للنوافذ */}
       {settings.windowStyle === 'arch' && fWindows.map((win) => {
