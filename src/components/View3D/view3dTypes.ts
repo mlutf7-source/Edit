@@ -1,5 +1,5 @@
 export type WallMaterialType = 'plain' | 'marble' | 'block' | 'stone' | 'granite' | 'brick' | 'concrete' | 'wood' | 'porcelain' | 'cladding' | 'glass';
-export type WindowStyleType = 'rect' | 'arch';
+export type WindowStyleType = 'rect' | 'arch' | 'triangle' | 'slanted-left' | 'slanted-right';
 export type StreetSide = 'north' | 'south' | 'east' | 'west';
 export type WallAppearance = Partial<Pick<View3DSettings, "wallColor" | "wallMaterial" | "wallPatternScale" | "wallRoughness" | "marbleRelief" | "marbleCourse" | "marbleDepth" | "marbleCornerWidth">>;
 export type MarbleRelief = 'none' | 'bands' | 'alternating' | 'quoins' | 'pilasters';
@@ -47,6 +47,10 @@ export interface View3DSettings {
   windowCorniceDepth?: number;
   windowCorniceLayers?: number;
   windowCorniceOrnament?: boolean;
+  windowSillOrnament?: 'none' | 'balusters' | 'lattice' | 'panels';
+  mergeAdjacentWindows?: boolean;
+  windowMergeGap?: number;
+  continuousGlazing?: boolean;
   windowGrille?: "none" | "vertical" | "grid";
   windowGrilleColor?: string;
   wallOverrides?: Record<string, WallAppearance>;
@@ -135,6 +139,10 @@ export interface View3DSettings {
                                                                                                                                   windowGlassColor: '#87CEEB',
                                                                                                                                     windowGlassOpacity: 0.90,
                                                                                                                                       windowStyle: 'rect',
+                                                                                                                                      windowSillOrnament: 'balusters',
+                                                                                                                                      mergeAdjacentWindows: false,
+                                                                                                                                      windowMergeGap: 0.18,
+                                                                                                                                      continuousGlazing: false,
                                                                                                                                         windowSashCols: 2,
                                                                                                                                           windowSashRows: 2,
                                                                                                                                             showCornice: true,
