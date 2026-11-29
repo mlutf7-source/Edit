@@ -153,6 +153,7 @@ export const View3DPanel: React.FC<Props> = ({
               ref={sceneRef}
               selected={picking ? selected : null}
               onPick={picking ? setSelected : undefined}
+              onBlockEdit={(wallId,id,patch)=>onChange({...settings,facadeBlocks:{...settings.facadeBlocks,[wallId]:(settings.facadeBlocks?.[wallId]??[]).map(b=>b.id===id?{...b,...patch}:b)}})}
               viewMode={viewMode} sectionAxis={axis} sectionPosition={position}
               walls={walls}
               roundedCorners={roundedCorners}
@@ -173,7 +174,7 @@ export const View3DPanel: React.FC<Props> = ({
               {picking&&selected&&<div style={buttonBase}>{selected.kind==='wall'?'جدار':selected.kind==='window'?'نافذة':selected.kind==='facadeBlock'?'بلوك زخرفي':'باب'} — دور {selected.floor} {wall&&<button style={buttonBase} onClick={()=>setEditWall(true)}>خصائص الجدار</button>}<button style={buttonBase} onClick={()=>setSelected(null)}>إلغاء</button></div>}
             </div>
             {picking&&block&&blockWallId&&<div dir="rtl" style={{position:'absolute',top:100,right:8,width:'min(300px,85vw)',maxHeight:'55%',overflow:'auto',background:'#102338',padding:10,zIndex:8,border:'1px solid #40d5e8',borderRadius:10}}>
-              <strong>خصائص البلوك المحدد</strong>
+              <strong>خصائص البلوك المحدد</strong><small style={{display:"block"}}>اسحب البلوك لتحريكه أو المقبض الفيروزي لتغيير أبعاده.</small>
               {(['x','y','width','height','depth'] as const).map((k,i)=><label key={k} style={{display:'flex',justifyContent:'space-between',alignItems:'center',margin:'5px 0'}}>{['الموقع الأفقي','الموقع الرأسي','الطول','الارتفاع','البروز'][i]} (م)<input style={{width:90}} type="number" step="0.01" min={i<2?0:.01} value={block[k]} onChange={e=>{const n=e.target.valueAsNumber;if(Number.isFinite(n))saveBlock((settings.facadeBlocks?.[blockWallId]??[]).map(b=>b.id===block.id?{...b,[k]:Math.max(i<2?0:.01,Math.min(k==='depth'?.3:100,n))}:b));}}/></label>)}
               <button style={buttonBase} onClick={()=>{const copy={...block,id:crypto.randomUUID(),x:block.x+.05};saveBlock([...(settings.facadeBlocks?.[blockWallId]??[]),copy]);setSelected({...selected!,id:copy.id});}}>نسخ</button>
               <button style={buttonBase} onClick={()=>{saveBlock((settings.facadeBlocks?.[blockWallId]??[]).filter(b=>b.id!==block.id));setSelected(null);}}>حذف</button>

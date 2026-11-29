@@ -1,3 +1,4 @@
+import type { BlockEdit } from './FacadeDrag';
 import { Pickable, type PickTarget } from './Pickable';
 import { FacadeRelief } from './FacadeRelief';
 import { FacadeDecorations, type FacadePath } from './FacadeDecorations';
@@ -34,6 +35,8 @@ import type { WallMaterialType, View3DSettings } from './view3dTypes';
 
 interface Props {
   floorIndex: number;
+  onBlockEdit?:BlockEdit;
+  lockDrag?:(v:boolean)=>void;
   selected?: PickTarget | null;
   onPick?: (target: PickTarget) => void;
   roundedCorners?: RoundedCorner[];
@@ -54,7 +57,7 @@ interface Props {
 }
 
 export const FloorContent: React.FC<Props> = ({
-  floorIndex, selected, onPick,
+  floorIndex, selected, onPick, onBlockEdit, lockDrag,
   roundedCorners = [],
   normalWalls,
   windows,
@@ -198,7 +201,7 @@ box={box}
       })()}
 
       {corners.map(({rc,g,a,b})=><RoundedCornerMesh key={rc.id} g={g} uvStart={((g.tangentA.x-a.start.x)*(a.end.x-a.start.x)+(g.tangentA.y-a.start.y)*(a.end.y-a.start.y))/(Math.hypot(a.end.x-a.start.x,a.end.y-a.start.y)||1)} uvDirection={((g.tangentA.x-a.start.x)*(a.end.x-a.start.x)+(g.tangentA.y-a.start.y)*(a.end.y-a.start.y))<Math.pow(Math.hypot(a.end.x-a.start.x,a.end.y-a.start.y),2)/2?-1:1} height={viewHeight} exterior={a.type==='exterior'||b.type==='exterior'} {...appearance(a.type==='exterior' ? a : b)} isCut={isCut} cutColor={settings.cutSectionColor ?? '#B0B0B0'}/>)}
-      <FacadeRelief paths={facadePaths} settings={settings} height={viewHeight} floor={floorIndex} selected={selected} onPick={onPick} />
+      <FacadeRelief paths={facadePaths} settings={settings} height={viewHeight} floor={floorIndex} selected={selected} onPick={onPick} onBlockEdit={onBlockEdit} lockDrag={lockDrag} />
       <FacadeDecorations paths={facadePaths} settings={settings} height={viewHeight} fullHeight={floorHeight}/>
       {/* 2 — حشو القوس للنوافذ */}
       {settings.windowStyle === 'arch' && fWindows.map((win) => {

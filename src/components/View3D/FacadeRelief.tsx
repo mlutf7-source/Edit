@@ -1,10 +1,12 @@
+import { FacadeDrag, type BlockEdit, type BlockPatch } from './FacadeDrag';
 import React from 'react';
 import { Pickable, type PickTarget } from './Pickable';
 import * as THREE from 'three';
 import type { FacadePath } from './FacadeDecorations';
 import type { View3DSettings } from './view3dTypes';
 import { useSectionPlanes } from './SectionContext';
-export function FacadeRelief({paths,settings,height,floor,selected,onPick}:{paths:FacadePath[];settings:View3DSettings;height:number;floor:number;selected?:PickTarget|null;onPick?:(target:PickTarget)=>void}) {
+export function FacadeRelief({paths,settings,height,floor,selected,onPick,onBlockEdit,lockDrag}:{paths:FacadePath[];settings:View3DSettings;height:number;floor:number;selected?:PickTarget|null;onPick?:(target:PickTarget)=>void;onBlockEdit?:BlockEdit;lockDrag?:(v:boolean)=>void}) {
+ const [preview,setPreview]=React.useState<{id:string;wallId:string;patch:BlockPatch}|null>(null);
  const planes=useSectionPlanes();
  const meshes=React.useMemo(()=>{
   const batches=new Map<string,{v:number[];color:string;target?:PickTarget}>();
@@ -43,7 +45,8 @@ export function FacadeRelief({paths,settings,height,floor,selected,onPick}:{path
      if(mode==='quoins'||mode==='pilasters'){const w=Math.min(total/2,cw*(mode==='quoins'&&row%2? .6:1));if(p.corner)panel(0,y,total,h,depth,color);else {panel(0,y,w,h,depth,color);panel(total-w,y,w,h,depth,color);}}
     }
    }
-   for(const b of (p.wallId?settings.facadeBlocks?.[p.wallId]??[]:[])){
+   for(const original of (p.wallId?settings.facadeBlocks?.[p.wallId]??[]:[])){
+    const b=preview?.id===original.id&&preview.wallId===p.wallId?{...original,...preview.patch}:original;
     target={kind:'facadeBlock',id:b.id,wallId:p.wallId,floor};
     const {x,y,width:w,height:h,depth:d,color:c}=b;if(w<=0||h<=0||d<=0)continue;
     const t=Math.min(w,h)*.1;
@@ -58,7 +61,11 @@ export function FacadeRelief({paths,settings,height,floor,selected,onPick}:{path
    }
   }
   return Array.from(batches,([key,{color,v,target}])=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.computeVertexNormals();return {key,color,g,target};});
- },[paths,settings,height,floor]);
+ },[paths,settings,height,floor,preview]);
  React.useEffect(()=>()=>meshes.forEach(m=>m.g.dispose()),[meshes]);
- return <>{meshes.map(({key,color,g,target})=>{const mesh=<mesh key={key} geometry={g} castShadow receiveShadow><meshStandardMaterial color={color} roughness={.65} side={THREE.DoubleSide} clippingPlanes={planes}/></mesh>;return target?<Pickable key={key} target={target} selected={selected} onPick={onPick}>{mesh}</Pickable>:mesh;})}</>;
+ return <>{meshes.map(({key,color,g,target})=>{const mesh=<mesh key={key} geometry={g} castShadow receiveShadow><meshStandardMaterial color={color} roughness={.65} side={THREE.DoubleSide} clippingPlanes={planes}/></mesh>;if(!target)return mesh;
+ const picked=<Pickable key={key} target={target} selected={selected} onPick={onPick}>{mesh}</Pickable>;
+ const wallId=target.wallId, path=paths.find(p=>p.wallId===wallId),block=wallId?settings.facadeBlocks?.[wallId]?.find(b=>b.id===target.id):undefined;
+ if(!wallId||!path||!block||!onBlockEdit||!lockDrag||!onPick||selected?.kind!=='facadeBlock'||selected.id!==target.id||selected.floor!==floor)return picked;
+ return <FacadeDrag key={key} path={path} block={block} height={height} lock={lockDrag} onPreview={patch=>setPreview(patch?{id:block.id,wallId,patch}:null)} onCommit={patch=>onBlockEdit(wallId,block.id,patch)}>{picked}</FacadeDrag>;})}</>;
 }
