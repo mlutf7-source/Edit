@@ -96,7 +96,7 @@ export const FloorContent: React.FC<Props> = ({
       const tangent=c.a.id===wall.id?c.g.tangentA:c.b.id===wall.id?c.g.tangentB:null;
       if(!tangent)continue;
       affected=true;
-      if(along(c.g.O)<len/2)lo=Math.max(lo,along(tangent));else hi=Math.min(hi,along(tangent));
+      if(along(tangent)<len/2)lo=Math.max(lo,along(tangent));else hi=Math.min(hi,along(tangent));
     }
     if(!affected)return [box];
     const mid=along({x:box.position[0],y:box.position[2]});
@@ -188,7 +188,7 @@ box={box}
         });
       })()}
 
-      {corners.map(({rc,g,a,b})=><RoundedCornerMesh key={rc.id} g={g} height={viewHeight} exterior={a.type==='exterior'||b.type==='exterior'} {...appearance(a.type==='exterior' ? a : b)} isCut={isCut} cutColor={settings.cutSectionColor ?? '#B0B0B0'}/>)}
+      {corners.map(({rc,g,a,b})=><RoundedCornerMesh key={rc.id} g={g} uvStart={((g.tangentA.x-a.start.x)*(a.end.x-a.start.x)+(g.tangentA.y-a.start.y)*(a.end.y-a.start.y))/(Math.hypot(a.end.x-a.start.x,a.end.y-a.start.y)||1)} uvDirection={((g.tangentA.x-a.start.x)*(a.end.x-a.start.x)+(g.tangentA.y-a.start.y)*(a.end.y-a.start.y))<Math.pow(Math.hypot(a.end.x-a.start.x,a.end.y-a.start.y),2)/2?-1:1} height={viewHeight} exterior={a.type==='exterior'||b.type==='exterior'} {...appearance(a.type==='exterior' ? a : b)} isCut={isCut} cutColor={settings.cutSectionColor ?? '#B0B0B0'}/>)}
       <FacadeDecorations paths={facadePaths} settings={settings} height={viewHeight} fullHeight={floorHeight}/>
       {/* 2 — حشو القوس للنوافذ */}
       {settings.windowStyle === 'arch' && fWindows.map((win) => {

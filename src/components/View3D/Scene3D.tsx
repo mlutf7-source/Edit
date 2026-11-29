@@ -5,6 +5,22 @@ import React from 'react';
 import { Canvas, useThree, useFrame } from '@react-three/fiber';
 import { OrbitControls, Grid } from '@react-three/drei';
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+function MaterialEnvironment({night}:{night:boolean}) {
+  const {gl,scene}=useThree();
+  React.useEffect(()=>{
+    const generator=new THREE.PMREMGenerator(gl);
+    const room=new RoomEnvironment();
+    const target=generator.fromScene(room,0.08);
+    room.dispose(); generator.dispose();
+    const previous=scene.environment, intensity=scene.environmentIntensity;
+    scene.environment=target.texture; scene.environmentIntensity=night?0.12:0.35;
+    return ()=>{scene.environment=previous;scene.environmentIntensity=intensity;target.dispose();};
+  },[gl,scene,night]);
+  return null;
+}
+
 import type {
   Wall,
     Window as WindowType,
@@ -315,6 +331,7 @@ onPointerMissed={() => onPick?.(null)}
 <SceneDisplay mode={viewMode} axis={sectionAxis} percent={sectionPosition} minX={buildingMinX} maxX={buildingMaxX} minZ={buildingMinZ} maxZ={buildingMaxZ} height={totalHeight}/>
 <CaptureHelper onReady={(fn) => { captureRef.current = fn; }} />
 <CameraClamp minY={1.5} />                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            <color attach="background" args={[sky]} />
+<MaterialEnvironment night={night}/>
 <ambientLight intensity={(night ? 0.18 : sunset ? 0.45 : 0.65) * strength} />
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     <hemisphereLight args={[night ? '#829bdf' : sunset ? '#ffd4ad' : '#ffffff', '#e8e5df', (night ? 0.15 : 0.40) * strength]} />
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           <directionalLight

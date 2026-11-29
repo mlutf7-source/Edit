@@ -3,20 +3,23 @@ import * as THREE from 'three';
 import type { CornerGeom } from '../Canvas/canvasRenderer/computeCorner';
 import { useSectionPlanes } from './SectionContext';
 import { INTERIOR_PAINT_COLOR } from './helpers/wallHelpers';
-export function RoundedCornerMesh({g,height,exterior,matProps,texture,repeatScale,isCut,cutColor}: {g:CornerGeom;height:number;exterior:boolean;matProps:THREE.MeshStandardMaterialParameters;texture:THREE.Texture|null;repeatScale:number;isCut:boolean;cutColor:string}) {
+export function RoundedCornerMesh({g,height,exterior,matProps,texture,repeatScale,isCut,cutColor,uvStart=0,uvDirection=1}: {g:CornerGeom;height:number;exterior:boolean;matProps:THREE.MeshStandardMaterialParameters;texture:THREE.Texture|null;repeatScale:number;isCut:boolean;cutColor:string;uvStart?:number;uvDirection?:number}) {
   const planes=useSectionPlanes();
   const geometry=React.useMemo(()=>{
-    const shape=new THREE.Shape();
-    shape.absarc(g.center.x,g.center.y,g.radius,g.startAngle,g.endAngle,g.ccw);
-    shape.lineTo(g.center.x+Math.cos(g.endAngle)*g.innerRadius,g.center.y+Math.sin(g.endAngle)*g.innerRadius);
-    shape.absarc(g.center.x,g.center.y,g.innerRadius,g.endAngle,g.startAngle,!g.ccw); shape.closePath();
-    const geo=new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false,curveSegments:32});
+    // Use the exact signed minor arc from the plan, with explicit endpoints.
+    const span=Math.atan2(Math.sin(g.endAngle-g.startAngle),Math.cos(g.endAngle-g.startAngle));
+    const count=Math.max(16,Math.min(128,Math.ceil(Math.abs(span)*48)));
+    const point=(r:number,i:number)=>new THREE.Vector2(g.center.x+r*Math.cos(g.startAngle+span*i/count),g.center.y+r*Math.sin(g.startAngle+span*i/count));
+    const outline=Array.from({length:count+1},(_,i)=>point(g.radius,i));
+    for(let i=count;i>=0;i--)outline.push(point(g.innerRadius,i));
+    const shape=new THREE.Shape(outline);shape.closePath();
+    const geo=new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false});
     const pos=geo.attributes.position, uv=geo.attributes.uv, normal=geo.attributes.normal;
     for(let i=0;i<pos.count;i++) {
       const x=pos.getX(i)-g.center.x,y=pos.getY(i)-g.center.y;
       const a=Math.atan2(y,x), tau=2*Math.PI;
       const delta=g.ccw?((g.startAngle-a)%tau+tau)%tau:((a-g.startAngle)%tau+tau)%tau;
-      if(Math.abs(normal.getZ(i))<0.5) uv.setXY(i,(delta>tau-1e-5?0:delta)*Math.hypot(x,y)*repeatScale,(height-pos.getZ(i))*repeatScale);
+      if(Math.abs(normal.getZ(i))<0.5) uv.setXY(i,(uvStart+uvDirection*(delta>tau-1e-5?0:delta)*Math.hypot(x,y))*repeatScale,(height-pos.getZ(i))*repeatScale);
       else uv.setXY(i,pos.getX(i)*repeatScale,pos.getY(i)*repeatScale);
     }
     uv.needsUpdate=true;
@@ -48,7 +51,7 @@ export function RoundedCornerMesh({g,height,exterior,matProps,texture,repeatScal
     for(const group of geo.groups){const last=merged[merged.length-1];if(last&&last.materialIndex===group.materialIndex&&last.start+last.count===group.start)last.count+=group.count;else merged.push({...group});}
     geo.clearGroups();for(const group of merged)geo.addGroup(group.start,group.count,group.materialIndex);
     return geo;
-  },[g,height,repeatScale]);
+  },[g,height,repeatScale,uvStart,uvDirection]);
   React.useEffect(()=>()=>geometry.dispose(),[geometry]);
   const props=exterior?matProps:{color:INTERIOR_PAINT_COLOR,roughness:0.9};
   return <mesh geometry={geometry} rotation={[Math.PI/2,0,0]} position={[0,height,0]} castShadow receiveShadow>
