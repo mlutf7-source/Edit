@@ -136,20 +136,46 @@ export function createMarbleTexture(): THREE.Texture {
                                                                                                                                                                                                                                                                                                                                                                                 }
 
                                                                                                                                                                                                                                                                                                                                                                                 export function getWallTexture(type: string): THREE.Texture | null {
-                                                                                                                                                                                                                                                                                                                                                                                  switch (type) {
-                                                                                                                                                                                                                                                                                                                                                                                      case 'marble': return createMarbleTexture();
-                                                                                                                                                                                                                                                                                                                                                                                          case 'block': return createBlockTexture();
-                                                                                                                                                                                                                                                                                                                                                                                              case 'stone': return createStoneTexture();
-case 'granite': return createFinishTexture('granite');
-case 'brick': return createFinishTexture('brick');
-case 'concrete': return createFinishTexture('concrete');
-case 'wood': return createFinishTexture('wood');
-case 'porcelain': return createFinishTexture('porcelain');
-case 'cladding': return createFinishTexture('cladding');
-case 'glass': return createFinishTexture('glass');
-                                                                                                                                                                                                                                                                                                                                                                                                  default: return null;
-                                                                                                                                                                                                                                                                                                                                                                                                    }
-                                                                                                                                                                                                                                                                                                                                                                                                    }
+  let texture:THREE.Texture|null=null;
+  switch (type) {
+    case 'plain': texture=createPaintTexture(); break;
+    case 'marble': texture=createMarbleTexture(); break;
+    case 'block': texture=createBlockTexture(); break;
+    case 'stone': texture=createStoneTexture(); break;
+    case 'granite': case 'brick': case 'concrete': case 'wood': case 'porcelain': case 'cladding': case 'glass': texture=createFinishTexture(type); break;
+    default: return null;
+  }
+  return addSurfaceDetailMaps(texture);
+}
+
+function createPaintTexture():THREE.Texture {
+  const size=512,canvas=document.createElement('canvas');canvas.width=canvas.height=size;
+  const ctx=canvas.getContext('2d')!;ctx.fillStyle='#ffffff';ctx.fillRect(0,0,size,size);
+  let seed=921;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+  for(let i=0;i<18000;i++){const v=rand()<.5?0:255;ctx.fillStyle=`rgba(${v},${v},${v},${.008+rand()*.025})`;ctx.fillRect(rand()*size,rand()*size,1+rand()*2,1+rand()*2);}
+  const texture=new THREE.CanvasTexture(canvas);texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;return texture;
+}
+
+/** Adds linear-space roughness and height detail alongside the sRGB albedo. */
+function addSurfaceDetailMaps(albedo:THREE.Texture):THREE.Texture {
+  const source=albedo.image as HTMLCanvasElement|undefined;
+  if(!source)return albedo;
+  const size=256, rough=document.createElement('canvas'), bump=document.createElement('canvas');
+  rough.width=rough.height=bump.width=bump.height=size;
+  const rc=rough.getContext('2d'),bc=bump.getContext('2d');
+  if(!rc||!bc)return albedo;
+  rc.drawImage(source,0,0,size,size);bc.drawImage(source,0,0,size,size);
+  for(const canvas of [rough,bump]){
+    const ctx=canvas.getContext('2d')!,pixels=ctx.getImageData(0,0,size,size),data=pixels.data;
+    for(let i=0;i<data.length;i+=4){const lum=.2126*data[i]+.7152*data[i+1]+.0722*data[i+2];const value=canvas===rough?Math.max(190,Math.min(255,232+(lum-128)*.18)):lum;data[i]=data[i+1]=data[i+2]=value;data[i+3]=255;}
+    ctx.putImageData(pixels,0,0);
+  }
+  const roughnessMap=new THREE.CanvasTexture(rough), bumpMap=new THREE.CanvasTexture(bump);
+  for(const map of [roughnessMap,bumpMap]){map.wrapS=map.wrapT=THREE.RepeatWrapping;map.anisotropy=4;map.colorSpace=THREE.NoColorSpace;}
+  albedo.userData.surfaceRoughnessMap=roughnessMap;
+  albedo.userData.surfaceBumpMap=bumpMap;
+  return albedo;
+}
 
                                                                                                                                                                                                                                                                                                                                                                                                     export function getTextureRepeatScale(): number {
                                                                                                                                                                                                                                                                                                                                                                                                       return 1 / TEXTURE_WORLD_SIZE;
