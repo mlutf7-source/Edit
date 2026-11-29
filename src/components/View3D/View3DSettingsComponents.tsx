@@ -51,6 +51,11 @@ export const SliderRow: React.FC<{ label: string; value: number; min: number; ma
   const [editing, setEditing] = React.useState(false);
   const [draft, setDraft] = React.useState('');
   const [invalid, setInvalid] = React.useState(false);
+  const [sliderValue,setSliderValue]=React.useState(value);
+  const sliderDraft=React.useRef(value);
+  const pointerActive=React.useRef(false);
+  React.useEffect(()=>{if(!pointerActive.current){sliderDraft.current=value;setSliderValue(value);}},[value]);
+  const commitSlider=()=>{if(!pointerActive.current)return;pointerActive.current=false;onChange(sliderDraft.current);};
   const startEdit = () => { setDraft(String(value)); setInvalid(false); setEditing(true); };
   const commit = () => {
     const normalized = normalizeNumber(draft);
@@ -63,7 +68,7 @@ export const SliderRow: React.FC<{ label: string; value: number; min: number; ma
       <span style={S.label}>{label}</span>
       {editing ? <input type="text" inputMode="decimal" dir="ltr" aria-label={`تعديل ${label}`} aria-invalid={invalid} value={draft} autoFocus onFocus={e => e.currentTarget.select()} onChange={e => { setDraft(e.target.value); setInvalid(false); }} onBlur={() => { const n = Number(normalizeNumber(draft)); if (normalizeNumber(draft) && Number.isFinite(n) && n >= min && n <= max) { onChange(n); } setEditing(false); setInvalid(false); }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setEditing(false); setInvalid(false); } }} style={{ ...S.input, borderColor: invalid ? '#f28b8b' : theme.accent }} /> : <button type="button" onClick={startEdit} title="انقر لتعديل القيمة" style={{ ...S.value, cursor: 'pointer', border: `1px dashed ${theme.accent}`, borderRadius: 6, background: theme.raised, padding: '5px 9px' }}>{display}</button>}
     </div>
-    <input aria-label={label} type="range" min={min} max={max} step={step} value={value} onChange={e => onChange(Number(e.target.value))} style={{ width: '100%', accentColor: theme.accent, cursor: 'pointer' }} />
+    <input aria-label={label} type="range" min={min} max={max} step={step} value={sliderValue} onPointerDown={()=>{pointerActive.current=true;}} onPointerUp={commitSlider} onPointerCancel={commitSlider} onBlur={commitSlider} onChange={e=>{const next=Number(e.target.value);sliderDraft.current=next;setSliderValue(next);if(!pointerActive.current)onChange(next);}} style={{ width: '100%', accentColor: theme.accent, cursor: 'pointer' }} />
     {invalid && editing && <div role="alert" style={{ fontSize: 11, color: '#ffaaa9' }}>أدخل قيمة بين {min} و{max}.</div>}
   </div>;
 };

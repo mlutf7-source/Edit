@@ -148,14 +148,14 @@ export const DimensionsSection: React.FC<SectionProps> = ({ settings, update }) 
 // قسم الجدران
 // ============================================================
 export const WallsSection: React.FC<SectionProps> = ({ settings, update }) => (
-  <SectionShell title="الجدران">
+  <SectionShell title="تشطيب الجدران والخامة">
     <ColorPicker
       label="لون الجدار"
       value={settings.wallColor}
       onChange={(v) => update({ wallColor: v })}
     />
     <ButtonGroup
-      label="شكل البناء"
+      label="نوع التشطيب الخارجي"
       options={[
         { value: 'plain', label: 'ملس' },
         { value: 'marble', label: 'رخام' },
@@ -172,16 +172,17 @@ export const WallsSection: React.FC<SectionProps> = ({ settings, update }) => (
       selected={settings.wallMaterial}
       onChange={(v) => update({ wallMaterial: v as WallMaterialType })}
     />
-    <ButtonGroup label="بناء الرخام المجسم" selected={settings.marbleRelief??'none'} options={[{value:'none',label:'عادي'},{value:'bands',label:'أحزمة بارزة'},{value:'alternating',label:'قطع متبادلة'},{value:'quoins',label:'أركان متداخلة'},{value:'pilasters',label:'إطارات رأسية'}]} onChange={v=>update({marbleRelief:v as View3DSettings['marbleRelief']})}/>
+    <ButtonGroup label="نقش الرخام المجسم" selected={settings.marbleRelief??'none'} options={[{value:'none',label:'بدون بروز'},{value:'bands',label:'أحزمة بارزة'},{value:'alternating',label:'قطع متبادلة'},{value:'quoins',label:'أركان بارزة'},{value:'pilasters',label:'إطارات رأسية'}]} onChange={v=>update({marbleRelief:v as View3DSettings['marbleRelief']})}/>
     {settings.marbleRelief && settings.marbleRelief!=='none' && <>
       <SliderRow label="ارتفاع الصف" value={settings.marbleCourse??.3} min={.15} max={.6} step={.05} display={`${Math.round((settings.marbleCourse??.3)*100)} سم`} onChange={v=>update({marbleCourse:v})}/>
       <SliderRow label="بروز الرخام" value={settings.marbleDepth??.04} min={.01} max={.15} step={.01} display={`${Math.round((settings.marbleDepth??.04)*100)} سم`} onChange={v=>update({marbleDepth:v})}/>
       <SliderRow label="عرض منطقة الركن" value={settings.marbleCornerWidth??.5} min={.2} max={1.2} step={.05} display={`${Math.round((settings.marbleCornerWidth??.5)*100)} سم`} onChange={v=>update({marbleCornerWidth:v})}/>
     </>}
-    <SliderRow label="حجم نقشة الخامة" value={settings.wallPatternScale ?? 1} min={0.5} max={3} step={0.1} display={`${(settings.wallPatternScale ?? 1).toFixed(1)}×`} onChange={v => update({wallPatternScale:v})}/>
-    <SliderRow label="خشونة السطح" value={settings.wallRoughness ?? 0.6} min={0.05} max={1} step={0.05} display={settings.wallRoughness == null ? 'حسب الخامة' : `${Math.round(settings.wallRoughness*100)}%`} onChange={v=>update({wallRoughness:v})}/>
-    <SliderRow label="الانعكاس المعدني" value={settings.wallMetalness ?? 0.05} min={0} max={1} step={0.05} display={settings.wallMetalness==null?'حسب الخامة':`${Math.round(settings.wallMetalness*100)}%`} onChange={v=>update({wallMetalness:v})}/>
-    <SliderRow label="تفاصيل البروز السطحي" value={settings.wallBumpStrength ?? 0.025} min={0} max={0.12} step={0.005} display={`${Math.round((settings.wallBumpStrength ?? 0.025)*100)} سم`} onChange={v=>update({wallBumpStrength:v})}/>
+    <p style={{margin:'0 0 6px',fontSize:12,lineHeight:1.6,color:'#a9c1d0'}}>حرك المؤشرات للتجربة؛ تُطبّق القيمة بعد ترك المؤشر. خشونة أعلى تعني سطحاً أطفأ، وبروز أعلى يعني تفاصيل سطحية أوضح.</p>
+    <SliderRow label="حجم تكرار نقش الخامة" value={settings.wallPatternScale ?? 1} min={0.5} max={3} step={0.1} display={`${(settings.wallPatternScale ?? 1).toFixed(1)}×`} onChange={v => update({wallPatternScale:v})}/>
+    <SliderRow label="خشونة السطح (مطفي إلى لامع)" value={settings.wallRoughness ?? 0.6} min={0.05} max={1} step={0.05} display={settings.wallRoughness == null ? 'حسب الخامة' : `${Math.round(settings.wallRoughness*100)}%`} onChange={v=>update({wallRoughness:v})}/>
+    <SliderRow label="قوة اللمعان المعدني" value={settings.wallMetalness ?? 0.05} min={0} max={1} step={0.05} display={settings.wallMetalness==null?'حسب الخامة':`${Math.round(settings.wallMetalness*100)}%`} onChange={v=>update({wallMetalness:v})}/>
+    <SliderRow label="قوة تفاصيل سطح الخامة" value={settings.wallBumpStrength ?? 0.025} min={0} max={0.12} step={0.005} display={`${Math.round((settings.wallBumpStrength ?? 0.025)*100)} سم`} onChange={v=>update({wallBumpStrength:v})}/>
     <button type="button" onClick={()=>update({wallRoughness:null,wallMetalness:null,wallBumpStrength:0.025,wallPatternScale:1})} style={{...numericInputStyle,width:'100%'}}>استعادة خصائص الخامة الافتراضية</button>
   </SectionShell>
 );
@@ -260,11 +261,12 @@ export const DoorsSection: React.FC<SectionProps> = ({ settings, update }) => (
 // قسم النوافذ
 // ============================================================
 export const WindowsSection: React.FC<SectionProps> = ({ settings, update }) => (
-  <SectionShell title="النوافذ">
+  <SectionShell title="النوافذ والزجاج">
+    <p style={{margin:'0 0 8px',fontSize:12,lineHeight:1.6,color:'#a9c1d0'}}>يغيّر شكل النافذة كل النوافذ في الدور أو النطاق المختار. اختر «مستطيلة» للشكل الرأسي المعتاد.</p>
     <ButtonGroup
-      label="شكل النافذة"
+      label="الشكل المعماري للنافذة"
       options={[
-        { value: 'rect', label: 'مستطيلة' },
+        { value: 'rect', label: 'مستطيلة رأسية' },
         { value: 'arch', label: 'مقوسة' },
         { value: 'triangle', label: 'مثلثة' },
         { value: 'slanted-left', label: 'مائلة يساراً' },
@@ -273,6 +275,7 @@ export const WindowsSection: React.FC<SectionProps> = ({ settings, update }) => 
       selected={settings.windowStyle}
       onChange={(v) => update({ windowStyle: v as WindowStyleType })}
     />
+    <button type="button" onClick={()=>update({windowStyle:'rect'})} style={{...numericInputStyle,width:'100%',marginBottom:8}}>إرجاع النوافذ إلى الشكل الرأسي المستقيم</button>
     <ColorPicker
       label="لون الإطار"
       value={settings.windowFrameColor}
@@ -292,13 +295,13 @@ export const WindowsSection: React.FC<SectionProps> = ({ settings, update }) => 
       display={`${Math.round(settings.windowGlassOpacity * 100)}%`}
       onChange={(v) => update({ windowGlassOpacity: v })}
     />
-    <SliderRow label="انعكاس الزجاج" value={settings.windowGlassReflection ?? 0.65} min={0} max={1} step={0.05} display={`${Math.round((settings.windowGlassReflection ?? 0.65)*100)} %`} onChange={v=>update({windowGlassReflection:v})}/>
+    <SliderRow label="قوة انعكاس الزجاج" value={settings.windowGlassReflection ?? 0.65} min={0} max={1} step={0.05} display={`${Math.round((settings.windowGlassReflection ?? 0.65)*100)} %`} onChange={v=>update({windowGlassReflection:v})}/>
     <SliderRow label="خشونة الزجاج" value={settings.windowGlassRoughness ?? 0.12} min={0.02} max={1} step={0.02} display={`${Math.round((settings.windowGlassRoughness ?? 0.12)*100)} %`} onChange={v=>update({windowGlassRoughness:v})}/>
     <SliderRow label="عمق إطار الألمنيوم" value={settings.windowFrameDepth ?? 0.08} min={0.03} max={0.25} step={0.01} display={`${Math.round((settings.windowFrameDepth ?? 0.08)*100)} سم`} onChange={v=>update({windowFrameDepth:v})}/>
     <SliderRow label="عرض فواصل الألمنيوم" value={settings.windowMullionWidth ?? 0.03} min={0.015} max={0.12} step={0.005} display={`${Math.round((settings.windowMullionWidth ?? 0.03)*100)} سم`} onChange={v=>update({windowMullionWidth:v})}/>
     <SliderRow label="توهج الزجاج ليلاً" value={settings.windowInteriorGlow ?? 0} min={0} max={1} step={0.05} display={`${Math.round((settings.windowInteriorGlow ?? 0)*100)} %`} onChange={v=>update({windowInteriorGlow:v})}/>
-    <SliderRow label="عرض إطار الرخام" value={settings.windowCorniceWidth ?? 0.1} min={0.03} max={0.35} step={0.01} display={`${Math.round((settings.windowCorniceWidth ?? 0.1)*100)} سم`} onChange={v=>update({windowCorniceWidth:v})}/>
-    <SliderRow label="بروز إطار الرخام" value={settings.windowCorniceDepth ?? 0.15} min={0.02} max={0.35} step={0.01} display={`${Math.round((settings.windowCorniceDepth ?? 0.15)*100)} سم`} onChange={v=>update({windowCorniceDepth:v})}/>
+    <SliderRow label="سماكة إطار النافذة الحجري" value={settings.windowCorniceWidth ?? 0.1} min={0.03} max={0.35} step={0.01} display={`${Math.round((settings.windowCorniceWidth ?? 0.1)*100)} سم`} onChange={v=>update({windowCorniceWidth:v})}/>
+    <SliderRow label="بروز الإطار عن الجدار" value={settings.windowCorniceDepth ?? 0.15} min={0.02} max={0.35} step={0.01} display={`${Math.round((settings.windowCorniceDepth ?? 0.15)*100)} سم`} onChange={v=>update({windowCorniceDepth:v})}/>
     <ButtonGroup label="طبقات إطار الرخام" options={[1,2,3].map(n=>({value:n,label:String(n)}))} selected={settings.windowCorniceLayers ?? 1} onChange={v=>update({windowCorniceLayers:v})}/>
     <ButtonGroup label="حزام زخرفي أعلى النافذة" options={[{value:'off',label:'بدون'},{value:'on',label:'ظاهر'}]} selected={settings.windowCorniceOrnament?'on':'off'} onChange={v=>update({windowCorniceOrnament:v==='on'})}/>
     <ButtonGroup label="زخرفة أسفل النافذة" options={[{value:'none',label:'بدون'},{value:'balusters',label:'درابزين'},{value:'lattice',label:'شبكي'},{value:'panels',label:'حشوات'}]} selected={settings.windowSillOrnament??'balusters'} onChange={v=>update({windowSillOrnament:v as View3DSettings['windowSillOrnament']})}/>
@@ -313,8 +316,9 @@ export const WindowsSection: React.FC<SectionProps> = ({ settings, update }) => 
     />
     <SliderRow label="عرض الإطار" value={settings.windowFrameWidth ?? 0.06} min={0.03} max={0.12} step={0.01}
       display={`${Math.round((settings.windowFrameWidth ?? 0.06)*100)} سم`} onChange={v=>update({windowFrameWidth:v})}/>
-    <ButtonGroup label="شبك الحماية" options={[{value:'none',label:'بدون'},{value:'vertical',label:'رأسي'},{value:'grid',label:'شبكي'}]}
+    <ButtonGroup label="شبكة حماية خارجية" options={[{value:'none',label:'بدون'},{value:'vertical',label:'قضبان رأسية'},{value:'grid',label:'شبكة مربعة'}]}
       selected={settings.windowGrille ?? 'none'} onChange={v=>update({windowGrille:v})}/>
+    {(settings.windowGrille ?? 'none') !== 'none'&&<p style={{margin:'0 0 6px',fontSize:12,color:'#a9c1d0'}}>تُثبت الشبكة على الوجه الخارجي للزجاج.</p>}
     {(settings.windowGrille ?? 'none') !== 'none' && <ColorPicker label="لون شبك الحماية" value={settings.windowGrilleColor ?? '#333333'} onChange={v=>update({windowGrilleColor:v})}/>}
     <ButtonGroup
       label="عدد الدرفات"
@@ -336,9 +340,10 @@ export const WindowsSection: React.FC<SectionProps> = ({ settings, update }) => 
 // قسم الكورنيش
 // ============================================================
 export const CorniceSection: React.FC<SectionProps> = ({ settings, update }) => (
-  <SectionShell title="الكورنيش">
+  <SectionShell title="كرانيش النوافذ والأبواب والواجهة">
+    <p style={{margin:'0 0 8px',fontSize:12,lineHeight:1.6,color:'#a9c1d0'}}>هذا المفتاح يُظهر أو يخفي الإطارات البارزة حول النوافذ والأبواب الرئيسية.</p>
     <ToggleRow
-      label="إظهار الكورنيش"
+      label="إظهار كرانيش الفتحات"
       checked={settings.showCornice}
       onChange={(v) => update({ showCornice: v })}
     />

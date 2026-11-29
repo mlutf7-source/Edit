@@ -89,9 +89,7 @@ const straightSign = wall.normalSign ?? 1;
   const rV = rH * ARCH_STRETCH;
   const archBase = H - rV;
 
-  // ✅ المستقيم: يجب الوصول للسطح الخارجي أولاً (halfTh) ثم CORNICE_DEPTH/2
-  //    (midX موجود عند منتصف جسم الجدار، وليس على السطح)
-  // ✅ المنحني: lz = CORNICE_DEPTH/2 فقط (لأن localToWorld يستخدم radius + halfTh + lz)
+  // المجموعة المستقيمة تتمركز على خط منتصف الجدار؛ أزح الكورنيش حتى الوجه الخارجي.
   const corniceLocalZ = geo
   ? CORNICE_DEPTH / 2
   : (halfTh + CORNICE_DEPTH / 2) * straightSign;

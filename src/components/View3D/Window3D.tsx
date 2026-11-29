@@ -431,19 +431,21 @@ export const Window3D: React.FC<Props> = ({
         );
       })}
       {grille !== 'none' && glassW > 0.04 && lowerGlassH > 0.04 && (() => {
-        const depth = (bendParams ? Math.max(halfTh, FD / 2) : Math.max(halfTh, FD / 2)) + 0.025;
-        const z = bendParams ? depth * sign : depth * sign;
+        // Straight windows sit on the exterior wall face; curved windows are
+        // bent around the wall centreline, so include the wall half-thickness.
+        const outsideOffset = bendParams ? halfTh + FD / 2 + 0.035 : FD / 2 + 0.035;
+        const z = outsideOffset * sign;
         const count = Math.min(24, Math.max(1, Math.ceil(glassW / 0.15) - 1));
         const rows = Math.min(16, Math.max(1, Math.ceil(lowerGlassH / 0.20) - 1));
-        const bar = 0.016;
+        const bar = 0.022;
         return <group>
           {Array.from({length:count},(_,i)=>{
             const x = -glassW/2 + glassW*(i+1)/(count+1);
-            return <mesh key={`grille-v-${i}`}><OwnedGeometry geometry={makeBox(bar,lowerGlassH,bar,x,lowerGlassBottomY+lowerGlassH/2,z)}/><meshStandardMaterial color={grilleColor} clippingPlanes={clippingPlanes}/></mesh>;
+            return <mesh key={`grille-v-${i}`} renderOrder={3}><OwnedGeometry geometry={makeBox(bar,lowerGlassH,bar,x,lowerGlassBottomY+lowerGlassH/2,z)}/><meshStandardMaterial color={grilleColor} metalness={0.45} roughness={0.38} clippingPlanes={clippingPlanes}/></mesh>;
           })}
           {grille === 'grid' && Array.from({length:rows},(_,i)=>{
             const y=lowerGlassBottomY+lowerGlassH*(i+1)/(rows+1);
-            return <mesh key={`grille-h-${i}`}><OwnedGeometry geometry={makeBox(glassW,bar,bar,0,y,z+bar)}/><meshStandardMaterial color={grilleColor} clippingPlanes={clippingPlanes}/></mesh>;
+            return <mesh key={`grille-h-${i}`} renderOrder={3}><OwnedGeometry geometry={makeBox(glassW,bar,bar,0,y,z+bar)}/><meshStandardMaterial color={grilleColor} metalness={0.45} roughness={0.38} clippingPlanes={clippingPlanes}/></mesh>;
           })}
         </group>;
       })()}

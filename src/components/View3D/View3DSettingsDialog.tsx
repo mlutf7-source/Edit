@@ -28,7 +28,7 @@ export const View3DSettingsDialog: React.FC<Props> = ({
 }) => {
   const [editingTarget, setEditingTarget] = React.useState<'global' | number>('global');
   const [confirmReset, setConfirmReset] = React.useState(false);
-  const [category, setCategory] = React.useState('all');
+  const [category, setCategory] = React.useState('building');
   const safeMax = Number.isFinite(maxFloor) ? Math.max(0, Math.floor(maxFloor)) : 0;
   React.useEffect(() => { if (editingTarget !== 'global' && editingTarget > safeMax) setEditingTarget('global'); }, [editingTarget, safeMax]);
   const hasOverride = (floor: number) => {
@@ -106,14 +106,16 @@ export const View3DSettingsDialog: React.FC<Props> = ({
             </section>
           )}
           <nav aria-label="أقسام الإعدادات" style={{display:'flex', flexWrap:'wrap', gap:6, marginBottom:10}}>
-            {([['all','الكل'],['view','العرض والأبعاد'],['building','المبنى'],['outside','المحيط والإضاءة']] as const).map(([id,label]) => <button key={id} type="button" aria-pressed={category === id} onClick={() => setCategory(id)} style={{...secondaryButton, flex:'1 1 auto', justifyContent:'center', borderColor:category === id ? palette.accent : palette.border, color:category === id ? palette.accent : palette.text}}>{label}</button>)}
+            {([['view','الكاميرا والأبعاد'],['building','الجدران والفتحات'],['outside','الإضاءة والمحيط']] as const).map(([id,label]) => <button key={id} type="button" aria-pressed={category === id} onClick={() => setCategory(id)} style={{...secondaryButton, flex:'1 1 auto', justifyContent:'center', borderColor:category === id ? palette.accent : palette.border, color:category === id ? palette.accent : palette.text}}>{label}</button>)}
           </nav>
           <div style={{ display: 'grid', gap: 6 }}>
-            <div hidden={category !== 'all' && category !== 'view'}>
+            {category==='view'&&<div>
+              <p style={categoryHint}>هنا تغيّر زاوية النظر وأبعاد المبنى المعروضة.</p>
               <ViewScopeSection settings={settings} update={patch => onChange({...settings,...patch})} maxFloor={safeMax} />
               <DimensionsSection {...sectionProps} />
-            </div>
-            <div hidden={category !== 'all' && category !== 'building'}>
+            </div>}
+            {category==='building'&&<div>
+              <p style={categoryHint}>اختر تشطيب الجدار والنافذة والباب. افتح كل عنوان لعرض إعداداته.</p>
               <WallsSection {...sectionProps} />
 <WallAppearanceSection walls={walls} settings={settings} onChange={onChange} floor={editingTarget} />
               <SlabsSection {...sectionProps} />
@@ -121,13 +123,14 @@ export const View3DSettingsDialog: React.FC<Props> = ({
               <WindowsSection {...sectionProps} />
               <CorniceSection {...sectionProps} />
               <ArchitecturalElementsSection {...sectionProps} walls={walls} floor={editingTarget==='global'?0:editingTarget} />
-            </div>
-            <div hidden={category !== 'all' && category !== 'outside'}>
+            </div>}
+            {category==='outside'&&<div>
+              <p style={categoryHint}>اضبط وقت العرض والظل والانعكاس والبيئة الخارجية.</p>
               <FenceSection {...sectionProps} />
               <StreetsSection {...sectionProps} />
-              <SceneLightingSection settings={settings} update={patch => onChange({...settings,...patch})} />
+              <SceneLightingSection {...sectionProps} />
               <BalconyLightSection {...sectionProps} />
-            </div>
+            </div>}
           </div>
         </main>
       </div>
@@ -143,3 +146,4 @@ const selectorPanel: React.CSSProperties = { background: palette.panel, border: 
 const selectStyle: React.CSSProperties = { width: '100%', background: '#0a1a2b', color: palette.text, border: `1px solid ${palette.border}`, borderRadius: 8, padding: '10px 12px', fontSize: 14, outlineColor: palette.accent, direction: 'rtl' };
 const confirmPanel: React.CSSProperties = { background: '#352a23', color: '#ffe5c4', border: '1px solid #9c7548', borderRadius: 10, padding: 12, marginBottom: 14 };
 const confirmButton: React.CSSProperties = { background: '#a7652e', border: '1px solid #cf8b4f', borderRadius: 8, color: '#fff', padding: '8px 12px', cursor: 'pointer', fontWeight: 700 };
+const categoryHint: React.CSSProperties = {margin:'0 0 6px',padding:'8px 10px',borderRadius:8,background:'#102338',color:palette.muted,fontSize:12,lineHeight:1.6};

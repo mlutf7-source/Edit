@@ -56,7 +56,7 @@ interface Props {
                                                                                       const rH = W / 2;
                                                                                         const rV = H * ARCH_RATIO;
                                                                                           const archBase = H - rV;
-                                                                                            const corniceLocalZ = halfTh + CORNICE_DEPTH / 2;
+                                                                                          const corniceLocalZ = (CORNICE_DEPTH / 2) * sign;
                                                                                               const material = React.useMemo(
                                                                                                   () =>
                                                                                                         new THREE.MeshStandardMaterial({
