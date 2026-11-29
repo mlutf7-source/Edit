@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Wall, Window as WindowType, Point } from '../../core/types';
 import { useSectionPlanes } from './SectionContext';
 import { getCurvedWallGeometry, type CurvedWallGeometry } from '../../core/curvedWallGeometry';
+import type { WindowStyleType } from './view3dTypes';
 
 interface Props {
   wall: Wall;
@@ -15,12 +16,13 @@ interface Props {
   frameDepth?: number;
   mullionWidth?: number;
   interiorGlow?: number;
-  style?: 'rect' | 'arch';
+  style?: WindowStyleType;
   sashCols?: number;
   sashRows?: number;
   frameWidth?: number;
   grille?: "none" | "vertical" | "grid";
   grilleColor?: string;
+  windowBackgroundColor?: string;
 }
 
 function getOpeningStart(
@@ -78,6 +80,7 @@ export const Window3D: React.FC<Props> = ({
   frameWidth = 0.06,
   grille = "none",
   grilleColor = "#333333",
+  windowBackgroundColor = "#ffffff",
 }) => {
   const clippingPlanes = useSectionPlanes();
   const dx = wall.end.x - wall.start.x;
@@ -193,6 +196,66 @@ export const Window3D: React.FC<Props> = ({
     : [0, rotationY, 0];
 
   const meshPos = (_px: number, _py: number, _pz: number): [number, number, number] => [0, 0, 0];
+
+  const specialGeometries = React.useMemo(() => {
+    if (style === 'rect' || style === 'arch' || geo) return null;
+    const outerPoints: [number, number][] = style === 'triangle'
+      ? [[-W / 2, 0], [W / 2, 0], [0, H]]
+      : style === 'slanted-left'
+        ? [[-W / 2, 0], [W / 2, 0], [W / 2, H], [-W / 2 + W * 0.32, H]]
+        : [[-W / 2, 0], [W / 2, 0], [W / 2 - W * 0.32, H], [-W / 2, H]];
+    const cx = outerPoints.reduce((s, p) => s + p[0], 0) / outerPoints.length;
+    const cy = outerPoints.reduce((s, p) => s + p[1], 0) / outerPoints.length;
+    const inset = Math.min(FT, W * 0.12, H * 0.12);
+    const innerPoints = outerPoints.map(([x, y]) => {
+      const dx = cx - x, dy = cy - y, d = Math.hypot(dx, dy) || 1;
+      return [x + dx * inset / d, y + dy * inset / d] as [number, number];
+    });
+    const makePath = (points: [number, number][], reverse = false) => {
+      const list = reverse ? [...points].reverse() : points;
+      const path = new THREE.Path();
+      path.moveTo(list[0][0], list[0][1]);
+      for (let i = 1; i < list.length; i++) path.lineTo(list[i][0], list[i][1]);
+      path.closePath();
+      return path;
+    };
+    const frameShape = new THREE.Shape();
+    frameShape.moveTo(outerPoints[0][0], outerPoints[0][1]);
+    for (let i = 1; i < outerPoints.length; i++) frameShape.lineTo(outerPoints[i][0], outerPoints[i][1]);
+    frameShape.closePath();
+    frameShape.holes.push(makePath(innerPoints, true));
+    const glassShape = new THREE.Shape();
+    glassShape.moveTo(innerPoints[0][0], innerPoints[0][1]);
+    for (let i = 1; i < innerPoints.length; i++) glassShape.lineTo(innerPoints[i][0], innerPoints[i][1]);
+    glassShape.closePath();
+    const fillShape = new THREE.Shape();
+    fillShape.moveTo(-W/2, 0); fillShape.lineTo(W/2, 0); fillShape.lineTo(W/2, H); fillShape.lineTo(-W/2, H); fillShape.closePath();
+    fillShape.holes.push(makePath(innerPoints, true));
+    return { frame: new THREE.ShapeGeometry(frameShape), glass: new THREE.ShapeGeometry(glassShape), backfill: new THREE.ExtrudeGeometry(fillShape,{depth:wall.thickness,bevelEnabled:false}) };
+  }, [style, geo, W, H, FT, wall.thickness]);
+
+  if (specialGeometries) {
+    return (
+      <group position={groupPos} rotation={groupRot}>
+        <mesh position={[0, sillHeight, sign > 0 ? -wall.thickness : 0]}>
+          <OwnedGeometry geometry={specialGeometries.backfill} />
+          <meshStandardMaterial color={windowBackgroundColor} roughness={0.8} side={THREE.DoubleSide} clippingPlanes={clippingPlanes} />
+        </mesh>
+        <mesh position={[0, sillHeight, 0.008]}>
+          <OwnedGeometry geometry={specialGeometries.frame} />
+          <meshStandardMaterial color={frameColor} metalness={0.5} roughness={0.3} side={THREE.DoubleSide} clippingPlanes={clippingPlanes} />
+        </mesh>
+        <mesh position={[0, sillHeight, 0.012]}>
+          <OwnedGeometry geometry={specialGeometries.glass} />
+          <meshPhysicalMaterial color={glassColor} transparent opacity={glassOpacity} roughness={glassRoughness} metalness={glassReflection} side={THREE.DoubleSide} depthWrite={false} clippingPlanes={clippingPlanes} emissive="#ffcf91" emissiveIntensity={interiorGlow} />
+        </mesh>
+        {Array.from({ length: Math.max(0, sashCols - 1) }, (_, i) => {
+          const x = -W / 2 + W * (i + 1) / sashCols;
+          return <mesh key={`shape-mullion-${i}`} position={[x, sillHeight + H / 2, 0.018]}><boxGeometry args={[BT, H * 0.72, FD * 0.12]} /><meshStandardMaterial color={frameColor} metalness={0.5} roughness={0.3} clippingPlanes={clippingPlanes} /></mesh>;
+        })}
+      </group>
+    );
+  }
 
   const makeCircle = (radius: number, segments: number, thetaStart: number, thetaLength: number, py: number, pz: number) => {
     const geoCircle = new THREE.CircleGeometry(radius, segments, thetaStart, thetaLength);

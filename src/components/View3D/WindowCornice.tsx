@@ -14,6 +14,7 @@ interface Props {
   depth?: number;
   layers?: number;
   ornament?: boolean;
+  sillOrnament?: 'none' | 'balusters' | 'lattice' | 'panels';
   buildingCentroid?: { x: number; y: number };
 }
 
@@ -58,6 +59,7 @@ export const WindowCornice: React.FC<Props> = ({
   depth = 0.15,
   layers = 1,
   ornament = false,
+  sillOrnament = 'balusters',
   buildingCentroid,
 }) => {
 
@@ -110,7 +112,7 @@ const straightSign = wall.normalSign ?? 1;
   const sillY = sillHeight - CORNICE_WIDTH;
   const balusterCenterY = sillY - BAL_HEIGHT / 2;
 
-  const extraLayers = Array.from({length: Math.max(0, Math.min(3, Math.round(layers))-1)}, (_,i) => <WindowCornice key={`layer-${i}`} wall={wall} window={win} color={color} style={style} width={CORNICE_WIDTH*(1.35+i*.35)} depth={CORNICE_DEPTH*(.65-i*.18)} layers={1}/>);
+  const extraLayers = Array.from({length: Math.max(0, Math.min(3, Math.round(layers))-1)}, (_,i) => <WindowCornice key={`layer-${i}`} wall={wall} window={win} color={color} style={style} width={CORNICE_WIDTH*(1.35+i*.35)} depth={CORNICE_DEPTH*(.65-i*.18)} layers={1} sillOrnament="none"/>);
   if (geo) {
     const SEG = 12;
     const arcAngleForWin = chordFractionToArcAngle(midDist / len, geo);
@@ -161,7 +163,8 @@ const straightSign = wall.normalSign ?? 1;
         </mesh>
         {renderHorizontalBar(sillY + CORNICE_WIDTH / 2, sillWidth, CORNICE_WIDTH, CORNICE_DEPTH, 'sill')}
         {renderHorizontalBar(balusterCenterY - BAL_HEIGHT / 2 - CORNICE_WIDTH / 4, sillWidth, CORNICE_WIDTH / 2, CORNICE_DEPTH, 'base')}
-        {Array.from({ length: balusterCount }).map((_, i) => {
+        {sillOrnament === 'panels' && renderHorizontalBar(balusterCenterY, balusterAreaWidth, BAL_HEIGHT, CORNICE_DEPTH * 0.7, 'sill-panel')}
+        {sillOrnament !== 'none' && sillOrnament !== 'panels' && Array.from({ length: balusterCount }).map((_, i) => {
           const lx = balusterStartX + i * balusterPitch + BAL_WIDTH / 2;
           const p = localToWorld(lx, balusterCenterY, corniceLocalZ);
           return (
@@ -171,6 +174,7 @@ const straightSign = wall.normalSign ?? 1;
             </mesh>
           );
         })}
+        {sillOrnament === 'lattice' && renderHorizontalBar(balusterCenterY, balusterAreaWidth, 0.025, CORNICE_DEPTH * 0.75, 'sill-lattice-mid')}
         {!isArch && renderHorizontalBar(sillHeight + H + CORNICE_WIDTH / 2, sillWidth, CORNICE_WIDTH, CORNICE_DEPTH, 'top')}
         {isArch && Array.from({ length: ARCH_SEGMENTS }).map((_, i) => {
           const t = ((i + 0.5) / ARCH_SEGMENTS) * Math.PI;
@@ -217,7 +221,8 @@ const midY = wall.start.y + uy * midDist;
       <mesh position={[0, balusterCenterY - BAL_HEIGHT / 2 - CORNICE_WIDTH / 4, corniceLocalZ]} material={material}>
         <boxGeometry args={[sillWidth, CORNICE_WIDTH / 2, CORNICE_DEPTH]} />
       </mesh>
-      {Array.from({ length: balusterCount }).map((_, i) => {
+      {sillOrnament === 'panels' && <mesh position={[0, balusterCenterY, corniceLocalZ]} material={material}><boxGeometry args={[balusterAreaWidth,BAL_HEIGHT,CORNICE_DEPTH*.7]}/></mesh>}
+      {sillOrnament !== 'none' && sillOrnament !== 'panels' && Array.from({ length: balusterCount }).map((_, i) => {
         const x = balusterStartX + i * balusterPitch + BAL_WIDTH / 2;
         return (
           <mesh key={`bal-${i}`} position={[x, balusterCenterY, corniceLocalZ]} material={material}>
@@ -225,6 +230,7 @@ const midY = wall.start.y + uy * midDist;
           </mesh>
         );
       })}
+      {sillOrnament === 'lattice' && <mesh position={[0,balusterCenterY,corniceLocalZ]} material={material}><boxGeometry args={[balusterAreaWidth,.025,CORNICE_DEPTH*.75]}/></mesh>}
       {!isArch && (
         <mesh position={[0, sillHeight + H + CORNICE_WIDTH / 2, corniceLocalZ]} material={material}>
           <boxGeometry args={[sillWidth, CORNICE_WIDTH, CORNICE_DEPTH]} />

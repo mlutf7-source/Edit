@@ -227,6 +227,9 @@ export const WindowsSection: React.FC<SectionProps> = ({ settings, update }) => 
       options={[
         { value: 'rect', label: 'مستطيلة' },
         { value: 'arch', label: 'مقوسة' },
+        { value: 'triangle', label: 'مثلثة' },
+        { value: 'slanted-left', label: 'مائلة يساراً' },
+        { value: 'slanted-right', label: 'مائلة يميناً' },
       ]}
       selected={settings.windowStyle}
       onChange={(v) => update({ windowStyle: v as WindowStyleType })}
@@ -259,6 +262,10 @@ export const WindowsSection: React.FC<SectionProps> = ({ settings, update }) => 
     <SliderRow label="بروز إطار الرخام" value={settings.windowCorniceDepth ?? 0.15} min={0.02} max={0.35} step={0.01} display={`${Math.round((settings.windowCorniceDepth ?? 0.15)*100)} سم`} onChange={v=>update({windowCorniceDepth:v})}/>
     <ButtonGroup label="طبقات إطار الرخام" options={[1,2,3].map(n=>({value:n,label:String(n)}))} selected={settings.windowCorniceLayers ?? 1} onChange={v=>update({windowCorniceLayers:v})}/>
     <ButtonGroup label="حزام زخرفي أعلى النافذة" options={[{value:'off',label:'بدون'},{value:'on',label:'ظاهر'}]} selected={settings.windowCorniceOrnament?'on':'off'} onChange={v=>update({windowCorniceOrnament:v==='on'})}/>
+    <ButtonGroup label="زخرفة أسفل النافذة" options={[{value:'none',label:'بدون'},{value:'balusters',label:'درابزين'},{value:'lattice',label:'شبكي'},{value:'panels',label:'حشوات'}]} selected={settings.windowSillOrnament??'balusters'} onChange={v=>update({windowSillOrnament:v as View3DSettings['windowSillOrnament']})}/>
+    <ToggleRow label="دمج النوافذ المتجاورة بزجاج واحد" checked={!!settings.mergeAdjacentWindows} onChange={v=>update({mergeAdjacentWindows:v})}/>
+    {settings.mergeAdjacentWindows && <SliderRow label="أقصى فراغ للدمج (م)" value={settings.windowMergeGap??.18} min={0} max={.5} step={.02} display={`${Math.round((settings.windowMergeGap??.18)*100)} سم`} onChange={v=>update({windowMergeGap:v})}/>}
+    <ToggleRow label="زجاج ممتد عبر الأدوار" checked={!!settings.continuousGlazing} onChange={v=>update({continuousGlazing:v})}/>
     <ButtonGroup
       label="نماذج تقسيم النافذة"
       options={[{value:'single',label:'زجاج كامل'},{value:'double',label:'ضلفتان'},{value:'triple',label:'ثلاث ضلف'},{value:'grid',label:'شبكي'}]}

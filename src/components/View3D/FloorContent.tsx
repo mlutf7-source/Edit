@@ -54,6 +54,7 @@ interface Props {
   texture: THREE.Texture | null;
   repeatScale: number;
   wallTextures?: Partial<Record<WallMaterialType, THREE.Texture | null>>;
+  hiddenWindowIds?: Set<string>;
 }
 
 export const FloorContent: React.FC<Props> = ({
@@ -73,11 +74,49 @@ export const FloorContent: React.FC<Props> = ({
   texture,
   repeatScale,
   wallTextures,
+  hiddenWindowIds,
 }) => {
   const isCut = viewHeight < floorHeight - 0.001;
 
   const fWalls = React.useMemo(() => normalWalls.filter(w => (w.floor ?? 0) === floorIndex), [normalWalls, floorIndex]);
   const fWindows = React.useMemo(() => windows.filter(w => (w.floor ?? 0) === floorIndex), [windows, floorIndex]);
+  const windowGroups = React.useMemo(() => {
+    if (!settings.mergeAdjacentWindows) return fWindows.map(w => ({ window: w, ids: [w.id] }));
+    const gapLimit = Math.max(0, Math.min(0.5, settings.windowMergeGap ?? 0.18));
+    const byWall = new Map<string, WindowType[]>();
+    for (const w of fWindows) byWall.set(w.wallId, [...(byWall.get(w.wallId) ?? []), w]);
+    const groups: { window: WindowType; ids: string[] }[] = [];
+    for (const [wallId, items] of byWall) {
+      const wall = fWalls.find(w => w.id === wallId);
+      if (!wall) { groups.push(...items.map(w => ({ window: w, ids: [w.id] }))); continue; }
+      const startOf = (w: WindowType) => {
+        if (!w.center) return w.position;
+        const dx = wall.end.x - wall.start.x, dy = wall.end.y - wall.start.y, len = Math.hypot(dx, dy) || 1;
+        return (w.center.x - wall.start.x) * dx / len + (w.center.y - wall.start.y) * dy / len - w.width / 2;
+      };
+      const sorted = [...items].sort((a,b) => startOf(a)-startOf(b));
+      let current: WindowType[] = [];
+      const flush = () => {
+        if (!current.length) return;
+        if (current.length === 1) groups.push({ window: current[0], ids: [current[0].id] });
+        else {
+          const first = current[0], left = Math.min(...current.map(startOf));
+          const right = Math.max(...current.map(w => startOf(w) + w.width));
+          groups.push({ window: { ...first, center: undefined, position: left, width: right-left }, ids: current.map(w=>w.id) });
+        }
+        current = [];
+      };
+      for (const w of sorted) {
+        if (!current.length) { current = [w]; continue; }
+        const previous = current[current.length-1], gap = startOf(w) - (startOf(previous)+previous.width);
+        if (gap <= gapLimit && gap >= -0.01 && Math.abs(w.height-previous.height)<0.01) current.push(w);
+        else { flush(); current = [w]; }
+      }
+      flush();
+    }
+    return groups;
+  }, [fWindows, fWalls, settings.mergeAdjacentWindows, settings.windowMergeGap]);
+  const visibleWindowGroups = windowGroups.filter(g => !g.ids.some(id => hiddenWindowIds?.has(id)));
   const fDoors = React.useMemo(() => doors.filter(d => (d.floor ?? 0) === floorIndex), [doors, floorIndex]);
   const fOpenings = React.useMemo(() => openings.filter(o => (o.floor ?? 0) === floorIndex), [openings, floorIndex]); // ✅ جديد
   const fColumns = columns.filter(c => (c.floor ?? 0) === floorIndex);
@@ -183,7 +222,7 @@ export const FloorContent: React.FC<Props> = ({
 
           // ✅ تمرير fOpenings كمعامل سابع
           const boxes = splitWallByOpenings(
-            wall, fWindows, fDoors, floorHeight, viewHeight,
+            wall, windowGroups.map(g=>g.window), fDoors, floorHeight, viewHeight,
             doorElevations, fOpenings,
           );
 
@@ -204,7 +243,7 @@ box={box}
       <FacadeRelief paths={facadePaths} settings={settings} height={viewHeight} floor={floorIndex} selected={selected} onPick={onPick} onBlockEdit={onBlockEdit} lockDrag={lockDrag} />
       <FacadeDecorations paths={facadePaths} settings={settings} height={viewHeight} fullHeight={floorHeight}/>
       {/* 2 — حشو القوس للنوافذ */}
-      {settings.windowStyle === 'arch' && fWindows.map((win) => {
+      {settings.windowStyle === 'arch' && visibleWindowGroups.map(({window:win}) => {
         const wall = fWalls.find((w) => w.id === win.wallId);
         if (!wall) return null;
         return (
@@ -220,7 +259,7 @@ box={box}
       })}
 
       {/* 3 — الكورنيش للنوافذ */}
-      {settings.showCornice && fWindows.map((win) => {
+      {settings.showCornice && visibleWindowGroups.map(({window:win}) => {
         const wall = fWalls.find((w) => w.id === win.wallId);
         if (!wall) return null;
         return (
@@ -229,23 +268,24 @@ box={box}
             wall={wall}
             window={win}
             color={settings.corniceColor}
-            style={settings.windowStyle}
+            style={settings.windowStyle === 'arch' ? 'arch' : 'rect'}
             visible={settings.showCornice}
             width={settings.windowCorniceWidth}
             depth={settings.windowCorniceDepth}
             layers={settings.windowCorniceLayers}
             ornament={settings.windowCorniceOrnament}
+            sillOrnament={settings.windowSillOrnament}
             buildingCentroid={buildingCentroid}
           />
         );
       })}
 
       {/* 4 — النوافذ */}
-      {fWindows.map((win) => {
+      {visibleWindowGroups.map(({window:win,ids}) => {
         const wall = fWalls.find((w) => w.id === win.wallId);
         if (!wall) return null;
         return (
-          <Pickable key={win.id} target={{kind:'window',id:win.id,floor:floorIndex}} selected={selected} onPick={onPick}><Window3D
+          <Pickable key={win.id} target={{kind:'window',id:ids[0],floor:floorIndex}} selected={selected} onPick={onPick}><Window3D
             
             wall={wall}
             window={win}
@@ -263,6 +303,7 @@ box={box}
             frameWidth={settings.windowFrameWidth}
             grille={settings.windowGrille}
             grilleColor={settings.windowGrilleColor}
+            windowBackgroundColor={settings.wallOverrides?.[wall.id]?.wallColor ?? settings.wallColor}
           /></Pickable>
         );
       })}
