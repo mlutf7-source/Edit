@@ -46,6 +46,7 @@ export interface View3DSettings {
   windowCorniceWidth?: number;
   windowCorniceDepth?: number;
   windowCorniceLayers?: number;
+  windowCorniceOrnament?: boolean;
   windowGrille?: "none" | "vertical" | "grid";
   windowGrilleColor?: string;
   wallOverrides?: Record<string, WallAppearance>;

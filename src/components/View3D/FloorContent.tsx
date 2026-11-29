@@ -233,6 +233,8 @@ box={box}
             visible={settings.showCornice}
             width={settings.windowCorniceWidth}
             depth={settings.windowCorniceDepth}
+            layers={settings.windowCorniceLayers}
+            ornament={settings.windowCorniceOrnament}
             buildingCentroid={buildingCentroid}
           />
         );

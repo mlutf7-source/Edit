@@ -257,6 +257,8 @@ export const WindowsSection: React.FC<SectionProps> = ({ settings, update }) => 
     <SliderRow label="توهج الزجاج ليلاً" value={settings.windowInteriorGlow ?? 0} min={0} max={1} step={0.05} display={`${Math.round((settings.windowInteriorGlow ?? 0)*100)} %`} onChange={v=>update({windowInteriorGlow:v})}/>
     <SliderRow label="عرض إطار الرخام" value={settings.windowCorniceWidth ?? 0.1} min={0.03} max={0.35} step={0.01} display={`${Math.round((settings.windowCorniceWidth ?? 0.1)*100)} سم`} onChange={v=>update({windowCorniceWidth:v})}/>
     <SliderRow label="بروز إطار الرخام" value={settings.windowCorniceDepth ?? 0.15} min={0.02} max={0.35} step={0.01} display={`${Math.round((settings.windowCorniceDepth ?? 0.15)*100)} سم`} onChange={v=>update({windowCorniceDepth:v})}/>
+    <ButtonGroup label="طبقات إطار الرخام" options={[1,2,3].map(n=>({value:n,label:String(n)}))} selected={settings.windowCorniceLayers ?? 1} onChange={v=>update({windowCorniceLayers:v})}/>
+    <ButtonGroup label="حزام زخرفي أعلى النافذة" options={[{value:'off',label:'بدون'},{value:'on',label:'ظاهر'}]} selected={settings.windowCorniceOrnament?'on':'off'} onChange={v=>update({windowCorniceOrnament:v==='on'})}/>
     <ButtonGroup
       label="نماذج تقسيم النافذة"
       options={[{value:'single',label:'زجاج كامل'},{value:'double',label:'ضلفتان'},{value:'triple',label:'ثلاث ضلف'},{value:'grid',label:'شبكي'}]}

@@ -12,6 +12,8 @@ interface Props {
   visible?: boolean;
   width?: number;
   depth?: number;
+  layers?: number;
+  ornament?: boolean;
   buildingCentroid?: { x: number; y: number };
 }
 
@@ -54,6 +56,8 @@ export const WindowCornice: React.FC<Props> = ({
   visible = true,
   width = 0.10,
   depth = 0.15,
+  layers = 1,
+  ornament = false,
   buildingCentroid,
 }) => {
 
@@ -88,7 +92,7 @@ const straightSign = wall.normalSign ?? 1;
   // ✅ المنحني: lz = CORNICE_DEPTH/2 فقط (لأن localToWorld يستخدم radius + halfTh + lz)
   const corniceLocalZ = geo
   ? CORNICE_DEPTH / 2
-  : -(CORNICE_DEPTH / 2) * straightSign;
+  : (halfTh + CORNICE_DEPTH / 2) * straightSign;
 
   const clippingPlanes = useSectionPlanes();
   const material = React.useMemo(()=>new THREE.MeshStandardMaterial({color,roughness:0.4,metalness:0.05,clippingPlanes,side:THREE.DoubleSide}),[color,clippingPlanes]);
@@ -106,6 +110,7 @@ const straightSign = wall.normalSign ?? 1;
   const sillY = sillHeight - CORNICE_WIDTH;
   const balusterCenterY = sillY - BAL_HEIGHT / 2;
 
+  const extraLayers = Array.from({length: Math.max(0, Math.min(3, Math.round(layers))-1)}, (_,i) => <WindowCornice key={`layer-${i}`} wall={wall} window={win} color={color} style={style} width={CORNICE_WIDTH*(1.35+i*.35)} depth={CORNICE_DEPTH*(.65-i*.18)} layers={1}/>);
   if (geo) {
     const SEG = 12;
     const arcAngleForWin = chordFractionToArcAngle(midDist / len, geo);
@@ -144,6 +149,8 @@ const straightSign = wall.normalSign ?? 1;
 
     return (
       <group>
+        {extraLayers}
+        {ornament && renderHorizontalBar(sillHeight+H+CORNICE_WIDTH*1.5,sillWidth+CORNICE_WIDTH, CORNICE_WIDTH*.45,CORNICE_DEPTH*1.15,"crown")}
         <mesh position={leftCol.position} rotation={[0, leftCol.rotY, 0]}>
           <boxGeometry args={[CORNICE_WIDTH, sideColumnHeight, CORNICE_DEPTH]} />
           <meshStandardMaterial color={color} roughness={0.4} metalness={0.05} clippingPlanes={clippingPlanes} side={THREE.DoubleSide} />
@@ -194,7 +201,10 @@ const midY = wall.start.y + uy * midDist;
 
 
   return (
-    <group position={[midX, 0, midY]} rotation={[0, rotationY, 0]}>
+    <group>
+      {extraLayers}
+      <group position={[midX, 0, midY]} rotation={[0, rotationY, 0]}>
+      {ornament && <mesh position={[0,sillHeight+H+CORNICE_WIDTH*1.5,corniceLocalZ]} material={material}><boxGeometry args={[sillWidth+CORNICE_WIDTH,CORNICE_WIDTH*.45,CORNICE_DEPTH*1.15]}/></mesh>}
       <mesh position={[-W / 2 - CORNICE_WIDTH / 2, sideColumnCenterY, corniceLocalZ]} material={material}>
         <boxGeometry args={[CORNICE_WIDTH, sideColumnHeight, CORNICE_DEPTH]} />
       </mesh>
@@ -238,6 +248,7 @@ const midY = wall.start.y + uy * midDist;
           })}
         </group>
       )}
+      </group>
     </group>
   );
 };
