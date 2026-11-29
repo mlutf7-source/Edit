@@ -25,7 +25,7 @@ export function WallAppearanceSection({walls, settings, onChange, floor}: {walls
   const field:React.CSSProperties={width:'100%',background:'#102338',color:'#e7f4fb',border:'1px solid #31566c',borderRadius:8,padding:8,boxSizing:'border-box'};
   const blocks=wall?settings.facadeBlocks?.[wall.id]??[]:[];
   const saveBlocks=(items:FacadeBlock[])=>{if(wall)onChange({...settings,facadeBlocks:{...settings.facadeBlocks,[wall.id]:items}});};
-  const kinds: {value:FacadeBlockKind;label:string}[]=[{value:'squares',label:'مربعات بارزة'},{value:'diamonds',label:'معينات'},{value:'flutes',label:'شرائح رأسية'},{value:'frame',label:'إطار'},{value:'dentils',label:'أسنان زخرفية'},{value:'crosses',label:'زخرفة متقاطعة'}];
+  const kinds: {value:FacadeBlockKind;label:string}[]=[{value:'squares',label:'مربعات بارزة'},{value:'diamonds',label:'معينات'},{value:'flutes',label:'شرائح رأسية'},{value:'frame',label:'إطار'},{value:'dentils',label:'أسنان زخرفية'},{value:'crosses',label:'زخرفة متقاطعة'},{value:'arches',label:'أقواس زخرفية'},{value:'meander',label:'زخرفة متعرجة'},{value:'stepped',label:'أحزمة متدرجة'},{value:'lattice',label:'شبكة معينات'},{value:'pilaster',label:'عمود جداري'},{value:'chevrons',label:'زخرفة متشابكة'}];
   return <details style={{...field,margin:'6px 0'}}><summary style={{cursor:'pointer',color:'#8ee8f5'}}>تخصيص جدار خارجي</summary>
     <label style={{display:'block',margin:'8px 0'}}>اختر الجدار</label>
     <select aria-label="اختر الجدار الخارجي" style={field} value={wall?.id??''} onChange={e=>setId(e.target.value)}>
@@ -37,6 +37,8 @@ export function WallAppearanceSection({walls, settings, onChange, floor}: {walls
     {blocks.map(b=><div key={b.id} style={{...field,marginBottom:8}}>
       <select style={field} value={b.kind} onChange={e=>saveBlocks(blocks.map(a=>a.id===b.id?{...a,kind:e.target.value as FacadeBlockKind}:a))}>{kinds.map(k=><option key={k.value} value={k.value}>{k.label}</option>)}</select>
       {(['x','y','width','height','depth'] as const).map((k,i)=><label key={k} style={{display:'block',marginTop:5}}>{['الموقع الأفقي','الارتفاع عن الأرض','الطول','العرض الرأسي','البروز'][i]} (م)<input style={field} type="number" min={i<2?0:.01} max={k==='depth'?.3:100} step="0.01" value={b[k]} onChange={e=>{const n=e.target.valueAsNumber;if(Number.isFinite(n))saveBlocks(blocks.map(a=>a.id===b.id?{...a,[k]:Math.max(i<2?0:.01,Math.min(k==='depth'?.3:100,n))}:a));}}/></label>)}
+      {(['repeatX','repeatY'] as const).map((k,i)=><label key={k} style={{display:'block'}}>{i===0?'التكرار الأفقي':'التكرار الرأسي'}<input style={field} type="number" min={1} max={24} placeholder="تلقائي" value={b[k]??''} onChange={e=>{const n=e.target.valueAsNumber;saveBlocks(blocks.map(a=>a.id===b.id?{...a,[k]:Number.isFinite(n)?Math.max(1,Math.min(24,Math.round(n))):undefined}:a));}}/></label>)}
+      <button type="button" style={field} onClick={()=>saveBlocks([...blocks,{...b,id:crypto.randomUUID(),x:b.x+b.width+.05}])}>نسخ البلوك</button>
       <label>اللون <input type="color" value={b.color} onChange={e=>saveBlocks(blocks.map(a=>a.id===b.id?{...a,color:e.target.value}:a))}/></label>
       <button type="button" style={field} onClick={()=>saveBlocks(blocks.filter(a=>a.id!==b.id))}>حذف البلوك</button>
     </div>)}

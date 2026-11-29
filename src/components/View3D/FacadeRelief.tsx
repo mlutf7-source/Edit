@@ -35,8 +35,13 @@ export function FacadeRelief({paths,settings,height}:{paths:FacadePath[];setting
     const {x,y,width:w,height:h,depth:d,color:c}=b;if(w<=0||h<=0||d<=0)continue;
     const t=Math.min(w,h)*.1;
     if(b.kind==='frame'){panel(x,y,w,t,d,c);panel(x,y+h-t,w,t,d,c);panel(x,y+t,t,h-2*t,d,c);panel(x+w-t,y+t,t,h-2*t,d,c);continue;}
-    const nx=Math.min(24,Math.max(1,Math.round(w/.22))),ny=b.kind==='flutes'||b.kind==='dentils'?1:Math.min(24,Math.max(1,Math.round(h/.22)));
-    for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){const a=x+i*w/nx,z=y+j*h/ny,u=w/nx,v=h/ny;if(b.kind==='flutes')panel(a+u*.3,z,u*.4,v,d,c);else if(b.kind==='crosses'){panel(a+u*.15,z+v*.4,u*.7,v*.2,d,c);panel(a+u*.4,z+v*.15,u*.2,v*.7,d,c);}else if(b.kind==='diamonds'){for(let k=0;k<9;k++){const f=1-Math.abs(k-4)/5;panel(a+u*(.5-.35*f),z+v*(.15+k*.075),u*.7*f,v*.076,d,c);}}else panel(a+u*.18,z+v*.18,u*.64,v*.64,d,c);}
+    if(b.kind==='stepped'){for(let k=0;k<4;k++)panel(x,y+k*h/4,w,h/4,d*(.45+k*.18),c);continue;}
+    if(b.kind==='pilaster'){panel(x+w*.15,y+h*.12,w*.7,h*.76,d,c);panel(x,y,w,h*.12,d,c);panel(x,y+h*.88,w,h*.12,d,c);for(let k=0;k<3;k++)panel(x+w*(.25+k*.2),y+h*.15,w*.07,h*.7,d*1.15,c);continue;}
+    const nx=Math.min(24,Math.max(1,Math.round(b.repeatX??(b.kind==='arches'?w/.5:w/.22)))),ny=Math.min(24,Math.max(1,Math.round(b.repeatY??(['flutes','dentils','arches','meander'].includes(b.kind)?1:h/.22))));
+    for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){const a=x+i*w/nx,z=y+j*h/ny,u=w/nx,v=h/ny;if(b.kind==='arches'){const r=Math.min(u*.36,v*.45),base=z+v*.08,cy=z+v*.85-r,th=Math.min(u,v)*.09;panel(a+u/2-r-th/2,base,th,Math.max(0,cy-base),d,c);panel(a+u/2+r-th/2,base,th,Math.max(0,cy-base),d,c);for(let k=0;k<=24;k++){const ang=k*Math.PI/24;panel(a+u/2+r*Math.cos(ang)-th/2,cy+r*Math.sin(ang)-th/2,th,th,d,c);}}
+    else if(b.kind==='meander'){const t=Math.min(u,v)*.12;panel(a,z+v*.15,u*.55,t,d,c);panel(a+u*.45,z+v*.15,t,v*.7,d,c);panel(a+u*.45,z+v*.85-t,u*.55,t,d,c);panel(a+u*.85,z+v*.4,t,v*.45,d,c);}
+    else if(b.kind==='lattice'||b.kind==='chevrons'){const t=Math.min(u,v)*.13;for(let k=0;k<=12;k++){const f=k/12;panel(a+u*(.1+.8*f)-t/2,z+v*(.15+.7*f)-t/2,t,t,d,c);panel(a+u*(.1+.8*f)-t/2,z+v*(b.kind==='lattice'?.85-.7*f:.15+.7*(1-Math.abs(2*f-1)))-t/2,t,t,d,c);}}
+    else if(b.kind==='flutes')panel(a+u*.3,z,u*.4,v,d,c);else if(b.kind==='crosses'){panel(a+u*.15,z+v*.4,u*.7,v*.2,d,c);panel(a+u*.4,z+v*.15,u*.2,v*.7,d,c);}else if(b.kind==='diamonds'){for(let k=0;k<9;k++){const f=1-Math.abs(k-4)/5;panel(a+u*(.5-.35*f),z+v*(.15+k*.075),u*.7*f,v*.076,d,c);}}else panel(a+u*.18,z+v*.18,u*.64,v*.64,d,c);}
    }
   }
   return Array.from(batches,([color,v])=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.computeVertexNormals();return {color,g};});
