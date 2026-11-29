@@ -1,7 +1,7 @@
 export type WallMaterialType = 'plain' | 'marble' | 'block' | 'stone' | 'granite' | 'brick' | 'concrete' | 'wood' | 'porcelain' | 'cladding' | 'glass';
 export type WindowStyleType = 'rect' | 'arch' | 'triangle' | 'slanted-left' | 'slanted-right';
 export type StreetSide = 'north' | 'south' | 'east' | 'west';
-export type WallAppearance = Partial<Pick<View3DSettings, "wallColor" | "wallMaterial" | "wallPatternScale" | "wallRoughness" | "marbleRelief" | "marbleCourse" | "marbleDepth" | "marbleCornerWidth">>;
+export type WallAppearance = Partial<Pick<View3DSettings, "wallColor" | "wallMaterial" | "wallPatternScale" | "wallRoughness" | "wallMetalness" | "wallBumpStrength" | "marbleRelief" | "marbleCourse" | "marbleDepth" | "marbleCornerWidth">>;
 export type MarbleRelief = 'none' | 'bands' | 'alternating' | 'quoins' | 'pilasters';
 export type FacadeBlockKind = 'squares' | 'diamonds' | 'flutes' | 'frame' | 'dentils' | 'crosses' | 'arches' | 'meander' | 'stepped' | 'lattice' | 'pilaster' | 'chevrons';
 export interface FacadeBlock { id:string; kind:FacadeBlockKind; x:number; y:number; width:number; height:number; depth:number; color:string; repeatX?:number; repeatY?:number }
@@ -92,6 +92,12 @@ export interface View3DSettings {
             wallMaterial: WallMaterialType;
   wallPatternScale?: number;
   wallRoughness?: number | null;
+  wallMetalness?: number | null;
+  wallBumpStrength?: number;
+  renderQuality?: 'fast' | 'high';
+  toneExposure?: number;
+  contactShadows?: boolean;
+  environmentIntensity?: number;
               doorColor: string;
   doorModel?: 'plain' | 'panel' | 'modern';
   doorHandleColor?: string;
@@ -163,6 +169,11 @@ export interface View3DSettings {
                                                                                                                       showFloor: true,
                                                                                                                         wallColor: '#FFFFFF',
                                                                                                                           wallMaterial: 'plain',
+  wallBumpStrength: 0.025,
+  renderQuality: 'fast',
+  toneExposure: 1,
+  contactShadows: true,
+  environmentIntensity: 0.35,
                                                                                                                             doorColor: '#8B5A2B',
                                                                                                                               doorOpenAngle: 80,
                                                                                                                                 windowFrameColor: '#000000',
