@@ -16,7 +16,7 @@ import type {
   Stair,
   StairElement,
 } from '../../core/types';
-import { splitWallByOpenings } from '../../core/wallSegments3D';
+import { splitWallByOpenings, SILL_HEIGHT } from '../../core/wallSegments3D';
 import { Door3D } from './Door3D';
 import { Window3D } from './Window3D';
 import { WindowCornice } from './WindowCornice';
@@ -136,18 +136,26 @@ export const FloorContent: React.FC<Props> = ({
     };
     for(const w of fWalls.filter(w=>w.type==='exterior')){
       const clear=![...fWindows,...fDoors,...fOpenings].some(o=>o.wallId===w.id);
-      const g=getCurvedWallGeometry(w); if(g){arc(g.center,g.outerRadius,g.startAngle,g.arcSpan,clear,w.id);continue;}
+      const g=getCurvedWallGeometry(w);
+      const dx0=w.end.x-w.start.x,dy0=w.end.y-w.start.y,len0=Math.hypot(dx0,dy0)||1;
+      const holes=[...fWindows.filter(o=>o.wallId===w.id).map(o=>({o,bottom:SILL_HEIGHT})),...fDoors.filter(o=>o.wallId===w.id).map(o=>({o,bottom:doorElevations[o.id]??0})),...fOpenings.filter(o=>o.wallId===w.id).map(o=>({o,bottom:o.elevation??0}))].map(({o,bottom})=>{
+        const mid=o.center?((o.center.x-w.start.x)*dx0+(o.center.y-w.start.y)*dy0)/len0:o.position+o.width/2;
+        let center=mid,half=o.width/2+.002;
+        if(g){const span=Math.abs(g.arcSpan);center=(span/2+Math.asin(Math.max(-1,Math.min(1,(2*mid/len0-1)*Math.sin(span/2)))))*g.outerRadius;half=half/g.radius*g.outerRadius;}
+        return {left:center-half,right:center+half,bottom,top:bottom+o.height};
+      });
+      if(g){arc(g.center,g.outerRadius,g.startAngle,g.arcSpan,clear,w.id);paths[paths.length-1].holes=holes;continue;}
       const dx=w.end.x-w.start.x,dy=w.end.y-w.start.y,len=Math.hypot(dx,dy);if(len<.01)continue;
       const ux=dx/len,uy=dy/len,normal={x:uy*w.normalSign,y:-ux*w.normalSign};
       let lo=0,hi=len;
       for(const c of corners){const t=c.a.id===w.id?c.g.tangentA:c.b.id===w.id?c.g.tangentB:null;if(!t)continue;const d=(t.x-w.start.x)*ux+(t.y-w.start.y)*uy;if(d<len/2)lo=Math.max(lo,d);else hi=Math.min(hi,d);}
       if(hi<=lo)continue;
       const at=(d:number)=>({x:w.start.x+ux*d+normal.x*w.thickness/2,y:w.start.y+uy*d+normal.y*w.thickness/2});
-      paths.push({points:[at(lo),at(hi)],normals:[normal,normal],length:hi-lo,clear,wallId:w.id});
+      paths.push({points:[at(lo),at(hi)],normals:[normal,normal],length:hi-lo,clear,wallId:w.id,holes:holes.map(h=>({...h,left:h.left-lo,right:h.right-lo}))});
     }
     for(const {g,a,b} of corners){if(a.type!=='exterior'||b.type!=='exterior')continue;const span=Math.atan2(Math.sin(g.endAngle-g.startAngle),Math.cos(g.endAngle-g.startAngle));arc(g.center,g.radius,g.startAngle,span,false,undefined,true);}
     return paths;
-  },[fWalls,fWindows,fDoors,fOpenings,corners]);
+  },[fWalls,fWindows,fDoors,fOpenings,corners,doorElevations]);
   return (
     <>
       {/* 1 — الجدران */}
@@ -190,7 +198,7 @@ box={box}
       })()}
 
       {corners.map(({rc,g,a,b})=><RoundedCornerMesh key={rc.id} g={g} uvStart={((g.tangentA.x-a.start.x)*(a.end.x-a.start.x)+(g.tangentA.y-a.start.y)*(a.end.y-a.start.y))/(Math.hypot(a.end.x-a.start.x,a.end.y-a.start.y)||1)} uvDirection={((g.tangentA.x-a.start.x)*(a.end.x-a.start.x)+(g.tangentA.y-a.start.y)*(a.end.y-a.start.y))<Math.pow(Math.hypot(a.end.x-a.start.x,a.end.y-a.start.y),2)/2?-1:1} height={viewHeight} exterior={a.type==='exterior'||b.type==='exterior'} {...appearance(a.type==='exterior' ? a : b)} isCut={isCut} cutColor={settings.cutSectionColor ?? '#B0B0B0'}/>)}
-      <FacadeRelief paths={facadePaths} settings={settings} height={viewHeight} />
+      <FacadeRelief paths={facadePaths} settings={settings} height={viewHeight} floor={floorIndex} selected={selected} onPick={onPick} />
       <FacadeDecorations paths={facadePaths} settings={settings} height={viewHeight} fullHeight={floorHeight}/>
       {/* 2 — حشو القوس للنوافذ */}
       {settings.windowStyle === 'arch' && fWindows.map((win) => {

@@ -4,7 +4,7 @@ import { useSectionPlanes } from './SectionContext';
 import type { View3DSettings } from './view3dTypes';
 import type { Point } from '../../core/types';
 
-export type FacadePath = { points: Point[]; normals: Point[]; length: number; clear?: boolean; wallId?: string; corner?: boolean };
+export type FacadePath = { points: Point[]; normals: Point[]; length: number; clear?: boolean; wallId?: string; corner?: boolean; holes?: {left:number;right:number;bottom:number;top:number}[] };
 export function FacadeDecorations({paths, settings, height, fullHeight}: {paths: FacadePath[]; settings: View3DSettings; height:number; fullHeight:number}) {
   const planes=useSectionPlanes();
   const geometry=React.useMemo(()=>{

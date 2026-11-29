@@ -53,6 +53,9 @@ export const View3DPanel: React.FC<Props> = ({
   const [position,setPosition] = useState(50);
   const [editWall,setEditWall] = useState(false);
   const wall = selected?.kind === "wall" ? walls.find(w=>w.id===selected.id && w.type==="exterior") : undefined;
+  const blockWallId=selected?.kind==='facadeBlock'?selected.wallId:undefined;
+  const block=blockWallId?settings.facadeBlocks?.[blockWallId]?.find(b=>b.id===selected?.id):undefined;
+  const saveBlock=(items:NonNullable<View3DSettings['facadeBlocks']>[string])=>{if(blockWallId)onChange({...settings,facadeBlocks:{...settings.facadeBlocks,[blockWallId]:items}});};
   const [showSettings, setShowSettings] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
@@ -167,8 +170,14 @@ export const View3DPanel: React.FC<Props> = ({
               <select style={buttonBase} aria-label="وضع العرض" value={viewMode} onChange={e=>setViewMode(e.target.value as typeof viewMode)}><option value="normal">معماري</option><option value="transparent">شفاف</option><option value="wireframe">شبكي</option></select>
               <select style={buttonBase} aria-label="القطاع" value={axis} onChange={e=>setAxis(e.target.value as typeof axis)}><option value="none">بدون قطاع</option><option value="y">أفقي</option><option value="x">رأسي X</option><option value="z">رأسي Z</option></select>
               {axis!=='none'&&<label style={buttonBase}>{position}% <input aria-label="موضع القطاع" type="range" min={0} max={100} value={position} onChange={e=>setPosition(Number(e.target.value))}/></label>}
-              {picking&&selected&&<div style={buttonBase}>{selected.kind==='wall'?'جدار':selected.kind==='window'?'نافذة':'باب'} — دور {selected.floor} {wall&&<button style={buttonBase} onClick={()=>setEditWall(true)}>خصائص الجدار</button>}<button style={buttonBase} onClick={()=>setSelected(null)}>إلغاء</button></div>}
+              {picking&&selected&&<div style={buttonBase}>{selected.kind==='wall'?'جدار':selected.kind==='window'?'نافذة':selected.kind==='facadeBlock'?'بلوك زخرفي':'باب'} — دور {selected.floor} {wall&&<button style={buttonBase} onClick={()=>setEditWall(true)}>خصائص الجدار</button>}<button style={buttonBase} onClick={()=>setSelected(null)}>إلغاء</button></div>}
             </div>
+            {picking&&block&&blockWallId&&<div dir="rtl" style={{position:'absolute',top:100,right:8,width:'min(300px,85vw)',maxHeight:'55%',overflow:'auto',background:'#102338',padding:10,zIndex:8,border:'1px solid #40d5e8',borderRadius:10}}>
+              <strong>خصائص البلوك المحدد</strong>
+              {(['x','y','width','height','depth'] as const).map((k,i)=><label key={k} style={{display:'flex',justifyContent:'space-between',alignItems:'center',margin:'5px 0'}}>{['الموقع الأفقي','الموقع الرأسي','الطول','الارتفاع','البروز'][i]} (م)<input style={{width:90}} type="number" step="0.01" min={i<2?0:.01} value={block[k]} onChange={e=>{const n=e.target.valueAsNumber;if(Number.isFinite(n))saveBlock((settings.facadeBlocks?.[blockWallId]??[]).map(b=>b.id===block.id?{...b,[k]:Math.max(i<2?0:.01,Math.min(k==='depth'?.3:100,n))}:b));}}/></label>)}
+              <button style={buttonBase} onClick={()=>{const copy={...block,id:crypto.randomUUID(),x:block.x+.05};saveBlock([...(settings.facadeBlocks?.[blockWallId]??[]),copy]);setSelected({...selected!,id:copy.id});}}>نسخ</button>
+              <button style={buttonBase} onClick={()=>{saveBlock((settings.facadeBlocks?.[blockWallId]??[]).filter(b=>b.id!==block.id));setSelected(null);}}>حذف</button>
+            </div>}
             {editWall&&wall&&<div style={{position:'absolute',top:65,right:8,width:'min(340px,90vw)',maxHeight:'65%',overflow:'auto',background:'#102338',padding:12,zIndex:8,border:'1px solid #31566c',borderRadius:10}}><button style={buttonBase} onClick={()=>setEditWall(false)}>إغلاق الخصائص</button><WallsSection settings={{...resolveSettingsForFloor(settings,wall.floor??0),...settings.wallOverrides?.[wall.id]}} update={patch=>{const current=settings.wallOverrides?.[wall.id]??{};const next={...current};if(patch.wallColor!==undefined)next.wallColor=patch.wallColor;if(patch.wallMaterial!==undefined)next.wallMaterial=patch.wallMaterial;if(patch.wallPatternScale!==undefined)next.wallPatternScale=patch.wallPatternScale;if(patch.wallRoughness!==undefined)next.wallRoughness=patch.wallRoughness;onChange({...settings,wallOverrides:{...settings.wallOverrides,[wall.id]:next}})}}/></div>}
             <nav aria-label="زوايا عرض الكاميرا" style={{ position: 'absolute', bottom: 'max(16px, env(safe-area-inset-bottom))', left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: 6, padding: 7, borderRadius: 12, border: '1px solid rgba(87, 200, 222, .38)', background: 'rgba(7, 30, 46, .94)', zIndex: 5, maxWidth: 'calc(100vw - 24px)', overflowX: 'auto', scrollbarWidth: 'thin', direction: 'rtl', boxShadow: '0 8px 24px rgba(0, 0, 0, .35)' }}>
               {CAMERA_BUTTONS.map(button => (

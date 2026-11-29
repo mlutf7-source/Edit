@@ -1,25 +1,37 @@
 import React from 'react';
+import { Pickable, type PickTarget } from './Pickable';
 import * as THREE from 'three';
 import type { FacadePath } from './FacadeDecorations';
 import type { View3DSettings } from './view3dTypes';
 import { useSectionPlanes } from './SectionContext';
-export function FacadeRelief({paths,settings,height}:{paths:FacadePath[];settings:View3DSettings;height:number}) {
+export function FacadeRelief({paths,settings,height,floor,selected,onPick}:{paths:FacadePath[];settings:View3DSettings;height:number;floor:number;selected?:PickTarget|null;onPick?:(target:PickTarget)=>void}) {
  const planes=useSectionPlanes();
  const meshes=React.useMemo(()=>{
-  const batches=new Map<string,number[]>();
+  const batches=new Map<string,{v:number[];color:string;target?:PickTarget}>();
   for(const p of paths){
-   if((!p.clear&&!p.corner)||p.length<.01)continue;
+   if(p.length<.01)continue;
+   let target:PickTarget|undefined;
    const patch=p.wallId?settings.wallOverrides?.[p.wallId]:undefined;
    const color=patch?.wallColor??settings.wallColor;
    const lengths=[0]; for(let i=1;i<p.points.length;i++)lengths.push(lengths[i-1]+Math.hypot(p.points[i].x-p.points[i-1].x,p.points[i].y-p.points[i-1].y));
    const total=lengths[lengths.length-1];
    const point=(s:number,y:number,d:number)=>{let i=1;while(i<lengths.length-1&&lengths[i]<s)i++;const t=(s-lengths[i-1])/(lengths[i]-lengths[i-1]||1);const a=p.points[i-1],b=p.points[i],n=p.normals[i-1],m=p.normals[i];return [a.x+(b.x-a.x)*t+(n.x+(m.x-n.x)*t)*d,y,a.y+(b.y-a.y)*t+(n.y+(m.y-n.y)*t)*d];};
-   const panel=(x:number,y:number,w:number,h:number,d:number,c:string)=>{
+   const emit=(x:number,y:number,w:number,h:number,d:number,c:string)=>{
     const l=Math.max(0,x),r=Math.min(total,x+w),lo=Math.max(0,y),hi=Math.min(height,y+h);if(r-l<.005||hi-lo<.005)return;
-    const v=batches.get(c)??[];batches.set(c,v);if(v.length>1800000)return;
+    const key=target?JSON.stringify([target.wallId,target.id]):`base:${c}`;
+    const batch=batches.get(key)??{v:[],color:c,target};batches.set(key,batch);const v=batch.v;if(v.length>1800000)return;
     const q=(a:number[],b:number[],c:number[],d:number[])=>v.push(...a,...b,...c,...a,...c,...d);
     const cuts=[l,...lengths.filter(s=>s>l&&s<r),r];
     for(let i=1;i<cuts.length;i++){const a=cuts[i-1],b=cuts[i];const A=point(a,lo,d),B=point(b,lo,d),C=point(b,hi,d),D=point(a,hi,d);q(A,B,C,D);q(D,C,point(b,hi,.001),point(a,hi,.001));q(point(a,lo,.001),point(b,lo,.001),B,A);if(i===1)q(point(a,lo,.001),A,D,point(a,hi,.001));if(i===cuts.length-1)q(B,point(b,lo,.001),point(b,hi,.001),C);}
+   };
+   const panel=(x:number,y:number,w:number,h:number,d:number,c:string)=>{
+    let parts=[{left:x,right:x+w,bottom:y,top:y+h}];
+    for(const hole of p.holes??[]){parts=parts.flatMap(a=>{
+      const l=Math.max(a.left,hole.left),r=Math.min(a.right,hole.right),b=Math.max(a.bottom,hole.bottom),t=Math.min(a.top,hole.top);
+      if(l>=r||b>=t)return [a];
+      return [{...a,right:l},{...a,left:r},{left:l,right:r,bottom:a.bottom,top:b},{left:l,right:r,bottom:t,top:a.top}].filter(q=>q.right>q.left&&q.top>q.bottom);
+    });}
+    for(const a of parts)emit(a.left,a.bottom,a.right-a.left,a.top-a.bottom,d,c);
    };
    const course=Math.max(.15,patch?.marbleCourse??settings.marbleCourse??.3),depth=Math.max(.01,patch?.marbleDepth??settings.marbleDepth??.04),cw=patch?.marbleCornerWidth??settings.marbleCornerWidth??.5;
    if((patch?.wallMaterial??settings.wallMaterial)==='marble'){
@@ -32,6 +44,7 @@ export function FacadeRelief({paths,settings,height}:{paths:FacadePath[];setting
     }
    }
    for(const b of (p.wallId?settings.facadeBlocks?.[p.wallId]??[]:[])){
+    target={kind:'facadeBlock',id:b.id,wallId:p.wallId,floor};
     const {x,y,width:w,height:h,depth:d,color:c}=b;if(w<=0||h<=0||d<=0)continue;
     const t=Math.min(w,h)*.1;
     if(b.kind==='frame'){panel(x,y,w,t,d,c);panel(x,y+h-t,w,t,d,c);panel(x,y+t,t,h-2*t,d,c);panel(x+w-t,y+t,t,h-2*t,d,c);continue;}
@@ -44,8 +57,8 @@ export function FacadeRelief({paths,settings,height}:{paths:FacadePath[];setting
     else if(b.kind==='flutes')panel(a+u*.3,z,u*.4,v,d,c);else if(b.kind==='crosses'){panel(a+u*.15,z+v*.4,u*.7,v*.2,d,c);panel(a+u*.4,z+v*.15,u*.2,v*.7,d,c);}else if(b.kind==='diamonds'){for(let k=0;k<9;k++){const f=1-Math.abs(k-4)/5;panel(a+u*(.5-.35*f),z+v*(.15+k*.075),u*.7*f,v*.076,d,c);}}else panel(a+u*.18,z+v*.18,u*.64,v*.64,d,c);}
    }
   }
-  return Array.from(batches,([color,v])=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.computeVertexNormals();return {color,g};});
- },[paths,settings,height]);
+  return Array.from(batches,([key,{color,v,target}])=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.computeVertexNormals();return {key,color,g,target};});
+ },[paths,settings,height,floor]);
  React.useEffect(()=>()=>meshes.forEach(m=>m.g.dispose()),[meshes]);
- return <>{meshes.map(({color,g})=><mesh key={color} geometry={g} castShadow receiveShadow><meshStandardMaterial color={color} roughness={.65} side={THREE.DoubleSide} clippingPlanes={planes}/></mesh>)}</>;
+ return <>{meshes.map(({key,color,g,target})=>{const mesh=<mesh key={key} geometry={g} castShadow receiveShadow><meshStandardMaterial color={color} roughness={.65} side={THREE.DoubleSide} clippingPlanes={planes}/></mesh>;return target?<Pickable key={key} target={target} selected={selected} onPick={onPick}>{mesh}</Pickable>:mesh;})}</>;
 }
