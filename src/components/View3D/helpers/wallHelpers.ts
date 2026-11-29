@@ -5,11 +5,11 @@ export const INTERIOR_PAINT_COLOR = '#F2EFE8';
 export function getWallMaterialProps(material: WallMaterialType, userColor: string) {
   switch (material) {
       case 'marble':
-            return { color: userColor || '#FFFFFF', roughness: 0.15, metalness: 0.1 };
+            return { color: userColor || '#FFFFFF', roughness: 0.32, metalness: 0.0 };
                 case 'block':
                       return { color: userColor || '#FFFFFF', roughness: 0.9, metalness: 0.0 };
                           case 'stone':
-                                return { color: userColor || '#FFFFFF', roughness: 1.0, metalness: 0.0 };
+                                return { color: userColor || '#FFFFFF', roughness: 0.88, metalness: 0.0 };
                                     case 'granite': return {color:userColor || '#FFFFFF',roughness:0.28,metalness:0.05};
 case 'brick': case 'concrete': return {color:userColor || '#FFFFFF',roughness:0.95,metalness:0};
 case 'wood': return {color:userColor || '#FFFFFF',roughness:0.65,metalness:0};
