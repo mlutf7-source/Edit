@@ -3,6 +3,7 @@ export type WindowStyleType = 'rect' | 'arch';
 export type StreetSide = 'north' | 'south' | 'east' | 'west';
 export type WallAppearance = Partial<Pick<View3DSettings, "wallColor" | "wallMaterial" | "wallPatternScale" | "wallRoughness">>;
 export interface View3DSettings {
+  balconyLightOffset?: number;
   lightingMode?: 'day' | 'sunset' | 'night';
   sceneLightStrength?: number;
   sunAzimuth?: number;
