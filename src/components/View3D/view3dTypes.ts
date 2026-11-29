@@ -5,12 +5,42 @@ export type WallAppearance = Partial<Pick<View3DSettings, "wallColor" | "wallMat
 export type MarbleRelief = 'none' | 'bands' | 'alternating' | 'quoins' | 'pilasters';
 export type FacadeBlockKind = 'squares' | 'diamonds' | 'flutes' | 'frame' | 'dentils' | 'crosses' | 'arches' | 'meander' | 'stepped' | 'lattice' | 'pilaster' | 'chevrons';
 export interface FacadeBlock { id:string; kind:FacadeBlockKind; x:number; y:number; width:number; height:number; depth:number; color:string; repeatX?:number; repeatY?:number }
+export type ArchitecturalColumnProfile = 'round' | 'square' | 'hexagonal' | 'octagonal' | 'half-round' | 'pilaster';
+export type ArchitecturalCapital = 'none' | 'doric' | 'ionic' | 'corinthian' | 'modern';
+export type ArchitecturalCorniceStyle = 'straight' | 'arched' | 'stepped' | 'ornate';
+export type ArchitecturalElementKind = 'column' | 'cornice' | 'belt' | 'balcony-cornice' | 'roof-cornice';
+/** Project-saved 3D decoration. Kept separate from structural columns and quantity inputs. */
+export interface ArchitecturalElement {
+  id: string;
+  kind: ArchitecturalElementKind;
+  floor: number;
+  x: number;
+  z: number;
+  y: number;
+  width: number;
+  height: number;
+  depth: number;
+  rotation: number;
+  color: string;
+  material: 'marble' | 'stone' | 'plaster' | 'concrete';
+  profile?: ArchitecturalColumnProfile;
+  mounting?: 'free' | 'wall-mounted';
+  fluted?: boolean;
+  capital?: ArchitecturalCapital;
+  baseSteps?: 1 | 2 | 3;
+  spanFloors?: number;
+  corniceStyle?: ArchitecturalCorniceStyle;
+  wallId?: string;
+  along?: number;
+  length?: number;
+}
 export interface View3DSettings {
   marbleRelief?: MarbleRelief;
   marbleCourse?: number;
   marbleDepth?: number;
   marbleCornerWidth?: number;
   facadeBlocks?: Record<string, FacadeBlock[]>;
+  architecturalElements?: ArchitecturalElement[];
   balconyLightOffset?: number;
   lightingMode?: 'day' | 'sunset' | 'night';
   sceneLightStrength?: number;
