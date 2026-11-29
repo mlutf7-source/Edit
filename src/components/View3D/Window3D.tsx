@@ -10,6 +10,11 @@ interface Props {
   frameColor?: string;
   glassColor?: string;
   glassOpacity?: number;
+  glassReflection?: number;
+  glassRoughness?: number;
+  frameDepth?: number;
+  mullionWidth?: number;
+  interiorGlow?: number;
   style?: 'rect' | 'arch';
   sashCols?: number;
   sashRows?: number;
@@ -62,6 +67,11 @@ export const Window3D: React.FC<Props> = ({
   frameColor = '#FFFFFF',
   glassColor = '#87CEEB',
   glassOpacity = 0.35,
+  glassReflection = 0.65,
+  glassRoughness = 0.12,
+  frameDepth = 0.08,
+  mullionWidth = 0.03,
+  interiorGlow = 0,
   style = 'rect',
   sashCols = 1,
   sashRows = 1,
@@ -86,8 +96,8 @@ export const Window3D: React.FC<Props> = ({
   const W = win.width;
   const H = win.height;
   const FT = Math.min(Math.max(0.03, frameWidth), W / 4, H / 4);
-  const FD = 0.08;
-  const BT = 0.03;
+  const FD = Math.max(0.03, Math.min(0.25, frameDepth));
+  const BT = Math.min(Math.max(0.015, mullionWidth), FT);
 
   const geo = getCurvedWallGeometry(wall);
   let midX: number;
@@ -149,7 +159,7 @@ export const Window3D: React.FC<Props> = ({
 
   const makeBox = (w: number, h: number, d: number, px: number, py: number, pz: number, rotZ = 0) => {
     // ✅ رفع min segments إلى 2 لضمان أن العناصر الصغيرة (أعمدة الدرابزين) تنحني بسلاسة
-    const segments = bendParams ? Math.max(2, Math.ceil(w / 0.02)) : 1;
+    const segments = bendParams ? Math.max(2, Math.min(128, Math.ceil(w / 0.02))) : 1;
     const segmentsH = bendParams && rotZ ? Math.max(2, Math.ceil(h / 0.02)) : 1;
     const box = new THREE.BoxGeometry(w, h, d, segments, segmentsH, 1);
     if (rotZ) box.rotateZ(rotZ);
@@ -208,20 +218,20 @@ export const Window3D: React.FC<Props> = ({
     <group position={groupPos} rotation={groupRot}>
       <mesh position={meshPos(0, sillHeight + FT / 2, 0)}>
         <OwnedGeometry geometry={makeBox(W, FT, FD, 0, sillHeight + FT / 2, 0)} />
-        <meshStandardMaterial color={frameColor} clippingPlanes={clippingPlanes} />
+        <meshStandardMaterial color={frameColor} metalness={0.55} roughness={0.32} clippingPlanes={clippingPlanes} />
       </mesh>
       <mesh position={meshPos(-W / 2 + FT / 2, sideFrameCenterY, 0)}>
         <OwnedGeometry geometry={makeBox(FT, sideFrameHeight, FD, -W / 2 + FT / 2, sideFrameCenterY, 0)} />
-        <meshStandardMaterial color={frameColor} clippingPlanes={clippingPlanes} />
+        <meshStandardMaterial color={frameColor} metalness={0.55} roughness={0.32} clippingPlanes={clippingPlanes} />
       </mesh>
       <mesh position={meshPos(W / 2 - FT / 2, sideFrameCenterY, 0)}>
         <OwnedGeometry geometry={makeBox(FT, sideFrameHeight, FD, W / 2 - FT / 2, sideFrameCenterY, 0)} />
-        <meshStandardMaterial color={frameColor} clippingPlanes={clippingPlanes} />
+        <meshStandardMaterial color={frameColor} metalness={0.55} roughness={0.32} clippingPlanes={clippingPlanes} />
       </mesh>
       {style === 'rect' && (
         <mesh position={meshPos(0, sillHeight + H - FT / 2, 0)}>
           <OwnedGeometry geometry={makeBox(W, FT, FD, 0, sillHeight + H - FT / 2, 0)} />
-          <meshStandardMaterial color={frameColor} clippingPlanes={clippingPlanes} />
+          <meshStandardMaterial color={frameColor} metalness={0.55} roughness={0.32} clippingPlanes={clippingPlanes} />
         </mesh>
       )}
       {style === 'arch' && Array.from({ length: ARCH_SEGMENTS }).map((_, i) => {
@@ -235,14 +245,14 @@ export const Window3D: React.FC<Props> = ({
         return (
           <mesh key={`frame-seg-${i}`} position={meshPos(xMid, archBaseY + yMid, 0)}>
             <OwnedGeometry geometry={makeBox(segLen, FT, FD, xMid, archBaseY + yMid, 0, tangentAngle)} />
-            <meshStandardMaterial color={frameColor} clippingPlanes={clippingPlanes} />
+            <meshStandardMaterial color={frameColor} metalness={0.55} roughness={0.32} clippingPlanes={clippingPlanes} />
           </mesh>
         );
       })}
       {style === 'arch' && (
         <mesh position={meshPos(0, transomCenterY, 0)}>
           <OwnedGeometry geometry={makeBox(W - FT * 2, TRANSOM_HEIGHT, FD, 0, transomCenterY, 0)} />
-          <meshStandardMaterial color={frameColor} clippingPlanes={clippingPlanes} />
+          <meshStandardMaterial color={frameColor} metalness={0.55} roughness={0.32} clippingPlanes={clippingPlanes} />
         </mesh>
       )}
       {/* ✅ الزجاج السفلي — polygonOffset لمنع الوميض (z-fighting) مع الإطار */}
@@ -253,8 +263,11 @@ export const Window3D: React.FC<Props> = ({
           transparent
           depthWrite={false}
           opacity={glassOpacity}
-          roughness={0.05}
-          metalness={0.1}
+          roughness={glassRoughness}
+          metalness={glassReflection}
+          envMapIntensity={0.5 + glassReflection}
+          emissive="#ffcf91"
+          emissiveIntensity={interiorGlow}
           clippingPlanes={clippingPlanes}
           polygonOffset
           polygonOffsetFactor={1}
@@ -269,8 +282,11 @@ export const Window3D: React.FC<Props> = ({
             color={glassColor}
             transparent
             opacity={glassOpacity}
-            roughness={0.05}
-            metalness={0.1}
+            roughness={glassRoughness}
+            metalness={glassReflection}
+          envMapIntensity={0.5 + glassReflection}
+          emissive="#ffcf91"
+          emissiveIntensity={interiorGlow}
             depthWrite={false}
             clippingPlanes={clippingPlanes}
             polygonOffset
@@ -287,8 +303,11 @@ export const Window3D: React.FC<Props> = ({
             color={glassColor}
             transparent
             opacity={glassOpacity}
-            roughness={0.05}
-            metalness={0.1}
+            roughness={glassRoughness}
+            metalness={glassReflection}
+          envMapIntensity={0.5 + glassReflection}
+          emissive="#ffcf91"
+          emissiveIntensity={interiorGlow}
             side={THREE.DoubleSide}
             depthWrite={false}
             clippingPlanes={clippingPlanes}
@@ -304,7 +323,7 @@ export const Window3D: React.FC<Props> = ({
         return (
           <mesh key={`rc-${i}`} position={meshPos(x, lowerColumnStartY + lowerColumnHeight / 2, 0)}>
             <OwnedGeometry geometry={makeBox(BT, lowerColumnHeight, FD * 0.9, x, lowerColumnStartY + lowerColumnHeight / 2, 0)} />
-            <meshStandardMaterial color={frameColor} clippingPlanes={clippingPlanes} side={THREE.DoubleSide} />
+            <meshStandardMaterial color={frameColor} metalness={0.55} roughness={0.32} clippingPlanes={clippingPlanes} side={THREE.DoubleSide} />
           </mesh>
         );
       })}
@@ -315,7 +334,7 @@ export const Window3D: React.FC<Props> = ({
           return (
             <mesh key={`mc-${i}`} position={meshPos(x, midColumnStartY + midColumnHeight / 2, 0)}>
               <OwnedGeometry geometry={makeBox(BT, midColumnHeight, FD * 0.9, x, midColumnStartY + midColumnHeight / 2, 0)} />
-              <meshStandardMaterial color={frameColor} clippingPlanes={clippingPlanes} side={THREE.DoubleSide} />
+              <meshStandardMaterial color={frameColor} metalness={0.55} roughness={0.32} clippingPlanes={clippingPlanes} side={THREE.DoubleSide} />
             </mesh>
           );
         })}
@@ -334,7 +353,7 @@ export const Window3D: React.FC<Props> = ({
           return (
             <mesh key={`ac-${i}`} position={meshPos(x, centerY, 0)}>
               <OwnedGeometry geometry={makeBox(BT, columnHeight, FD * 0.9, x, centerY, 0)} />
-              <meshStandardMaterial color={frameColor} clippingPlanes={clippingPlanes} side={THREE.DoubleSide} />
+              <meshStandardMaterial color={frameColor} metalness={0.55} roughness={0.32} clippingPlanes={clippingPlanes} side={THREE.DoubleSide} />
             </mesh>
           );
         })}
@@ -344,7 +363,7 @@ export const Window3D: React.FC<Props> = ({
         return (
           <mesh key={`rr-${i}`} position={meshPos(0, y, 0)}>
             <OwnedGeometry geometry={makeBox(glassW, BT, FD * 0.88, 0, y, 0)} />
-            <meshStandardMaterial color={frameColor} clippingPlanes={clippingPlanes} side={THREE.DoubleSide} />
+            <meshStandardMaterial color={frameColor} metalness={0.55} roughness={0.32} clippingPlanes={clippingPlanes} side={THREE.DoubleSide} />
           </mesh>
         );
       })}

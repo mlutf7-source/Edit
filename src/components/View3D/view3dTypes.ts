@@ -38,6 +38,14 @@ export interface View3DSettings {
   stairRailingHeight?: number;
   stairRailingColor?: string;
   windowFrameWidth?: number;
+  windowFrameDepth?: number;
+  windowMullionWidth?: number;
+  windowGlassReflection?: number;
+  windowGlassRoughness?: number;
+  windowInteriorGlow?: number;
+  windowCorniceWidth?: number;
+  windowCorniceDepth?: number;
+  windowCorniceLayers?: number;
   windowGrille?: "none" | "vertical" | "grid";
   windowGrilleColor?: string;
   wallOverrides?: Record<string, WallAppearance>;

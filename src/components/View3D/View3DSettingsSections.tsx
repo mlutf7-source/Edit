@@ -250,6 +250,13 @@ export const WindowsSection: React.FC<SectionProps> = ({ settings, update }) => 
       display={`${Math.round(settings.windowGlassOpacity * 100)}%`}
       onChange={(v) => update({ windowGlassOpacity: v })}
     />
+    <SliderRow label="انعكاس الزجاج" value={settings.windowGlassReflection ?? 0.65} min={0} max={1} step={0.05} display={`${Math.round((settings.windowGlassReflection ?? 0.65)*100)} %`} onChange={v=>update({windowGlassReflection:v})}/>
+    <SliderRow label="خشونة الزجاج" value={settings.windowGlassRoughness ?? 0.12} min={0.02} max={1} step={0.02} display={`${Math.round((settings.windowGlassRoughness ?? 0.12)*100)} %`} onChange={v=>update({windowGlassRoughness:v})}/>
+    <SliderRow label="عمق إطار الألمنيوم" value={settings.windowFrameDepth ?? 0.08} min={0.03} max={0.25} step={0.01} display={`${Math.round((settings.windowFrameDepth ?? 0.08)*100)} سم`} onChange={v=>update({windowFrameDepth:v})}/>
+    <SliderRow label="عرض فواصل الألمنيوم" value={settings.windowMullionWidth ?? 0.03} min={0.015} max={0.12} step={0.005} display={`${Math.round((settings.windowMullionWidth ?? 0.03)*100)} سم`} onChange={v=>update({windowMullionWidth:v})}/>
+    <SliderRow label="توهج الزجاج ليلاً" value={settings.windowInteriorGlow ?? 0} min={0} max={1} step={0.05} display={`${Math.round((settings.windowInteriorGlow ?? 0)*100)} %`} onChange={v=>update({windowInteriorGlow:v})}/>
+    <SliderRow label="عرض إطار الرخام" value={settings.windowCorniceWidth ?? 0.1} min={0.03} max={0.35} step={0.01} display={`${Math.round((settings.windowCorniceWidth ?? 0.1)*100)} سم`} onChange={v=>update({windowCorniceWidth:v})}/>
+    <SliderRow label="بروز إطار الرخام" value={settings.windowCorniceDepth ?? 0.15} min={0.02} max={0.35} step={0.01} display={`${Math.round((settings.windowCorniceDepth ?? 0.15)*100)} سم`} onChange={v=>update({windowCorniceDepth:v})}/>
     <ButtonGroup
       label="نماذج تقسيم النافذة"
       options={[{value:'single',label:'زجاج كامل'},{value:'double',label:'ضلفتان'},{value:'triple',label:'ثلاث ضلف'},{value:'grid',label:'شبكي'}]}

@@ -10,11 +10,12 @@ interface Props {
   color?: string;
   style?: 'rect' | 'arch';
   visible?: boolean;
+  width?: number;
+  depth?: number;
   buildingCentroid?: { x: number; y: number };
 }
 
-const CORNICE_DEPTH = 0.15;
-const CORNICE_WIDTH = 0.10;
+
 const ARCH_STRETCH = 0.35;
 const ARCH_SEGMENTS = 48;
 const BAL_HEIGHT = 0.18;
@@ -51,10 +52,14 @@ export const WindowCornice: React.FC<Props> = ({
   color = '#FFFFFF',
   style = 'rect',
   visible = true,
+  width = 0.10,
+  depth = 0.15,
   buildingCentroid,
 }) => {
 
 
+  const CORNICE_WIDTH = Math.max(0.03, Math.min(0.35, width));
+  const CORNICE_DEPTH = Math.max(0.02, Math.min(0.35, depth));
   const dx = wall.end.x - wall.start.x;
   const dy = wall.end.y - wall.start.y;
   const len = Math.hypot(dx, dy) || 1;

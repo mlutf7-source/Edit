@@ -231,6 +231,8 @@ box={box}
             color={settings.corniceColor}
             style={settings.windowStyle}
             visible={settings.showCornice}
+            width={settings.windowCorniceWidth}
+            depth={settings.windowCorniceDepth}
             buildingCentroid={buildingCentroid}
           />
         );
@@ -248,6 +250,11 @@ box={box}
             frameColor={settings.windowFrameColor}
             glassColor={settings.windowGlassColor}
             glassOpacity={settings.windowGlassOpacity}
+            glassReflection={settings.windowGlassReflection}
+            glassRoughness={settings.windowGlassRoughness}
+            frameDepth={settings.windowFrameDepth}
+            mullionWidth={settings.windowMullionWidth}
+            interiorGlow={settings.lightingMode === "night" ? settings.windowInteriorGlow ?? 0 : 0}
             style={settings.windowStyle}
             sashCols={settings.windowSashCols}
             sashRows={settings.windowSashRows}
