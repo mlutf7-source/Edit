@@ -217,6 +217,7 @@ export interface PlanImage {
   rotation?: number;   // ✅ جديد
   locked?: boolean;
   isSelected?: boolean;
+  scaleCalibrated?: boolean;
 }
 
 export interface Axis {
