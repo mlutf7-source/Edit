@@ -2,6 +2,7 @@ export type WallMaterialType = 'plain' | 'marble' | 'block' | 'stone' | 'granite
 export type WindowStyleType = 'rect' | 'arch' | 'triangle' | 'slanted-left' | 'slanted-right';
 export type StreetSide = 'north' | 'south' | 'east' | 'west';
 export type GroundTileStyle = 'square' | 'running-bond' | 'stone';
+export type LightingMode = 'day' | 'morning' | 'noon' | 'afternoon' | 'sunset' | 'night';
 export type WallAppearance = Partial<Pick<View3DSettings, "wallColor" | "wallMaterial" | "wallPatternScale" | "wallRoughness" | "wallMetalness" | "wallBumpStrength" | "marbleRelief" | "marbleCourse" | "marbleDepth" | "marbleCornerWidth">>;
 export type MarbleRelief = 'none' | 'bands' | 'alternating' | 'quoins' | 'pilasters';
 export type FacadeBlockKind = 'squares' | 'diamonds' | 'flutes' | 'frame' | 'dentils' | 'crosses' | 'arches' | 'meander' | 'stepped' | 'lattice' | 'pilaster' | 'chevrons';
@@ -59,9 +60,19 @@ export interface View3DSettings {
   architecturalElements?: ArchitecturalElement[];
   outdoorElements?: OutdoorElement[];
   balconyLightOffset?: number;
-  lightingMode?: 'day' | 'sunset' | 'night';
+  lightingMode?: LightingMode;
   sceneLightStrength?: number;
   sunAzimuth?: number;
+  sunElevation?: number;
+  lightTemperature?: number;
+  windowInteriorColor?: string;
+  showWallSconces?: boolean;
+  showCorniceLights?: boolean;
+  showFacadeSpots?: boolean;
+  facadeLightColor?: string;
+  facadeLightIntensity?: number;
+  gardenLightIntensity?: number;
+  showGardenLights?: boolean;
   sceneShadows?: boolean;
   shadowQuality?: 'low' | 'high';
   skyColor?: string;
@@ -193,6 +204,15 @@ export interface View3DSettings {
   toneExposure: 1,
   contactShadows: true,
   environmentIntensity: 0.35,
+  sunElevation: 52,
+  lightTemperature: 3200,
+  windowInteriorGlow: 0.45,
+  showWallSconces: false,
+  showCorniceLights: false,
+  showFacadeSpots: false,
+  facadeLightIntensity: 2,
+  gardenLightIntensity: 1.4,
+  showGardenLights: true,
                                                                                                                             doorColor: '#8B5A2B',
                                                                                                                               doorOpenAngle: 80,
                                                                                                                                 windowFrameColor: '#000000',
