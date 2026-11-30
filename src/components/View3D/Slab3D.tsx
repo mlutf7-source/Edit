@@ -42,6 +42,31 @@ const DEFAULT_BOTTOM_COLOR = '#F8F8F5';
 // ✅ الإضاءة
 const LIGHT_DEPTH = 0.02;
 
+const MetalBalusters: React.FC<{ length: number; height: number; color: string }> = ({ length, height, color }) => {
+  const count = Math.max(1, Math.ceil(length / 0.12));
+  const mesh = React.useMemo(() => {
+    const item = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.025, height, 0.025),
+      new THREE.MeshStandardMaterial({ color }),
+      count,
+    );
+    item.castShadow = true;
+    return item;
+  }, [count, height, color]);
+  React.useEffect(() => {
+    const transform = new THREE.Object3D();
+    for (let index = 0; index < count; index++) {
+      transform.position.set(-length / 2 + (index + 0.5) * length / count, height / 2, 0);
+      transform.updateMatrix();
+      mesh.setMatrixAt(index, transform.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [mesh, count, length, height]);
+  React.useEffect(() => () => { mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); }, [mesh]);
+  return <primitive object={mesh} />;
+};
+
 function buildStonePattern(len: number, startProud: boolean) {
   const stones: {
     offsetAlong: number;
@@ -253,7 +278,7 @@ export const Slab3D: React.FC<Props> = ({
                 if(len<0.02)return null;
                 return <group key={`rail-${i}-${k}`} position={[edge.midX+dx*(a+b)/2-edge.outX*0.04,thickness,edge.midZ+dz*(a+b)/2-edge.outZ*0.04]} rotation={[0,edge.angle,0]}>
                   {railing !== 'metal' && <mesh position={[0,h/2,0]}><boxGeometry args={[len,h,railing==='glass'?0.018:0.08]}/><meshStandardMaterial color={railingColor} transparent={railing==='glass'} opacity={railing==='glass'?0.45:1} depthWrite={railing!=='glass'}/></mesh>}
-                  {railing === 'metal' && Array.from({length:Math.max(1,Math.ceil(len/0.12))},(_,j)=> <mesh key={j} position={[-len/2+(j+0.5)*len/Math.max(1,Math.ceil(len/0.12)),h/2,0]}><boxGeometry args={[0.025,h,0.025]}/><meshStandardMaterial color={railingColor}/></mesh>)}
+                  {railing === 'metal' && <MetalBalusters length={len} height={h} color={railingColor}/>}
                   <mesh position={[0,h,0]}><boxGeometry args={[len,0.04,0.05]}/><meshStandardMaterial color={railingColor}/></mesh>
                 </group>;
               });
@@ -263,7 +288,9 @@ export const Slab3D: React.FC<Props> = ({
             {showLight && lower.flatMap(f=>getEdgeInfos(f.polygon)).flatMap((edge,i)=>{
               const count=Math.max(1,Math.ceil(edge.len/0.20));
               const len=edge.len/count;
-              return Array.from({length:count},(_,j)=>{
+              const runs: [number,number][]=[];
+              let runStart:number|null=null;
+              for(let j=0;j<count;j++){
                 const along=(j+0.5)*len-edge.len/2;
                 const x=edge.midX+Math.cos(edge.angle)*along+edge.outX*lightOffset;
                 const z=edge.midZ-Math.sin(edge.angle)*along+edge.outZ*lightOffset;
@@ -271,9 +298,18 @@ export const Slab3D: React.FC<Props> = ({
                   const q={x:x+side*edge.outX*0.025,y:z+side*edge.outZ*0.025};
                   return insideRing(q,footprint.polygon)&&!footprint.loops.slice(1).some(r=>insideRing(q,r))&&!lower.some(r=>insideRing(q,r.polygon));
                 });
-                if(!fits)return null;
-                return <mesh key={`light-${fIdx}-${i}-${j}`} position={[x,lightY,z]} rotation={[0,edge.angle,0]}>
-                  <boxGeometry args={[len, LIGHT_DEPTH, 0.04]}/>
+                if(fits&&runStart===null)runStart=-edge.len/2+j*len;
+                if(!fits&&runStart!==null){runs.push([runStart,-edge.len/2+j*len]);runStart=null;}
+              }
+              if(runStart!==null)runs.push([runStart,edge.len/2]);
+              return runs.map(([start,end],runIndex)=>{
+                const runLength=end-start;
+                const along=(start+end)/2;
+                const x=edge.midX+Math.cos(edge.angle)*along+edge.outX*lightOffset;
+                const z=edge.midZ-Math.sin(edge.angle)*along+edge.outZ*lightOffset;
+                if(runLength<0.02)return null;
+                return <mesh key={`light-${fIdx}-${i}-${runIndex}`} position={[x,lightY,z]} rotation={[0,edge.angle,0]}>
+                  <boxGeometry args={[runLength, LIGHT_DEPTH, 0.04]}/>
                   <meshStandardMaterial color={lightColor} emissive={lightColor} emissiveIntensity={lightIntensity} toneMapped={false}/>
                 </mesh>;
               });
