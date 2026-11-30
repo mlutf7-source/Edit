@@ -326,6 +326,7 @@ const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
         locked: false,
         isSelected: true,
         rotation: 0,
+        scaleCalibrated: false,
       });
 
       // إغلاق نافذة إدارة المشاريع بعد الاستيراد
@@ -338,46 +339,6 @@ const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
   reader.readAsDataURL(file);
 };
 
-
-  const handleScaleImage = async () => {
-    if (!state.planImage) return studioNotify('لا توجد صورة مستوردة!');
-    if (state.walls.length === 0) return studioNotify('ارسم جداراً فوق الجدار الموجود في الصورة أولاً!');
-    const drawnWall = state.walls[state.walls.length - 1];
-    const drawnLengthAuto = Math.hypot(
-      drawnWall.end.x - drawnWall.start.x,
-      drawnWall.end.y - drawnWall.start.y
-    );
-    if (drawnLengthAuto <= 0.01) {
-      return studioNotify('الجدار المرسوم قصير جداً. ارسم جداراً أطول فوق الجدار الموجود على الصورة.');
-    }
-    const drawnLengthStr = await askName(
-      'طول الجدار المرسوم (متر)', drawnLengthAuto.toFixed(2)
-    );
-    if (drawnLengthStr === null) return;
-    const drawnValue = parseFloat(drawnLengthStr.replace(',', '.'));
-    if (isNaN(drawnValue) || drawnValue <= 0) return studioNotify('قيمة طول الجدار المرسوم غير صالحة');
-    const imageLengthStr = await askName('الطول الحقيقي للجدار على الصورة (متر)', '3');
-    if (imageLengthStr === null) return;
-    const imageValue = parseFloat(imageLengthStr.replace(',', '.'));
-    if (isNaN(imageValue) || imageValue <= 0) return studioNotify('قيمة الطول الحقيقي غير صالحة');
-    const factor = imageValue / drawnValue;
-    const anchorX = (drawnWall.start.x + drawnWall.end.x) / 2;
-    const anchorY = (drawnWall.start.y + drawnWall.end.y) / 2;
-    const newWidth = state.planImage.width * factor;
-    const newHeight = state.planImage.height * factor;
-    const relX = (anchorX - state.planImage.x) / state.planImage.width;
-    const relY = (anchorY - state.planImage.y) / state.planImage.height;
-    const newX = anchorX - relX * newWidth;
-    const newY = anchorY - relY * newHeight;
-    state.setPlanImage({
-      ...state.planImage,
-      x: newX,
-      y: newY,
-      width: newWidth,
-      height: newHeight,
-    });
-    studioNotify('تم ضبط مقياس الصورة بنجاح!\nمعامل التحجيم = ' + factor.toFixed(3));
-  };
 
   const handleLockImage = () => {
     if (state.planImage) state.setPlanImage({ ...state.planImage, locked: !state.planImage.locked });
@@ -693,12 +654,7 @@ const sidebar = isSidebarOpen && (
 
           {state.planImage && (
             <div className="studio-project-image-actions">
-              <button
-                type="button"
-                onClick={handleScaleImage}
-              >
-                📏 ضبط مقياس الرسم
-              </button>
+              <p>حدد الصورة في مساحة الرسم، عاير ضلعاً معروفاً، ثم استخدم «استخراج كل الخطوط» لمعاينة تحويل الخطوط المرسومة إلى عناصر قابلة للتحرير.</p>
 
               <button
                 type="button"
