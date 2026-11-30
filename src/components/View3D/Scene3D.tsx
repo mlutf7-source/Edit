@@ -58,13 +58,16 @@ import type {
                   resolveSettingsForFloor,
                     type View3DSettings,
                       type WallMaterialType,
+                      type SavedCameraView,
                       } from './view3dTypes';
                       import { SectionContext } from './SectionContext';
                       export type CameraPreset = 'top' | 'front' | 'back' | 'left' | 'right' | '3d';
-                      export type CaptureOptions = { factor: number; format: "png" | "jpeg"; background: "scene" | "white" | "transparent" };
+                      export type CaptureOptions = { resolution: 'screen' | 'hd' | 'fullhd' | '2k' | '4k'; aspect: 'scene' | '16:9' | '4:3' | '1:1' | '9:16'; format: "png" | "jpeg"; background: "scene" | "white" | "transparent" };
 export interface Scene3DHandle {
                         setView: (preset: CameraPreset) => void;
-                          /** ✅ التقاط صورة عالية الدقة (factor = مضاعف الدقة) */
+                        getCameraView: (name: string) => SavedCameraView | null;
+                        applyCameraView: (view: SavedCameraView) => void;
+                        setFov: (fov: number) => void;
                             captureImage: (options?: CaptureOptions) => string;
                             }
                             // ============================================================
@@ -79,21 +82,32 @@ export interface Scene3DHandle {
       const size = gl.getSize(new THREE.Vector2());
       if (size.x <= 0 || size.y <= 0 || gl.getContext().isContextLost()) throw new Error('مشهد المنظور غير جاهز.');
       const originalPR = gl.getPixelRatio();
+      const originalAspect = camera instanceof THREE.PerspectiveCamera ? camera.aspect : size.x / size.y;
       const originalBackground = scene.background;
       const clearColor = gl.getClearColor(new THREE.Color());
       const clearAlpha = gl.getClearAlpha();
       const limit = Math.min(4096, gl.capabilities.maxTextureSize, gl.getContext().getParameter(gl.getContext().MAX_RENDERBUFFER_SIZE));
-      const factor = Math.min(options.factor, limit / size.x, limit / size.y, Math.sqrt(8000000 / (size.x * size.y)));
+      const aspectRatios: Record<CaptureOptions['aspect'], number> = { scene: size.x / size.y, '16:9': 16 / 9, '4:3': 4 / 3, '1:1': 1, '9:16': 9 / 16 };
+      const ratio = aspectRatios[options.aspect] ?? size.x / size.y;
+      const longEdge = options.resolution === '4k' ? 3840 : options.resolution === '2k' ? 2560 : options.resolution === 'fullhd' ? 1920 : options.resolution === 'hd' ? 1280 : Math.max(size.x, size.y);
+      let width = Math.round(ratio >= 1 ? longEdge : longEdge * ratio);
+      let height = Math.round(ratio >= 1 ? longEdge / ratio : longEdge);
+      const scale = Math.min(1, limit / width, limit / height, Math.sqrt(8500000 / (width * height)));
+      width = Math.max(1, Math.floor(width * scale)); height = Math.max(1, Math.floor(height * scale));
       try {
         if (options.background === 'white' || (options.background === 'transparent' && options.format === 'jpeg')) scene.background = new THREE.Color('#ffffff');
         else if (options.background === 'transparent') { scene.background = null; gl.setClearColor(0x000000, 0); }
-        gl.setPixelRatio(factor);
+        gl.setPixelRatio(1);
+        gl.setSize(width, height, false);
+        if (camera instanceof THREE.PerspectiveCamera) { camera.aspect = width / height; camera.updateProjectionMatrix(); }
         gl.render(scene, camera);
         return gl.domElement.toDataURL(options.format === 'jpeg' ? 'image/jpeg' : 'image/png', 0.92);
       } finally {
         scene.background = originalBackground;
         gl.setClearColor(clearColor, clearAlpha);
         gl.setPixelRatio(originalPR);
+        gl.setSize(size.x, size.y, false);
+        if (camera instanceof THREE.PerspectiveCamera) { camera.aspect = originalAspect; camera.updateProjectionMatrix(); }
         gl.render(scene, camera);
       }
     };
@@ -178,7 +192,22 @@ if(preset==='3d'){camera.position.copy(center).addScaledVector(new THREE.Vector3
 camera.lookAt(center);
 if (typeof c.update === 'function') c.update();
                                                                                                                                                                                                                                                                                             },
-                                                                                                                                                                                                                                                                                                captureImage: (options: CaptureOptions = { factor: 2, format: "png", background: "scene" }) => {
+                        getCameraView: (name: string) => {
+                          const c = controlsRef.current; if (!c) return null;
+                          const camera = c.object as THREE.PerspectiveCamera;
+                          return { id: crypto.randomUUID(), name, position: [camera.position.x, camera.position.y, camera.position.z], target: [c.target.x, c.target.y, c.target.z], fov: camera.fov };
+                        },
+                        applyCameraView: (view: SavedCameraView) => {
+                          const c = controlsRef.current; if (!c) return;
+                          const camera = c.object as THREE.PerspectiveCamera;
+                          camera.position.set(...view.position); c.target.set(...view.target);
+                          camera.fov = THREE.MathUtils.clamp(view.fov, 20, 70); camera.updateProjectionMatrix(); camera.lookAt(c.target); c.update();
+                        },
+                        setFov: (fov: number) => {
+                          const camera = controlsRef.current?.object as THREE.PerspectiveCamera | undefined;
+                          if (!camera) return; camera.fov = THREE.MathUtils.clamp(fov, 20, 70); camera.updateProjectionMatrix();
+                        },
+                                                                                                                                                                                                                                                                                                captureImage: (options: CaptureOptions = { resolution: 'fullhd', aspect: 'scene', format: "png", background: "scene" }) => {
                                                                                                                                                                                                                                                                                                       return captureRef.current ? captureRef.current(options) : '';
                                                                                                                                                                                                                                                                                                           },
                                                                                                                                                                                                                                                                                                             }));
@@ -386,7 +415,7 @@ onPointerMissed={() => onPick?.(null)}
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           ],
   // Narrower architectural lens reduces perspective convergence so vertical
   // window and facade edges do not look slanted from the low camera position.
-  fov: 40,
+  fov: settings.cameraFov ?? 40,
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           near: 0.5,
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   far: Math.max(500, camDist * 40, size * 8 + totalHeight * 4),
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         }}

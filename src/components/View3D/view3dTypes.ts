@@ -51,6 +51,13 @@ export interface OutdoorElement {
   color: string;
   secondaryColor?: string;
 }
+export interface SavedCameraView {
+  id: string;
+  name: string;
+  position: [number, number, number];
+  target: [number, number, number];
+  fov: number;
+}
 export interface View3DSettings {
   marbleRelief?: MarbleRelief;
   marbleCourse?: number;
@@ -59,6 +66,9 @@ export interface View3DSettings {
   facadeBlocks?: Record<string, FacadeBlock[]>;
   architecturalElements?: ArchitecturalElement[];
   outdoorElements?: OutdoorElement[];
+  /** Project-persisted camera views for architectural presentation. */
+  savedCameraViews?: SavedCameraView[];
+  cameraFov?: number;
   balconyLightOffset?: number;
   lightingMode?: LightingMode;
   sceneLightStrength?: number;

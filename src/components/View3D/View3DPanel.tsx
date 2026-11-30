@@ -5,7 +5,7 @@ import React, { useRef, useState } from 'react';
 import { Scene3D, type Scene3DHandle, type CameraPreset, type CaptureOptions } from './Scene3D';
 import { View3DSettingsDialog } from './View3DSettingsDialog';
 import { StudioIcon, type StudioIconName } from '../Toolbar/StudioIcon';
-import type { ArchitecturalElement, OutdoorElement, View3DSettings } from './view3dTypes';
+import type { ArchitecturalElement, OutdoorElement, SavedCameraView, View3DSettings } from './view3dTypes';
 import type { RoundedCorner, Wall, Window as WindowType, Door, Opening, Column, Stair, StairElement } from '../../core/types';
 import { getWallActualLength } from '../../core/curvedWallGeometry';
 import { Filesystem, Directory } from '@capacitor/filesystem';
@@ -65,14 +65,30 @@ export const View3DPanel: React.FC<Props> = ({
   const [showSettings, setShowSettings] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
-  const [exportOptions, setExportOptions] = useState<CaptureOptions>({factor:2,format:'png',background:'scene'});
+  const [exportOptions, setExportOptions] = useState<CaptureOptions>({resolution:'fullhd',aspect:'scene',format:'png',background:'scene'});
   const captureLock = useRef(false);
   const [activeCamera, setActiveCamera] = useState<CameraPreset>('3d');
+  const [cameraName, setCameraName] = useState('زاوية مخصصة');
   const [notice, setNotice] = useState('');
   const sceneRef = useRef<Scene3DHandle>(null);
   const handleCameraPreset = (preset: CameraPreset) => {
     sceneRef.current?.setView(preset);
     setActiveCamera(preset);
+  };
+  const saveCameraView = () => {
+    const name = cameraName.trim();
+    if (!name) { setNotice('اكتب اسماً لزاوية التصوير أولاً.'); return; }
+    const view = sceneRef.current?.getCameraView(name);
+    if (!view) { setNotice('الكاميرا غير جاهزة للحفظ بعد.'); return; }
+    const saved = settings.savedCameraViews ?? [];
+    onChange({...settings,savedCameraViews:[...saved.filter(item=>item.name!==name),view]});
+    setNotice(`تم حفظ زاوية التصوير: ${name}`);
+  };
+  const applySavedCameraView = (view: SavedCameraView) => {
+    sceneRef.current?.applyCameraView(view);
+    sceneRef.current?.setFov(view.fov);
+    setActiveCamera('3d');
+    onChange({...settings,cameraFov:view.fov});
   };
   const handleCapture = async (action: 'save' | 'share') => {
     if (captureLock.current) return;
@@ -137,10 +153,11 @@ export const View3DPanel: React.FC<Props> = ({
       {exportOpen && <div style={{position:'absolute',inset:0,zIndex:30,background:'#0009',display:'grid',placeItems:'center',padding:12}}>
         <div role="dialog" aria-modal="true" aria-label="تصدير صورة المنظور" style={{background:'#102338',border:'1px solid #40c8ed',borderRadius:12,padding:16,width:'min(360px,100%)',maxHeight:'90%',overflow:'auto',display:'grid',gap:12}}>
           <strong style={{textAlign:'center',color:'#8ee8f5'}}>تصدير صورة المنظور</strong>
-          <label>الدقة <select disabled={capturing} style={buttonBase} value={exportOptions.factor} onChange={e=>setExportOptions(v=>({...v,factor:Number(e.target.value)}))}><option value={1}>عادية ×1</option><option value={2}>عالية ×2</option><option value={4}>فائقة ×4 (حسب الجهاز)</option></select></label>
+          <label>الدقة <select disabled={capturing} style={buttonBase} value={exportOptions.resolution} onChange={e=>setExportOptions(v=>({...v,resolution:e.target.value as CaptureOptions['resolution']}))}><option value="screen">حسب الشاشة</option><option value="hd">HD</option><option value="fullhd">Full HD</option><option value="2k">2K</option><option value="4k">4K (حسب الجهاز)</option></select></label>
+          <label>نسبة الصورة <select disabled={capturing} style={buttonBase} value={exportOptions.aspect} onChange={e=>setExportOptions(v=>({...v,aspect:e.target.value as CaptureOptions['aspect']}))}><option value="scene">مثل نافذة العرض</option><option value="16:9">16:9 أفقي</option><option value="4:3">4:3</option><option value="1:1">مربعة 1:1</option><option value="9:16">9:16 عمودي</option></select></label>
           <label>الصيغة <select disabled={capturing} style={buttonBase} value={exportOptions.format} onChange={e=>setExportOptions(v=>({...v,format:e.target.value as CaptureOptions['format'],background:e.target.value==='jpeg'&&v.background==='transparent'?'white':v.background}))}><option value="png">PNG</option><option value="jpeg">JPEG</option></select></label>
           <label>الخلفية <select disabled={capturing} style={buttonBase} value={exportOptions.background} onChange={e=>setExportOptions(v=>({...v,background:e.target.value as CaptureOptions['background']}))}><option value="scene">خلفية المشهد</option><option value="white">بيضاء</option>{exportOptions.format==='png'&&<option value="transparent">شفافة</option>}</select></label>
-          <small>تُصدّر زاوية العرض والقطاع الحاليان. الخلفية الشفافة لا تخفي الأرضية.</small>
+          <small>تُصدّر زاوية العرض والإضاءة والقطاع الحاليان دون أدوات التحكم. قد يخفض الجهاز أبعاد 4K عند بلوغ حدوده.</small>
           {notice&&<small role="status">{notice}</small>}
           <div style={{display:'flex',gap:6,flexWrap:'wrap'}}><button style={buttonBase} disabled={capturing} onClick={()=>void handleCapture('save')}>حفظ</button><button style={buttonBase} disabled={capturing} onClick={()=>void handleCapture('share')}>مشاركة</button><button style={buttonBase} disabled={capturing} onClick={()=>setExportOpen(false)}>إلغاء</button></div>
         </div>
@@ -177,6 +194,7 @@ export const View3DPanel: React.FC<Props> = ({
             <div style={{position:'absolute',top:8,right:8,left:8,zIndex:6,display:'flex',gap:5,flexWrap:'wrap',alignItems:'center'}}>
               <button style={buttonBase} onClick={()=>{setPicking(!picking);setSelected(null);setEditWall(false)}} aria-pressed={picking}>{picking?'إنهاء التحديد':'تحديد عنصر'}</button>
               <select style={buttonBase} aria-label="وضع العرض" value={viewMode} onChange={e=>setViewMode(e.target.value as typeof viewMode)}><option value="normal">معماري</option><option value="transparent">شفاف</option><option value="wireframe">شبكي</option></select>
+              <label style={buttonBase}>مجال الرؤية {settings.cameraFov??40}° <input aria-label="مجال رؤية الكاميرا" type="range" min={24} max={60} value={settings.cameraFov??40} onChange={e=>{const fov=Number(e.target.value);sceneRef.current?.setFov(fov);onChange({...settings,cameraFov:fov});}}/></label>
               <select style={buttonBase} aria-label="القطاع" value={axis} onChange={e=>setAxis(e.target.value as typeof axis)}><option value="none">بدون قطاع</option><option value="y">أفقي</option><option value="x">رأسي X</option><option value="z">رأسي Z</option></select>
               {axis!=='none'&&<label style={buttonBase}>{position}% <input aria-label="موضع القطاع" type="range" min={0} max={100} value={position} onChange={e=>setPosition(Number(e.target.value))}/></label>}
               {picking&&selected&&<div style={buttonBase}>{selected.kind==='wall'?'جدار':selected.kind==='window'?'نافذة':selected.kind==='facadeBlock'?'بلوك زخرفي':selected.kind==='architecturalElement'?'عنصر معماري':selected.kind==='outdoorElement'?'عنصر خارجي':'باب'}{selected.kind!=='outdoorElement'&&` — دور ${selected.floor}`} {wall&&<button style={buttonBase} onClick={()=>setEditWall(true)}>خصائص الجدار</button>}<button style={buttonBase} onClick={()=>setSelected(null)}>إلغاء</button></div>}
@@ -232,6 +250,9 @@ export const View3DPanel: React.FC<Props> = ({
                   {button.label}
                 </button>
               ))}
+              <input aria-label="اسم زاوية التصوير" value={cameraName} onChange={e=>setCameraName(e.target.value)} maxLength={32} placeholder="اسم الزاوية" style={{...buttonBase,width:135,minWidth:110}} />
+              <button type="button" style={buttonBase} onClick={saveCameraView}>حفظ الزاوية</button>
+              {(settings.savedCameraViews?.length??0)>0&&<select aria-label="استعادة زاوية محفوظة" style={buttonBase} value="" onChange={e=>{const view=settings.savedCameraViews?.find(item=>item.id===e.target.value);if(view)applySavedCameraView(view);}}><option value="">الزوايا المحفوظة</option>{settings.savedCameraViews?.map(view=><option key={view.id} value={view.id}>{view.name}</option>)}</select>}
             </nav>
           </>
         )}
