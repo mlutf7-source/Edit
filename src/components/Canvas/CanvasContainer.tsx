@@ -101,6 +101,23 @@ function isPointOnPlanImage(point: Point, image: PlanImage): boolean {
   const localY=Math.sin(rotation)*dx+Math.cos(rotation)*dy;
   return Math.abs(localX)<=image.width/2 && Math.abs(localY)<=image.height/2;
 }
+function worldToImagePixel(point: Point, image: PlanImage, sourceWidth: number, sourceHeight: number): Point {
+  const centerX=image.x+image.width/2, centerY=image.y+image.height/2, rotation=-(image.rotation??0);
+  const dx=point.x-centerX, dy=point.y-centerY;
+  const localX=Math.cos(rotation)*dx-Math.sin(rotation)*dy;
+  const localY=Math.sin(rotation)*dx+Math.cos(rotation)*dy;
+  return {x:(localX/image.width+.5)*sourceWidth,y:(localY/image.height+.5)*sourceHeight};
+}
+function imagePixelToWorld(point: Point, image: PlanImage, sourceWidth: number, sourceHeight: number): Point {
+  const localX=(point.x/sourceWidth-.5)*image.width, localY=(point.y/sourceHeight-.5)*image.height;
+  const rotation=image.rotation??0, cos=Math.cos(rotation), sin=Math.sin(rotation);
+  return {x:image.x+image.width/2+cos*localX-sin*localY,y:image.y+image.height/2+sin*localX+cos*localY};
+}
+function distanceToSegment(point: Point, start: Point, end: Point): number {
+  const dx=end.x-start.x,dy=end.y-start.y,denominator=dx*dx+dy*dy;
+  const t=denominator?Math.max(0,Math.min(1,((point.x-start.x)*dx+(point.y-start.y)*dy)/denominator)):0;
+  return Math.hypot(point.x-(start.x+t*dx),point.y-(start.y+t*dy));
+}
 interface Props {
   walls: Wall[];
   onWallsChange: (walls: Wall[]) => void;
@@ -306,6 +323,7 @@ export const CanvasContainer: React.FC<Props> = (props) => {
   const [boundaryTracePoints, setBoundaryTracePoints] = useState<Point[]>([]);
   const [vectorPreview, setVectorPreview] = useState<Point[][] | null>(null);
   const [extractingImageLines, setExtractingImageLines] = useState(false);
+  const [calibratingImageScale, setCalibratingImageScale] = useState(false);
   // ✅ حالات حقل القياس الديناميكي
   const [isEditingLength, setIsEditingLength] = useState(false);
   const [editLengthValue, setEditLengthValue] = useState('');
@@ -374,6 +392,7 @@ useEffect(() => {
   };
   const onDrawingStagePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (!imageToolMode) { events.onPointerDown(event); return; }
+    if (extractingImageLines || calibratingImageScale) return;
     if (event.button !== 0) return;
     event.preventDefault(); event.stopPropagation();
     const point = pointFromPointer(event); if (!point) return;
@@ -382,41 +401,57 @@ useEffect(() => {
       setBoundaryTracePoints(points => [...points, point]);
       return;
     }
-    const points = [...calibrationPoints, point];
-    if (points.length < 2) { setCalibrationPoints(points); studioNotify('تم تحديد أول طرف. انقر الطرف الآخر للضلع نفسه.'); return; }
-    const currentLength = Math.hypot(points[1].x - points[0].x, points[1].y - points[0].y);
-    setCalibrationPoints([]); setImageToolMode(null);
-    if (currentLength < 0.01 || !props.planImage) return studioNotify('المسافة بين النقطتين قصيرة جداً؛ أعد المعايرة على ضلع أطول.');
+    const image=props.planImage;
+    setCalibratingImageScale(true);
     void (async () => {
-      const values = await studioFields('معايرة مقياس الصورة', [
-        {label: `الطول الحالي بين النقطتين (${currentLength.toFixed(3)} م)`, value: currentLength.toFixed(3)},
-        {label: 'الطول الحقيقي للضلع في الموقع (م)', value: ''},
-      ]);
-      if (!values || !props.planImage) return;
-      const shownLength = Number(values[0].replace(',', '.'));
-      const actualLength = Number(values[1].replace(',', '.'));
-      if (!Number.isFinite(shownLength) || shownLength <= 0 || !Number.isFinite(actualLength) || actualLength <= 0) {
-        studioNotify('أدخل طولاً حالياً وطولاً حقيقياً أكبر من صفر.'); return;
-      }
-      const factor = actualLength / shownLength;
-      const image = props.planImage;
-      const anchor = {x:(points[0].x+points[1].x)/2,y:(points[0].y+points[1].y)/2};
-      const center = {x:image.x+image.width/2,y:image.y+image.height/2};
-      const width = image.width * factor, height = image.height * factor;
-      const rotation=image.rotation??0;
-      const centerDeltaX=center.x-anchor.x, centerDeltaY=center.y-anchor.y;
-      const scaledCenter = {
-        x:anchor.x+factor*(Math.cos(rotation)*centerDeltaX-Math.sin(rotation)*centerDeltaY),
-        y:anchor.y+factor*(Math.sin(rotation)*centerDeltaX+Math.cos(rotation)*centerDeltaY),
-      };
-      props.setPlanImage({...image,x:scaledCenter.x-width/2,y:scaledCenter.y-height/2,width,height,scaleCalibrated:true});
-      studioNotify(`تمت معايرة الصورة. طول الضلع على الرسم الآن ${actualLength.toFixed(2)} م.`);
+      try {
+        const extraction=await extractRasterLinePaths(image.url);
+        const pixel=worldToImagePixel(point,image,extraction.sourceWidth,extraction.sourceHeight);
+        const maxDimension=Math.max(extraction.sourceWidth,extraction.sourceHeight);
+        const tolerance=Math.max(20,maxDimension*.012);
+        let best:{path:Point[];distance:number;length:number;straightness:number}|null=null;
+        for(const path of extraction.paths){
+          if(path.length<2)continue;
+          let distance=Infinity,length=0;
+          for(let index=1;index<path.length;index++){
+            distance=Math.min(distance,distanceToSegment(pixel,path[index-1],path[index]));
+            length+=Math.hypot(path[index].x-path[index-1].x,path[index].y-path[index-1].y);
+          }
+          const endpointDistance=Math.hypot(path[path.length-1].x-path[0].x,path[path.length-1].y-path[0].y);
+          const straightness=length?endpointDistance/length:0;
+          if(length>=Math.max(18,maxDimension*.012)&&straightness>=.88&&distance<=tolerance&&(!best||distance<best.distance))best={path,distance,length,straightness};
+        }
+        if(!best){setCalibrationPoints([]);setImageToolMode(null);studioNotify('لم أجد ضلعاً مستقيماً قريباً من موضع النقر. كبّر الصورة وانقر فوق منتصف خط واضح.');return;}
+        const selectedPath=[best.path[0],best.path[best.path.length-1]];
+        const endpoints=selectedPath.map(pixelPoint=>imagePixelToWorld(pixelPoint,image,extraction.sourceWidth,extraction.sourceHeight));
+        const currentLength=Math.hypot(endpoints[1].x-endpoints[0].x,endpoints[1].y-endpoints[0].y);
+        setCalibrationPoints(endpoints);
+        setImageToolMode(null);
+        const values=await studioFields('معايرة مقياس الصورة',[
+          {label:`الطول المكتشف للضلع (${currentLength.toFixed(3)} م)`,value:currentLength.toFixed(3)},
+          {label:'الطول الحقيقي للضلع في الموقع (م)',value:''},
+        ]);
+        if(!values||!props.planImage)return;
+        const actualLength=Number(values[1].replace(',','.'));
+        if(!Number.isFinite(actualLength)||actualLength<=0){studioNotify('أدخل الطول الحقيقي للضلع رقماً أكبر من صفر.');return;}
+        const factor=actualLength/currentLength;
+        const currentImage=props.planImage;
+        const anchor={x:(endpoints[0].x+endpoints[1].x)/2,y:(endpoints[0].y+endpoints[1].y)/2};
+        const center={x:currentImage.x+currentImage.width/2,y:currentImage.y+currentImage.height/2};
+        const width=currentImage.width*factor,height=currentImage.height*factor;
+        const centerDeltaX=center.x-anchor.x,centerDeltaY=center.y-anchor.y;
+        const scaledCenter={x:anchor.x+factor*centerDeltaX,y:anchor.y+factor*centerDeltaY};
+        props.setPlanImage({...currentImage,x:scaledCenter.x-width/2,y:scaledCenter.y-height/2,width,height,scaleCalibrated:true});
+        setCalibrationPoints([]);
+        studioNotify(`تمت معايرة الصورة. طول الضلع المحدد الآن ${actualLength.toFixed(2)} م.`);
+      }catch(error){setImageToolMode(null);setCalibrationPoints([]);studioNotify(error instanceof Error?error.message:'تعذر اكتشاف الضلع لمعايرة الصورة.');}
+      finally{setCalibratingImageScale(false);}
     })();
   };
   const startImageCalibration = () => {
     if (!props.planImage) return studioNotify('استورد صورة أولاً.');
     setVectorPreview(null); setCalibrationPoints([]); setBoundaryTracePoints([]); setImageToolMode('calibrate');
-    studioNotify('انقر طرفي ضلع مستقيم واحد على صورة الأرض، ثم أدخل طوله الحقيقي.');
+    studioNotify('انقر مرة واحدة فوق منتصف ضلع مستقيم واضح، ثم أدخل طوله الحقيقي.');
   };
   const startBoundaryTrace = () => {
     if (!props.planImage) return studioNotify('استورد صورة أولاً.');
@@ -428,7 +463,7 @@ useEffect(() => {
     const image=props.planImage;
     if(!image)return studioNotify('استورد صورة أولاً.');
     if(activeFloor!==0)return studioNotify('انتقل إلى الدور الأرضي أولاً لاستخراج خطوط الموقع.');
-    if(!image.scaleCalibrated)return studioNotify('عاير الصورة أولاً بتحديد طرفي ضلع معروف وإدخال طوله الحقيقي؛ بعدها استخرج الخطوط بمقياس صحيح.');
+    if(!image.scaleCalibrated)return studioNotify('عاير الصورة أولاً بالنقر مرة واحدة على ضلع معروف وإدخال طوله الحقيقي؛ بعدها استخرج الخطوط بمقياس صحيح.');
     setExtractingImageLines(true);setVectorPreview(null);setImageToolMode(null);
     try{
       const extraction=await extractRasterLinePaths(image.url);
@@ -1124,9 +1159,17 @@ useEffect(() => {
               position: 'absolute',
               top: 8,
               left: 8,
+              right: 8,
               display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
               gap: 6,
               zIndex: 200,
+              maxWidth: 'calc(100% - 16px)',
+              maxHeight: '35vh',
+              overflowY: 'auto',
+              alignContent: 'flex-start',
+              boxSizing: 'border-box',
             }}
             onPointerDown={e => e.stopPropagation()}
             onPointerUp={e => e.stopPropagation()}
@@ -1288,8 +1331,8 @@ if (!props.planImage!.locked) {
             </>}
             {vectorPreview?.map((path,index)=><polyline key={`detected-${index}`} points={path.map(point=>{const p=worldToScreen(point.x,point.y,size.w,size.h,view.zoom,view.offsetX,view.offsetY);return `${p.x},${p.y}`;}).join(' ')} fill="none" stroke="#00e0c5" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round"/>)}
           </svg>}
-          {(imageToolMode||vectorPreview)&&<div dir="rtl" role="status" style={{position:'absolute',top:8,right:'50%',transform:'translateX(50%)',zIndex:220,display:'flex',alignItems:'center',gap:6,flexWrap:'wrap',justifyContent:'center',maxWidth:'calc(100% - 16px)',padding:'8px 10px',borderRadius:10,border:'1px solid #32c5d7',background:'#0c2538ee',color:'#eafaff',fontSize:13}}>
-            <span>{vectorPreview?`معاينة ${vectorPreview.length} مساراً خطياً` : imageToolMode==='calibrate'?'حدد طرفي ضلع معروف على الصورة':`زوايا محددة: ${boundaryTracePoints.length}`}</span>
+          {(imageToolMode||vectorPreview)&&<div dir="rtl" role="status" style={{position:'absolute',top:'auto',bottom:'max(72px, env(safe-area-inset-bottom))',right:'50%',transform:'translateX(50%)',zIndex:220,display:'flex',alignItems:'center',gap:6,flexWrap:'wrap',justifyContent:'center',maxWidth:'calc(100% - 16px)',padding:'8px 10px',borderRadius:10,border:'1px solid #32c5d7',background:'#0c2538ee',color:'#eafaff',fontSize:13}}>
+            <span>{vectorPreview?`معاينة ${vectorPreview.length} مساراً خطياً` : imageToolMode==='calibrate'?(calibratingImageScale?'جارٍ اكتشاف الضلع…':'انقر مرة واحدة فوق ضلع مستقيم معروف'): `زوايا محددة: ${boundaryTracePoints.length}`}</span>
             {vectorPreview&&<button type="button" onPointerDown={e=>e.stopPropagation()} onClick={acceptVectorPreview}>اعتماد كل الخطوط</button>}
             {vectorPreview&&<button type="button" onPointerDown={e=>e.stopPropagation()} onClick={()=>setVectorPreview(null)}>إلغاء المعاينة</button>}
             {imageToolMode==='trace'&&<><button type="button" onPointerDown={e=>e.stopPropagation()} onClick={()=>setBoundaryTracePoints(points=>points.slice(0,-1))}>تراجع نقطة</button><button type="button" onPointerDown={e=>e.stopPropagation()} onClick={finishBoundaryTrace}>اعتماد الحدود</button></>}
