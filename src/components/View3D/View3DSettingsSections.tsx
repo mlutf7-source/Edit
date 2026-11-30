@@ -11,10 +11,13 @@ import {
   type WallMaterialType,
   type WindowStyleType,
   type StreetSide,
+  type GroundTileStyle,
   type ArchitecturalElement,
   type ArchitecturalColumnProfile,
   type ArchitecturalCapital,
   type ArchitecturalCorniceStyle,
+  type OutdoorElement,
+  type OutdoorElementKind,
 } from './view3dTypes';
 import { getWallActualLength } from '../../core/curvedWallGeometry';
 const sectionLabelStyle: React.CSSProperties = { fontSize: 12, fontWeight: 700, color: '#c5e4f0' };
@@ -462,12 +465,14 @@ export const StreetsSection: React.FC<SectionProps> = ({ settings, update }) => 
       <ToggleRow label="أشجار الرصيف" checked={settings.showStreetTrees ?? false} onChange={v => update({showStreetTrees: v})} />
       <ToggleRow label="أعمدة الإنارة" checked={settings.showStreetLights ?? false} onChange={v => update({showStreetLights: v})} />
       <ToggleRow label="المساحات الخضراء" checked={settings.showStreetGreenery ?? false} onChange={v => update({showStreetGreenery: v})} />
+      <ToggleRow label="سحب خفيفة في السماء" checked={settings.showSkyClouds ?? true} onChange={v => update({showSkyClouds: v})} />
 
       <ColorPicker
         label="لون بلاط الرصيف"
         value={settings.groundTileColor}
         onChange={(v) => update({ groundTileColor: v })}
       />
+      <ButtonGroup label="نمط بلاط الرصيف" selected={settings.groundTileStyle ?? 'square'} options={[{value:'square',label:'مربعات'},{value:'running-bond',label:'متداخل'},{value:'stone',label:'حجر طبيعي'}]} onChange={v=>update({groundTileStyle:v as GroundTileStyle})}/>
       <ColorPicker
         label="لون الأسفلت"
         value={settings.streetColor}
@@ -546,6 +551,47 @@ export const StreetsSection: React.FC<SectionProps> = ({ settings, update }) => 
       />
     </SectionShell>
   );
+};
+
+const OUTDOOR_ASSETS: {kind:OutdoorElementKind;label:string;emoji:string;color:string;secondaryColor?:string;size:[number,number,number]}[] = [
+  {kind:'tree',label:'شجرة',emoji:'🌳',color:'#765235',secondaryColor:'#4b853c',size:[2.5,4.5,2.5]},
+  {kind:'palm',label:'نخلة',emoji:'🌴',color:'#9a7046',secondaryColor:'#39824a',size:[3,5.5,3]},
+  {kind:'shrub',label:'شجيرة',emoji:'🌿',color:'#477b38',secondaryColor:'#477b38',size:[1.2,.9,1.2]},
+  {kind:'flowers',label:'حوض زهور',emoji:'🌷',color:'#554333',size:[1.8,.65,1]},
+  {kind:'grass',label:'رقعة عشب',emoji:'🌱',color:'#54813f',secondaryColor:'#54813f',size:[2,.25,2]},
+  {kind:'car',label:'سيارة',emoji:'🚘',color:'#263d53',size:[4.4,1.65,2]},
+  {kind:'fence',label:'سياج',emoji:'🪵',color:'#d4c7ac',size:[3,1.8,.2]},
+  {kind:'gate',label:'بوابة',emoji:'🚪',color:'#343d42',size:[3.5,2.3,.28]},
+  {kind:'pool',label:'مسبح',emoji:'🏊',color:'#e5dfd0',size:[5,.65,3.2]},
+  {kind:'fountain',label:'نافورة',emoji:'⛲',color:'#d8d2c4',size:[2,1.8,2]},
+  {kind:'pergola',label:'برجولة',emoji:'🏡',color:'#9a7654',size:[4,2.8,3]},
+  {kind:'bench',label:'جلسة / مقعد',emoji:'🪑',color:'#876445',size:[2,1.1,.8]},
+  {kind:'streetlight',label:'إنارة شارع',emoji:'💡',color:'#424c52',size:[.6,5,.6]},
+  {kind:'paving',label:'بلاط خارجي',emoji:'▦',color:'#aaa69d',size:[3,.18,3]},
+];
+
+export const OutdoorElementsSection: React.FC<SectionProps & {walls?:import('../../core/types').Wall[]}> = ({settings,update,walls=[]}) => {
+  const bounds=React.useMemo(()=>{
+    const points=walls.filter(w=>w.kind!=='helper-line').flatMap(w=>[{x:w.start.x,z:w.start.y},{x:w.end.x,z:w.end.y}]);
+    if(!points.length)return{x:0,z:0};
+    const minX=Math.min(...points.map(p=>p.x)),maxX=Math.max(...points.map(p=>p.x));
+    const minZ=Math.min(...points.map(p=>p.z)),maxZ=Math.max(...points.map(p=>p.z));
+    return{x:(minX+maxX)/2,z:maxZ+1.5};
+  },[walls]);
+  const add=(asset:typeof OUTDOOR_ASSETS[number])=>{
+    const [width,height,depth]=asset.size;
+    const element:OutdoorElement={id:globalThis.crypto?.randomUUID?.()??`site-${Date.now()}-${Math.random().toString(36).slice(2)}`,kind:asset.kind,x:bounds.x,z:bounds.z,y:0,width,height,depth,rotation:0,color:asset.color,secondaryColor:asset.secondaryColor};
+    update({outdoorElements:[...(settings.outdoorElements??[]),element]});
+  };
+  return <SectionShell title="مكتبة البيئة الخارجية">
+    <p style={{margin:'0 0 9px',fontSize:12,lineHeight:1.7,color:'#aac8d8'}}>أضف العنصر ثم فعّل «تحديد عنصر» وانقره في المنظور لتحريكه وتعديل أبعاده ودورانه ونسخه أو حذفه. تحفظ العناصر مع المشروع ولا تدخل في حساب الكميات.</p>
+    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(78px,1fr))',gap:7}}>
+      {OUTDOOR_ASSETS.map(asset=><button key={asset.kind} type="button" onClick={()=>add(asset)} aria-label={`إضافة ${asset.label}`} style={{minHeight:82,padding:7,borderRadius:10,border:'1px solid #31566c',background:'linear-gradient(145deg,#193c52,#0b1b2b)',color:'#e6f7ff',cursor:'pointer',fontFamily:'inherit'}}>
+        <span aria-hidden="true" style={{display:'grid',placeItems:'center',height:40,marginBottom:3,borderRadius:7,background:'radial-gradient(ellipse at center,#35768a66,transparent 75%)',fontSize:26}}>{asset.emoji}</span><span style={{fontSize:11,fontWeight:700}}>{asset.label}</span>
+      </button>)}
+    </div>
+    <div style={{marginTop:9,fontSize:12,color:'#8ee8f5'}}>العناصر المضافة: {(settings.outdoorElements??[]).length}</div>
+  </SectionShell>;
 };
 // ============================================================
 // قسم إضاءة البلكونات

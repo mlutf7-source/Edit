@@ -21,6 +21,7 @@ interface Props {
             buildingMinZ: number;
               buildingMaxZ: number;
                 tileColor: string;
+                  tileStyle?: 'square' | 'running-bond' | 'stone';
                   streetColor: string;
                     streetSides: StreetSide[];
                       sidewalkWidth: number;
@@ -38,40 +39,50 @@ interface Props {
                           const STREET_LINE_COLOR = '#ffffff';
                           const LINE_DASH = 0.8;
                           const LINE_GAP = 0.6;
-                          function makeTileTexture(color: string): THREE.CanvasTexture {
-                            const canvas = document.createElement('canvas');
-                              canvas.width = 256;
-                                canvas.height = 256;
-                                  const ctx = canvas.getContext('2d')!;
-                                    ctx.fillStyle = color;
-                                      ctx.fillRect(0, 0, 256, 256);
-                                        ctx.strokeStyle = 'rgba(140,140,140,0.20)';
-                                          ctx.lineWidth = 2;
-                                            for (let i = 0; i <= 4; i++) {
-                                                const p = (i / 4) * 256;
-                                                    ctx.beginPath();
-                                                        ctx.moveTo(p, 0);
-                                                            ctx.lineTo(p, 256);
-                                                                ctx.stroke();
-                                                                    ctx.beginPath();
-                                                                        ctx.moveTo(0, p);
-                                                                            ctx.lineTo(256, p);
-                                                                                ctx.stroke();
-                                                                                  }
-                                                                                    ctx.fillStyle = 'rgba(255,255,255,0.05)';
-                                                                                      for (let i = 0; i < 4; i++) {
-                                                                                          for (let j = 0; j < 4; j++) {
-                                                                                                ctx.fillRect(i * 64 + 4, j * 64 + 4, 56, 3);
-                                                                                                    }
-                                                                                                      }
-                                                                                                        const tex = new THREE.CanvasTexture(canvas);
-                                                                                                          tex.wrapS = THREE.RepeatWrapping;
-                                                                                                            tex.wrapT = THREE.RepeatWrapping;
-                                                                                                              tex.anisotropy = 4;
-                                                                                                                tex.colorSpace = THREE.SRGBColorSpace;
-                                                                                                                  return tex;
-                                                                                                                  }
-                                                                                                                  function makeAsphaltTexture(color: string): THREE.CanvasTexture {
+                          function makeTileTexture(color: string, style: 'square' | 'running-bond' | 'stone'): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = 'rgba(70,70,70,0.26)';
+  ctx.lineWidth = 2;
+  if (style === 'running-bond') {
+    for (let row = 0; row < 4; row++) {
+      const y = row * 64;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke();
+      const offset = row % 2 ? 32 : 0;
+      for (let x = -offset; x <= 256; x += 64) {
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 64); ctx.stroke();
+      }
+    }
+  } else if (style === 'stone') {
+    for (let row = 0; row < 4; row++) {
+      const y = row * 64;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke();
+      const offset = row % 2 ? 38 : 8;
+      for (let x = -offset; x <= 256; x += 78) {
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (row % 2 ? 8 : -7), y + 64); ctx.stroke();
+      }
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    for (let i = 0; i < 26; i++) { const x = (i * 47) % 256, y = (i * 83) % 256; ctx.fillRect(x, y, 14, 2); }
+  } else {
+    for (let i = 0; i <= 4; i++) {
+      const pos = (i / 4) * 256;
+      ctx.beginPath(); ctx.moveTo(pos, 0); ctx.lineTo(pos, 256); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, pos); ctx.lineTo(256, pos); ctx.stroke();
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 4;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+function makeAsphaltTexture(color: string): THREE.CanvasTexture {
                                                                                                                     const canvas = document.createElement('canvas');
                                                                                                                       canvas.width = 128;
                                                                                                                         canvas.height = 128;
@@ -143,6 +154,7 @@ interface Props {
                                                                                                                                                                                                                                                                       buildingMinZ,
                                                                                                                                                                                                                                                                         buildingMaxZ,
                                                                                                                                                                                                                                                                           tileColor,
+ tileStyle = 'square',
                                                                                                                                                                                                                                                                             streetColor,
                                                                                                                                                                                                                                                                               streetSides,
                                                                                                                                                                                                                                                                                 sidewalkWidth,
@@ -154,7 +166,7 @@ interface Props {
   showStreetLights = false,
   showStreetGreenery = false,
                                                                                                                                                                                                                                                                                     }) => {
-                                                                                                                                                                                                                                                                                      const baseTileTex = React.useMemo(() => makeTileTexture(tileColor), [tileColor]);
+                                                                                                                                                                                                                                                                                      const baseTileTex = React.useMemo(() => makeTileTexture(tileColor, tileStyle), [tileColor, tileStyle]);
                                                                                                                                                                                                                                                                                         const asphaltTex = React.useMemo(() => makeAsphaltTexture(streetColor), [streetColor]);
                                                                                                                                                                                                                                                                                           React.useEffect(()=>()=>baseTileTex.dispose(),[baseTileTex]);
   React.useEffect(()=>()=>asphaltTex.dispose(),[asphaltTex]);

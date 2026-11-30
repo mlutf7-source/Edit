@@ -6,7 +6,7 @@ import { DEFAULT_VIEW3D_SETTINGS, type View3DSettings } from './view3dTypes';
 import {
   DimensionsSection, SlabsSection, WallsSection, DoorsSection, WindowsSection,
   CorniceSection, FenceSection, ViewScopeSection, StreetsSection,
-  BalconyLightSection, SceneLightingSection,
+  BalconyLightSection, SceneLightingSection, OutdoorElementsSection,
   ArchitecturalElementsSection,
 } from './View3DSettingsSections';
 interface Props {
@@ -128,6 +128,7 @@ export const View3DSettingsDialog: React.FC<Props> = ({
               <p style={categoryHint}>اضبط وقت العرض والظل والانعكاس والبيئة الخارجية.</p>
               <FenceSection {...sectionProps} />
               <StreetsSection {...sectionProps} />
+              <OutdoorElementsSection {...sectionProps} walls={walls} />
               <SceneLightingSection {...sectionProps} />
               <BalconyLightSection {...sectionProps} />
             </div>}

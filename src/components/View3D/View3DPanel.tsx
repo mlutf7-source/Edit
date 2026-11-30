@@ -5,7 +5,7 @@ import React, { useRef, useState } from 'react';
 import { Scene3D, type Scene3DHandle, type CameraPreset, type CaptureOptions } from './Scene3D';
 import { View3DSettingsDialog } from './View3DSettingsDialog';
 import { StudioIcon, type StudioIconName } from '../Toolbar/StudioIcon';
-import type { ArchitecturalElement, View3DSettings } from './view3dTypes';
+import type { ArchitecturalElement, OutdoorElement, View3DSettings } from './view3dTypes';
 import type { RoundedCorner, Wall, Window as WindowType, Door, Opening, Column, Stair, StairElement } from '../../core/types';
 import { getWallActualLength } from '../../core/curvedWallGeometry';
 import { Filesystem, Directory } from '@capacitor/filesystem';
@@ -58,8 +58,10 @@ export const View3DPanel: React.FC<Props> = ({
   const block=blockWallId?settings.facadeBlocks?.[blockWallId]?.find(b=>b.id===selected?.id):undefined;
   const saveBlock=(items:NonNullable<View3DSettings['facadeBlocks']>[string])=>{if(blockWallId)onChange({...settings,facadeBlocks:{...settings.facadeBlocks,[blockWallId]:items}});};
   const architecturalElement=selected?.kind==='architecturalElement'?settings.architecturalElements?.find(e=>e.id===selected.id):undefined;
+  const outdoorElement=selected?.kind==='outdoorElement'?settings.outdoorElements?.find(e=>e.id===selected.id):undefined;
   const attachedWall=architecturalElement?.wallId?walls.find(w=>w.id===architecturalElement.wallId):undefined;
   const saveArchitectural=(id:string,patch:Partial<ArchitecturalElement>)=>onChange({...settings,architecturalElements:(settings.architecturalElements??[]).map(e=>e.id===id?{...e,...patch}:e)});
+  const saveOutdoor=(id:string,patch:Partial<OutdoorElement>)=>onChange({...settings,outdoorElements:(settings.outdoorElements??[]).map(e=>e.id===id?{...e,...patch}:e)});
   const [showSettings, setShowSettings] = useState(false);
   const [capturing, setCapturing] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
@@ -159,6 +161,7 @@ export const View3DPanel: React.FC<Props> = ({
               onPick={picking ? setSelected : undefined}
               onBlockEdit={(wallId,id,patch)=>onChange({...settings,facadeBlocks:{...settings.facadeBlocks,[wallId]:(settings.facadeBlocks?.[wallId]??[]).map(b=>b.id===id?{...b,...patch}:b)}})}
               onElementMove={(id,x,z)=>onChange({...settings,architecturalElements:(settings.architecturalElements??[]).map(e=>e.id===id?{...e,x,z}:e)})}
+              onOutdoorElementMove={(id,x,z)=>onChange({...settings,outdoorElements:(settings.outdoorElements??[]).map(e=>e.id===id?{...e,x,z}:e)})}
               viewMode={viewMode} sectionAxis={axis} sectionPosition={position}
               walls={walls}
               roundedCorners={roundedCorners}
@@ -176,7 +179,7 @@ export const View3DPanel: React.FC<Props> = ({
               <select style={buttonBase} aria-label="وضع العرض" value={viewMode} onChange={e=>setViewMode(e.target.value as typeof viewMode)}><option value="normal">معماري</option><option value="transparent">شفاف</option><option value="wireframe">شبكي</option></select>
               <select style={buttonBase} aria-label="القطاع" value={axis} onChange={e=>setAxis(e.target.value as typeof axis)}><option value="none">بدون قطاع</option><option value="y">أفقي</option><option value="x">رأسي X</option><option value="z">رأسي Z</option></select>
               {axis!=='none'&&<label style={buttonBase}>{position}% <input aria-label="موضع القطاع" type="range" min={0} max={100} value={position} onChange={e=>setPosition(Number(e.target.value))}/></label>}
-              {picking&&selected&&<div style={buttonBase}>{selected.kind==='wall'?'جدار':selected.kind==='window'?'نافذة':selected.kind==='facadeBlock'?'بلوك زخرفي':selected.kind==='architecturalElement'?'عنصر معماري':'باب'} — دور {selected.floor} {wall&&<button style={buttonBase} onClick={()=>setEditWall(true)}>خصائص الجدار</button>}<button style={buttonBase} onClick={()=>setSelected(null)}>إلغاء</button></div>}
+              {picking&&selected&&<div style={buttonBase}>{selected.kind==='wall'?'جدار':selected.kind==='window'?'نافذة':selected.kind==='facadeBlock'?'بلوك زخرفي':selected.kind==='architecturalElement'?'عنصر معماري':selected.kind==='outdoorElement'?'عنصر خارجي':'باب'}{selected.kind!=='outdoorElement'&&` — دور ${selected.floor}`} {wall&&<button style={buttonBase} onClick={()=>setEditWall(true)}>خصائص الجدار</button>}<button style={buttonBase} onClick={()=>setSelected(null)}>إلغاء</button></div>}
             </div>
             {picking&&block&&blockWallId&&<div dir="rtl" style={{position:'absolute',top:100,right:8,width:'min(300px,85vw)',maxHeight:'55%',overflow:'auto',background:'#102338',padding:10,zIndex:8,border:'1px solid #40d5e8',borderRadius:10}}>
               <strong>خصائص البلوك المحدد</strong><small style={{display:"block"}}>اسحب البلوك لتحريكه أو المقبض الفيروزي لتغيير أبعاده.</small>
@@ -199,6 +202,20 @@ export const View3DPanel: React.FC<Props> = ({
               <label style={{display:'flex',justifyContent:'space-between',alignItems:'center',margin:'5px 0'}}>الخامة<select style={buttonBase} value={architecturalElement.material} onChange={e=>saveArchitectural(architecturalElement.id,{material:e.target.value as ArchitecturalElement['material']})}><option value="marble">رخام</option><option value="stone">حجر</option><option value="plaster">لياسة</option><option value="concrete">خرسانة</option></select></label>
               <label style={{display:'flex',justifyContent:'space-between',alignItems:'center',margin:'5px 0'}}>اللون<input type="color" value={architecturalElement.color} onChange={e=>saveArchitectural(architecturalElement.id,{color:e.target.value})}/></label>
               <div style={{display:'flex',gap:6,flexWrap:'wrap',marginTop:8}}><button style={buttonBase} onClick={()=>{const copy={...architecturalElement,id:crypto.randomUUID(),x:architecturalElement.x+.5};onChange({...settings,architecturalElements:[...(settings.architecturalElements??[]),copy]});setSelected({...selected!,id:copy.id});}}>نسخ</button><button style={{...buttonBase,background:'#512532',borderColor:'#a35b68'}} onClick={()=>{onChange({...settings,architecturalElements:(settings.architecturalElements??[]).filter(e=>e.id!==architecturalElement.id)});setSelected(null);}}>حذف</button></div>
+            </div>}
+            {picking&&outdoorElement&&<div dir="rtl" style={{position:'absolute',top:100,right:8,width:'min(330px,88vw)',maxHeight:'58%',overflow:'auto',background:'#102338',padding:10,zIndex:8,border:'1px solid #40d5e8',borderRadius:10,color:'#e7f7ff'}}>
+              <strong>خصائص العنصر الخارجي</strong>
+              <small style={{display:'block',margin:'4px 0 8px',color:'#b9d9e7'}}>اسحبه في المنظور للتحريك، أو أدخل إحداثيات دقيقة. هذه إضافة بصرية مستقلة عن الكميات.</small>
+              {(['x','z','y','width','height','depth','rotation'] as const).map((key,index)=>{
+                const label=['الموقع X','الموقع Z','الارتفاع عن الأرض','العرض','الارتفاع','العمق','الدوران'][index];
+                const value=key==='rotation'?Math.round(outdoorElement.rotation*180/Math.PI):outdoorElement[key];
+                return <label key={key} style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,margin:'6px 0'}}>{label}{key==='rotation'?' (°)':' (م)'}<input aria-label={label} style={{width:92}} type="number" step={key==='rotation'?5:.1} min={['width','height','depth'].includes(key) ? .05 : undefined} value={value} onChange={e=>{const n=e.target.valueAsNumber;if(Number.isFinite(n))saveOutdoor(outdoorElement.id,{[key]:key==='rotation'?n*Math.PI/180:key==='width'||key==='height'||key==='depth'?Math.max(.05,n):n} as Partial<OutdoorElement>);}}/></label>;
+              })}
+              <label style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,margin:'6px 0'}}>اللون<input type="color" value={outdoorElement.color} onChange={e=>saveOutdoor(outdoorElement.id,{color:e.target.value})}/></label>
+              <div style={{display:'flex',gap:6,flexWrap:'wrap',marginTop:8}}>
+                <button style={buttonBase} onClick={()=>{const copy={...outdoorElement,id:crypto.randomUUID(),x:outdoorElement.x+outdoorElement.width+0.5};onChange({...settings,outdoorElements:[...(settings.outdoorElements??[]),copy]});setSelected({...selected!,id:copy.id});}}>نسخ</button>
+                <button style={{...buttonBase,background:'#512532',borderColor:'#a35b68'}} onClick={()=>{onChange({...settings,outdoorElements:(settings.outdoorElements??[]).filter(e=>e.id!==outdoorElement.id)});setSelected(null);}}>حذف</button>
+              </div>
             </div>}
             {editWall&&wall&&<div style={{position:'absolute',top:65,right:8,width:'min(340px,90vw)',maxHeight:'65%',overflow:'auto',background:'#102338',padding:12,zIndex:8,border:'1px solid #31566c',borderRadius:10}}><button style={buttonBase} onClick={()=>setEditWall(false)}>إغلاق الخصائص</button><WallsSection settings={{...resolveSettingsForFloor(settings,wall.floor??0),...settings.wallOverrides?.[wall.id]}} update={patch=>{const current=settings.wallOverrides?.[wall.id]??{};const next={...current};if(patch.wallColor!==undefined)next.wallColor=patch.wallColor;if(patch.wallMaterial!==undefined)next.wallMaterial=patch.wallMaterial;if(patch.wallPatternScale!==undefined)next.wallPatternScale=patch.wallPatternScale;if(patch.wallRoughness!==undefined)next.wallRoughness=patch.wallRoughness;if(patch.wallMetalness!==undefined)next.wallMetalness=patch.wallMetalness;if(patch.wallBumpStrength!==undefined)next.wallBumpStrength=patch.wallBumpStrength;onChange({...settings,wallOverrides:{...settings.wallOverrides,[wall.id]:next}})}}/></div>}
             <nav aria-label="زوايا عرض الكاميرا" style={{ position: 'absolute', bottom: 'max(16px, env(safe-area-inset-bottom))', left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: 6, padding: 7, borderRadius: 12, border: '1px solid rgba(87, 200, 222, .38)', background: 'rgba(7, 30, 46, .94)', zIndex: 5, maxWidth: 'calc(100vw - 24px)', overflowX: 'auto', scrollbarWidth: 'thin', direction: 'rtl', boxShadow: '0 8px 24px rgba(0, 0, 0, .35)' }}>
