@@ -96,6 +96,40 @@ function pathLength(path:number[],width:number):number {
   return length;
 }
 
+/** Removes dense, repeated short strokes typical of hatch fills while retaining contours and roads. */
+function suppressHatchPaths(paths:number[][],width:number,height:number):number[][]{
+  const maxDimension=Math.max(width,height),shortLimit=maxDimension*.12,clusterRadius=Math.max(72,maxDimension*.1);
+  const metrics=paths.map(path=>{
+    const first=path[0],last=path[path.length-1];
+    let centerX=0,centerY=0;
+    for(const index of path){centerX+=index%width;centerY+=Math.floor(index/width);}
+    centerX/=path.length;centerY/=path.length;
+    const length=pathLength(path,width);
+    return{path,length,angle:Math.atan2(Math.floor(last/width)-Math.floor(first/width),(last%width)-(first%width)),centerX,centerY,short:length<=shortLimit};
+  });
+  const grid=new Map<string,typeof metrics>();
+  for(const metric of metrics){
+    if(!metric.short)continue;
+    const key=`${Math.floor(metric.centerX/clusterRadius)},${Math.floor(metric.centerY/clusterRadius)}`;
+    const bucket=grid.get(key)??[];bucket.push(metric);grid.set(key,bucket);
+  }
+  return metrics.filter(candidate=>{
+    if(!candidate.short)return true;
+    let repeated=0;
+    const cellX=Math.floor(candidate.centerX/clusterRadius),cellY=Math.floor(candidate.centerY/clusterRadius);
+    for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(const other of grid.get(`${cellX+dx},${cellY+dy}`)??[]){
+      if(other===candidate)continue;
+      const angleDifference=Math.abs(Math.atan2(Math.sin(2*(candidate.angle-other.angle)),Math.cos(2*(candidate.angle-other.angle)))/2);
+      if(angleDifference>.22)continue;
+      const lengthRatio=candidate.length?other.length/candidate.length:0;
+      if(lengthRatio<.45||lengthRatio>2.2)continue;
+      if(Math.hypot(candidate.centerX-other.centerX,candidate.centerY-other.centerY)>clusterRadius)continue;
+      if(++repeated>=6)return false;
+    }
+    return true;
+  }).map(metric=>metric.path);
+}
+
 function simplify(points:Point[],epsilon:number):Point[]{
   if(points.length<=2)return points;
   const keep=new Uint8Array(points.length);keep[0]=1;keep[points.length-1]=1;
@@ -111,6 +145,38 @@ function simplify(points:Point[],epsilon:number):Point[]{
     if(index>=0&&max>epsilon){keep[index]=1;stack.push([start,index],[index,end]);}
   }
   return points.filter((_,index)=>keep[index]===1);
+}
+
+/** Replaces pixel stair-stepping with a fitted segment when the raster path is straight. */
+function fitStraightPath(points:Point[],tolerance:number):Point[]|null{
+  if(points.length<3)return null;
+  let samples=points;
+  const fit=(values:Point[])=>{
+    const mean=values.reduce((sum,p)=>({x:sum.x+p.x/values.length,y:sum.y+p.y/values.length}),{x:0,y:0});
+    let xx=0,yy=0,xy=0;
+    for(const p of values){const x=p.x-mean.x,y=p.y-mean.y;xx+=x*x;yy+=y*y;xy+=x*y;}
+    const angle=.5*Math.atan2(2*xy,xx-yy),axis={x:Math.cos(angle),y:Math.sin(angle)};
+    return {mean,axis};
+  };
+  for(let pass=0;pass<2;pass++){
+    const {mean,axis}=fit(samples),normal={x:-axis.y,y:axis.x};
+    const inliers=samples.filter(p=>Math.abs((p.x-mean.x)*normal.x+(p.y-mean.y)*normal.y)<=tolerance);
+    if(inliers.length<Math.max(3,Math.ceil(points.length*.72)))return null;
+    samples=inliers;
+  }
+  const {mean,axis}=fit(samples);
+  let min=Infinity,max=-Infinity,sumSquared=0;
+  const normal={x:-axis.y,y:axis.x};
+  for(const p of samples){
+    const along=(p.x-mean.x)*axis.x+(p.y-mean.y)*axis.y;
+    const across=(p.x-mean.x)*normal.x+(p.y-mean.y)*normal.y;
+    min=Math.min(min,along);max=Math.max(max,along);sumSquared+=across*across;
+  }
+  if(max-min<tolerance*3||Math.sqrt(sumSquared/samples.length)>tolerance*.7)return null;
+  return [
+    {x:mean.x+axis.x*min,y:mean.y+axis.y*min},
+    {x:mean.x+axis.x*max,y:mean.y+axis.y*max},
+  ];
 }
 
 function buildMask(data:Uint8ClampedArray,width:number,height:number,kind:'dark'|'color'):Uint8Array{
@@ -147,13 +213,15 @@ export async function extractRasterLinePaths(url:string):Promise<RasterLineExtra
     for(let y=0;y<top;y++)mask.fill(0,y*width,(y+1)*width);
     for(let y=bottom;y<height;y++)mask.fill(0,y*width,(y+1)*width);
     thin(mask,width,height);
-    const candidates=tracePaths(mask,width,height);
+    const candidates=suppressHatchPaths(tracePaths(mask,width,height),width,height);
     for(const path of candidates){
       const length=pathLength(path,width);
       if(length<Math.max(16,Math.max(width,height)*.014))continue;
       const points=path.map(index=>({x:(index%width)*sourceScaleX,y:Math.floor(index/width)*sourceScaleY}));
       const simplified=simplify(points,Math.max(sourceScaleX,sourceScaleY)*1.8);
-      if(simplified.length>=2)output.push(simplified);
+      const straight=fitStraightPath(points,Math.max(sourceScaleX,sourceScaleY)*2.4);
+      if(straight)output.push(straight);
+      else if(simplified.length>=2)output.push(simplified);
       if(output.length>=4000)break;
     }
     if(output.length>=4000)break;
