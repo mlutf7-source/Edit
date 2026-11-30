@@ -12,6 +12,10 @@ interface Props {
   showStreetTrees?: boolean;
   showStreetLights?: boolean;
   showStreetGreenery?: boolean;
+  night?: boolean;
+  showGardenLights?: boolean;
+  gardenLightColor?: string;
+  gardenLightIntensity?: number;
 
   centerX: number;
     centerZ: number;
@@ -165,6 +169,10 @@ function makeAsphaltTexture(color: string): THREE.CanvasTexture {
   showStreetTrees = false,
   showStreetLights = false,
   showStreetGreenery = false,
+ night = false,
+ showGardenLights = true,
+ gardenLightColor = '#ffe2a5',
+ gardenLightIntensity = 1.4,
                                                                                                                                                                                                                                                                                     }) => {
                                                                                                                                                                                                                                                                                       const baseTileTex = React.useMemo(() => makeTileTexture(tileColor, tileStyle), [tileColor, tileStyle]);
                                                                                                                                                                                                                                                                                         const asphaltTex = React.useMemo(() => makeAsphaltTexture(streetColor), [streetColor]);
@@ -359,7 +367,7 @@ function makeAsphaltTexture(color: string): THREE.CanvasTexture {
  return <group key={`street-furniture-${s.key}-${i}`} position={[isH ? s.centerAlong + along : v, sidewalkRaised + 0.025, isH ? v : s.centerAlong + along]}>
  {showStreetGreenery && <mesh position={[0,0.04,0]} receiveShadow><boxGeometry args={[isH ? 2 : 0.8,0.08,isH ? 0.8 : 2]}/><meshStandardMaterial color="#587b42"/></mesh>}
  {showStreetTrees && <group position={[0,0.08,0]}><mesh position={[0,0.9,0]}><cylinderGeometry args={[0.08,0.13,1.8,6]}/><meshStandardMaterial color="#73533a"/></mesh><mesh position={[0,2.1,0]}><icosahedronGeometry args={[0.85,1]}/><meshStandardMaterial color="#42733e"/></mesh></group>}
- {showStreetLights && <group position={[isH ? 2 : 0,0,isH ? 0 : 2]}><mesh position={[0,1.8,0]}><cylinderGeometry args={[0.055,0.08,3.6,8]}/><meshStandardMaterial color="#59636a"/></mesh><mesh position={[0,3.6,0]}><boxGeometry args={[0.32,0.12,0.32]}/><meshStandardMaterial color="#f4e6b9" emissive="#bba66c" emissiveIntensity={0.3}/></mesh></group>}
+ {showStreetLights && <group position={[isH ? 2 : 0,0,isH ? 0 : 2]}><mesh position={[0,1.8,0]}><cylinderGeometry args={[0.055,0.08,3.6,8]}/><meshStandardMaterial color="#59636a"/></mesh><mesh position={[0,3.6,0]}><boxGeometry args={[0.32,0.12,0.32]}/><meshStandardMaterial color={gardenLightColor} emissive={gardenLightColor} emissiveIntensity={night ? .9 : .18} toneMapped={false}/></mesh>{night&&showGardenLights&&i%4===0&&<pointLight position={[0,3.6,0]} color={gardenLightColor} intensity={gardenLightIntensity} distance={14} decay={2}/>}</group>}
  </group>;
 })}
 {/* 3e) الرصيف الثاني (بعد الشارع) */}

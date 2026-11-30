@@ -7,7 +7,7 @@ import type { OutdoorElement } from './view3dTypes';
 const Material: React.FC<{color:string;roughness?:number;metalness?:number;emissive?:string}> = ({color,roughness=.72,metalness=0,emissive='#000000'}) =>
   <meshStandardMaterial color={color} roughness={roughness} metalness={metalness} emissive={emissive} />;
 
-function SiteObject({element}:{element:OutdoorElement}) {
+function SiteObject({element,nightLighting,gardenLightColor,gardenLightIntensity}:{element:OutdoorElement;nightLighting:boolean;gardenLightColor:string;gardenLightIntensity:number}) {
   const green=element.secondaryColor??'#477b38';
   const stone=element.color;
   switch(element.kind){
@@ -66,7 +66,7 @@ function SiteObject({element}:{element:OutdoorElement}) {
     case 'streetlight': return <group>
       <mesh castShadow position={[0,.49,0]}><cylinderGeometry args={[.018,.035,.98,8]}/><Material color="#38434b" metalness={.75} roughness={.28}/></mesh>
       <mesh castShadow position={[.1,.94,0]} rotation={[0,0,-Math.PI/4]}><cylinderGeometry args={[.018,.018,.25,8]}/><Material color="#38434b" metalness={.75}/></mesh>
-      <mesh castShadow position={[.19,.88,0]}><sphereGeometry args={[.075,10,8]}/><Material color="#ffe2a5" emissive="#bc8737"/></mesh>
+      <mesh castShadow position={[.19,.88,0]}><sphereGeometry args={[.075,10,8]}/><Material color={gardenLightColor} emissive={gardenLightColor}/></mesh>{nightLighting&&<pointLight position={[.19,.88,0]} color={gardenLightColor} intensity={gardenLightIntensity} distance={12} decay={2}/>}
     </group>;
     case 'paving': return <group>
       <mesh receiveShadow position={[0,.035,0]}><boxGeometry args={[1,.07,1]}/><Material color={stone}/></mesh>
@@ -75,7 +75,7 @@ function SiteObject({element}:{element:OutdoorElement}) {
   }
 }
 
-export function OutdoorElement3D({element,selected,onPick,onMove,lockDrag}:{element:OutdoorElement;selected?:PickTarget|null;onPick?:(target:PickTarget)=>void;onMove?:(id:string,x:number,z:number)=>void;lockDrag?:(locked:boolean)=>void}) {
+export function OutdoorElement3D({element,selected,onPick,onMove,lockDrag,nightLighting=false,gardenLightColor='#ffe2a5',gardenLightIntensity=1.4}:{element:OutdoorElement;selected?:PickTarget|null;onPick?:(target:PickTarget)=>void;onMove?:(id:string,x:number,z:number)=>void;lockDrag?:(locked:boolean)=>void;nightLighting?:boolean;gardenLightColor?:string;gardenLightIntensity?:number}) {
   const {camera,gl,raycaster,pointer}=useThree();
   const cleanup=React.useRef<(()=>void)|null>(null);
   React.useEffect(()=>()=>cleanup.current?.(),[]);
@@ -90,5 +90,5 @@ export function OutdoorElement3D({element,selected,onPick,onMove,lockDrag}:{elem
     const finish=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',finish);window.removeEventListener('pointercancel',finish);window.removeEventListener('blur',finish);canvas.removeEventListener('lostpointercapture',finish);try{if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);}catch{}lockDrag?.(false);cleanup.current=null;};
     cleanup.current=finish;window.addEventListener('pointermove',move,{passive:false});window.addEventListener('pointerup',finish);window.addEventListener('pointercancel',finish);window.addEventListener('blur',finish);canvas.addEventListener('lostpointercapture',finish);
   };
-  return <Pickable target={target} selected={selected} onPick={onPick}><group position={[element.x,element.y,element.z]} rotation={[0,element.rotation,0]} scale={[element.width,element.height,element.depth]} onPointerDown={start}><SiteObject element={element}/></group></Pickable>;
+  return <Pickable target={target} selected={selected} onPick={onPick}><group position={[element.x,element.y,element.z]} rotation={[0,element.rotation,0]} scale={[element.width,element.height,element.depth]} onPointerDown={start}><SiteObject element={element} nightLighting={nightLighting} gardenLightColor={gardenLightColor} gardenLightIntensity={gardenLightIntensity}/></group></Pickable>;
 }

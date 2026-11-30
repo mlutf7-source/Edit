@@ -18,8 +18,10 @@ import {
   type ArchitecturalCorniceStyle,
   type OutdoorElement,
   type OutdoorElementKind,
+  type LightingMode,
 } from './view3dTypes';
 import { getWallActualLength } from '../../core/curvedWallGeometry';
+import { lightTemperatureToHex } from './lightingUtils';
 const sectionLabelStyle: React.CSSProperties = { fontSize: 12, fontWeight: 700, color: '#c5e4f0' };
 const numericInputStyle: React.CSSProperties = {
   width: 96, maxWidth: '100%', padding: '8px 10px', boxSizing: 'border-box',
@@ -302,7 +304,7 @@ export const WindowsSection: React.FC<SectionProps> = ({ settings, update }) => 
     <SliderRow label="خشونة الزجاج" value={settings.windowGlassRoughness ?? 0.12} min={0.02} max={1} step={0.02} display={`${Math.round((settings.windowGlassRoughness ?? 0.12)*100)} %`} onChange={v=>update({windowGlassRoughness:v})}/>
     <SliderRow label="عمق إطار الألمنيوم" value={settings.windowFrameDepth ?? 0.08} min={0.03} max={0.25} step={0.01} display={`${Math.round((settings.windowFrameDepth ?? 0.08)*100)} سم`} onChange={v=>update({windowFrameDepth:v})}/>
     <SliderRow label="عرض فواصل الألمنيوم" value={settings.windowMullionWidth ?? 0.03} min={0.015} max={0.12} step={0.005} display={`${Math.round((settings.windowMullionWidth ?? 0.03)*100)} سم`} onChange={v=>update({windowMullionWidth:v})}/>
-    <SliderRow label="توهج الزجاج ليلاً" value={settings.windowInteriorGlow ?? 0} min={0} max={1} step={0.05} display={`${Math.round((settings.windowInteriorGlow ?? 0)*100)} %`} onChange={v=>update({windowInteriorGlow:v})}/>
+    <SliderRow label="توهج الإضاءة الداخلية ليلاً" value={settings.windowInteriorGlow ?? 0.45} min={0} max={1.5} step={0.05} display={`${Math.round((settings.windowInteriorGlow ?? 0.45)*100)} %`} onChange={v=>update({windowInteriorGlow:v})}/>
     <SliderRow label="سماكة إطار النافذة الحجري" value={settings.windowCorniceWidth ?? 0.1} min={0.03} max={0.35} step={0.01} display={`${Math.round((settings.windowCorniceWidth ?? 0.1)*100)} سم`} onChange={v=>update({windowCorniceWidth:v})}/>
     <SliderRow label="بروز الإطار عن الجدار" value={settings.windowCorniceDepth ?? 0.15} min={0.02} max={0.35} step={0.01} display={`${Math.round((settings.windowCorniceDepth ?? 0.15)*100)} سم`} onChange={v=>update({windowCorniceDepth:v})}/>
     <ButtonGroup label="طبقات إطار الرخام" options={[1,2,3].map(n=>({value:n,label:String(n)}))} selected={settings.windowCorniceLayers ?? 1} onChange={v=>update({windowCorniceLayers:v})}/>
@@ -653,12 +655,25 @@ export const SlabsSection: React.FC<SectionProps> = ({settings, update}) => (
 export const SceneLightingSection: React.FC<SectionProps> = ({settings, update}) => (
   <SectionShell title="الإضاءة والسماء والظلال">
     <ButtonGroup label="جودة عرض المشهد" selected={settings.renderQuality??'fast'} options={[{value:'fast',label:'سريع'},{value:'high',label:'عالية'}]} onChange={v=>update({renderQuality:v as 'fast'|'high'})}/>
-    <ButtonGroup label="وقت العرض" selected={settings.lightingMode ?? 'day'} options={[{value:'day',label:'نهاري'},{value:'sunset',label:'غروب'},{value:'night',label:'ليلي'}]} onChange={v=>update({lightingMode:v, skyColor:undefined})}/>
+    <ButtonGroup label="وقت الشمس" selected={settings.lightingMode ?? 'day'} options={[{value:'morning',label:'صباح'},{value:'noon',label:'ظهر'},{value:'afternoon',label:'عصر'},{value:'sunset',label:'غروب'},{value:'night',label:'ليل'},{value:'day',label:'نهار'}]} onChange={v=>{const mode=v as LightingMode;const presets:Record<LightingMode,{sunAzimuth:number;sunElevation:number}>={morning:{sunAzimuth:105,sunElevation:18},noon:{sunAzimuth:45,sunElevation:68},afternoon:{sunAzimuth:255,sunElevation:30},sunset:{sunAzimuth:270,sunElevation:8},night:{sunAzimuth:45,sunElevation:20},day:{sunAzimuth:45,sunElevation:52}};update({lightingMode:mode,skyColor:undefined,...presets[mode]});}}/>
     <SliderRow label="شدة إضاءة المشهد" value={settings.sceneLightStrength ?? 1} min={0.2} max={2} step={0.1} display={`${Math.round((settings.sceneLightStrength ?? 1)*100)}%`} onChange={v=>update({sceneLightStrength:v})}/>
     <SliderRow label="شدة انعكاسات البيئة على المواد" value={settings.environmentIntensity ?? .35} min={0} max={1.5} step={.05} display={`${Math.round((settings.environmentIntensity ?? .35)*100)}%`} onChange={v=>update({environmentIntensity:v})}/>
     <SliderRow label="التعريض اللوني" value={settings.toneExposure ?? 1} min={.5} max={1.5} step={.05} display={`${Math.round((settings.toneExposure ?? 1)*100)}%`} onChange={v=>update({toneExposure:v})}/>
-    <SliderRow label="اتجاه الشمس" value={settings.sunAzimuth ?? 45} min={0} max={360} step={5} display={`${settings.sunAzimuth ?? 45}°`} onChange={v=>update({sunAzimuth:v})}/>
-    <ColorPicker label="لون السماء" value={settings.skyColor || (settings.lightingMode === 'night' ? '#101b35' : settings.lightingMode === 'sunset' ? '#e9a184' : '#87CEEB')} onChange={v=>update({skyColor:v})}/>
+    <SliderRow label="اتجاه الشمس حول المبنى" value={settings.sunAzimuth ?? 45} min={0} max={360} step={5} display={`${settings.sunAzimuth ?? 45}°`} onChange={v=>update({sunAzimuth:v})}/>
+    <SliderRow label="ارتفاع الشمس عن الأفق" value={settings.sunElevation ?? 52} min={2} max={88} step={1} display={`${settings.sunElevation ?? 52}°`} onChange={v=>update({sunElevation:v})}/>
+    <SliderRow label="حرارة لون الإضاءة" value={settings.lightTemperature ?? 3200} min={1800} max={7500} step={100} display={`${settings.lightTemperature ?? 3200} K`} onChange={v=>update({lightTemperature:v,windowInteriorColor:undefined,facadeLightColor:undefined})}/>
+    <small style={{display:'block',margin:'-3px 4px 5px',color:'#a9c1d0'}}>من 1800 كلفن دافئ إلى 7500 كلفن بارد؛ تستخدمها إضاءة النوافذ والواجهة ما لم تختر لوناً خاصاً.</small>
+    <ColorPicker label="لون الإضاءة الداخلية للنوافذ" value={settings.windowInteriorColor ?? lightTemperatureToHex(settings.lightTemperature ?? 3200)} onChange={v=>update({windowInteriorColor:v})}/>
+    <ToggleRow label="إضاءة مخفية أسفل كرانيش الواجهة" checked={settings.showCorniceLights ?? false} onChange={v=>update({showCorniceLights:v})}/>
+    <ToggleRow label="مصابيح جدارية خارجية" checked={settings.showWallSconces ?? false} onChange={v=>update({showWallSconces:v})}/>
+    <ToggleRow label="سبوتات موجهة على الواجهة" checked={settings.showFacadeSpots ?? false} onChange={v=>update({showFacadeSpots:v})}/>
+    {(settings.showCorniceLights || settings.showWallSconces || settings.showFacadeSpots) && <>
+      <ColorPicker label="لون إضاءة الواجهة" value={settings.facadeLightColor ?? lightTemperatureToHex(settings.lightTemperature ?? 3200)} onChange={v=>update({facadeLightColor:v})}/>
+      <SliderRow label="شدة إضاءة الواجهة" value={settings.facadeLightIntensity ?? 2} min={0.2} max={5} step={0.1} display={`${(settings.facadeLightIntensity ?? 2).toFixed(1)}`} onChange={v=>update({facadeLightIntensity:v})}/>
+    </>}
+    <SliderRow label="شدة إنارة الحديقة ليلاً" value={settings.gardenLightIntensity ?? 1.4} min={0.1} max={4} step={0.1} display={`${(settings.gardenLightIntensity ?? 1.4).toFixed(1)}`} onChange={v=>update({gardenLightIntensity:v})}/>
+    <ToggleRow label="تشغيل مصابيح الحديقة ليلاً" checked={settings.showGardenLights ?? true} onChange={v=>update({showGardenLights:v})}/>
+    <ColorPicker label="لون السماء" value={settings.skyColor || (settings.lightingMode === 'night' ? '#101b35' : settings.lightingMode === 'sunset' ? '#e9a184' : settings.lightingMode === 'morning' ? '#b9d9f2' : '#87CEEB')} onChange={v=>update({skyColor:v})}/>
     <ToggleRow label="إظهار الظلال (نهاراً وغروباً)" checked={settings.sceneShadows ?? true} onChange={v=>update({sceneShadows:v})}/>
     <ToggleRow label="ظلال تماس ناعمة أسفل المبنى" checked={settings.contactShadows ?? true} onChange={v=>update({contactShadows:v})}/>
     <ButtonGroup label="دقة الظلال" selected={settings.shadowQuality ?? 'low'} options={[{value:'low',label:'اقتصادية'},{value:'high',label:'عالية'}]} onChange={v=>update({shadowQuality:v})}/>

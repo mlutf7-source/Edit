@@ -16,6 +16,7 @@ interface Props {
   frameDepth?: number;
   mullionWidth?: number;
   interiorGlow?: number;
+  interiorLightColor?: string;
   style?: WindowStyleType;
   sashCols?: number;
   sashRows?: number;
@@ -74,6 +75,7 @@ export const Window3D: React.FC<Props> = ({
   frameDepth = 0.08,
   mullionWidth = 0.03,
   interiorGlow = 0,
+  interiorLightColor = "#FFD49A",
   style = 'rect',
   sashCols = 1,
   sashRows = 1,
@@ -247,7 +249,7 @@ export const Window3D: React.FC<Props> = ({
         </mesh>
         <mesh position={[0, sillHeight, 0.012]}>
           <OwnedGeometry geometry={specialGeometries.glass} />
-          <meshPhysicalMaterial color={glassColor} transparent opacity={glassOpacity} roughness={glassRoughness} metalness={glassReflection} side={THREE.DoubleSide} depthWrite={false} clippingPlanes={clippingPlanes} emissive="#ffcf91" emissiveIntensity={interiorGlow} />
+          <meshPhysicalMaterial color={glassColor} transparent opacity={glassOpacity} roughness={glassRoughness} metalness={glassReflection} side={THREE.DoubleSide} depthWrite={false} clippingPlanes={clippingPlanes} emissive={interiorLightColor} emissiveIntensity={interiorGlow} />
         </mesh>
         {Array.from({ length: Math.max(0, sashCols - 1) }, (_, i) => {
           const x = -W / 2 + W * (i + 1) / sashCols;
@@ -329,7 +331,7 @@ export const Window3D: React.FC<Props> = ({
           roughness={glassRoughness}
           metalness={glassReflection}
           envMapIntensity={0.5 + glassReflection}
-          emissive="#ffcf91"
+          emissive={interiorLightColor}
           emissiveIntensity={interiorGlow}
           clippingPlanes={clippingPlanes}
           polygonOffset
@@ -348,7 +350,7 @@ export const Window3D: React.FC<Props> = ({
             roughness={glassRoughness}
             metalness={glassReflection}
           envMapIntensity={0.5 + glassReflection}
-          emissive="#ffcf91"
+          emissive={interiorLightColor}
           emissiveIntensity={interiorGlow}
             depthWrite={false}
             clippingPlanes={clippingPlanes}
@@ -369,7 +371,7 @@ export const Window3D: React.FC<Props> = ({
             roughness={glassRoughness}
             metalness={glassReflection}
           envMapIntensity={0.5 + glassReflection}
-          emissive="#ffcf91"
+          emissive={interiorLightColor}
           emissiveIntensity={interiorGlow}
             side={THREE.DoubleSide}
             depthWrite={false}

@@ -26,6 +26,7 @@ interface Props {
   lightColor?: string;
   lightIntensity?: number;
   lightOffset?: number;
+  night?: boolean;
 }
 
 // ✅ نمط الحجر المتناوب
@@ -85,6 +86,7 @@ export const Slab3D: React.FC<Props> = ({
   lightColor = '#FFE6A8',
   lightIntensity = 2.5,
   lightOffset = 0.10,
+ night = false,
 }) => {
   // ✅ استخدام الدالة الجديدة التي تدعم المصفوفة
   const footprintData = React.useMemo(
@@ -136,6 +138,12 @@ export const Slab3D: React.FC<Props> = ({
   };
   const borderY = thickness / 2;
   const lightY = -LIGHT_DEPTH / 2;
+ const balconyLightPoints = showLight && night ? lower.flatMap(f=>getEdgeInfos(f.polygon).flatMap(edge=>{
+   const x=edge.midX+edge.outX*lightOffset,z=edge.midZ+edge.outZ*lightOffset;
+   const q={x:x+edge.outX*.025,y:z+edge.outZ*.025};
+   const exposed=footprints.some(fp=>insideRing(q,fp.polygon)&&!fp.loops.slice(1).some(loop=>insideRing(q,loop))&&!lower.some(r=>insideRing(q,r.polygon)));
+   return exposed?[{x,z,key:`${f.polygon.length}-${Math.round(edge.midX*100)}-${Math.round(edge.midZ*100)}`}]:[];
+ })).slice(0,2) : [];
 
   return (
     <group position={[0, yBottom, 0]}>
@@ -250,7 +258,8 @@ export const Slab3D: React.FC<Props> = ({
                 </group>;
               });
             })}
-            {/* 3) شريط الإضاءة LED */}
+ {balconyLightPoints.map(point=><pointLight key={`balcony-fill-${point.key}`} position={[point.x,lightY-.06,point.z]} color={lightColor} intensity={Math.min(1,lightIntensity*.22)} distance={5} decay={2}/>)}
+ {/* 3) شريط الإضاءة LED */}
             {showLight && lower.flatMap(f=>getEdgeInfos(f.polygon)).flatMap((edge,i)=>{
               const count=Math.max(1,Math.ceil(edge.len/0.20));
               const len=edge.len/count;

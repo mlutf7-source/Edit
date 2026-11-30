@@ -21,6 +21,7 @@ import { splitWallByOpenings, SILL_HEIGHT } from '../../core/wallSegments3D';
 import { Door3D } from './Door3D';
 import { Window3D } from './Window3D';
 import { WindowCornice } from './WindowCornice';
+import { lightTemperatureToHex } from './lightingUtils';
 import { Column3D } from './Column3D';
 import { Stair3D, StairElement3D } from './Stair3D';
 import { RoundedCornerMesh } from './RoundedCornerMesh';
@@ -296,7 +297,8 @@ box={box}
             glassRoughness={settings.windowGlassRoughness}
             frameDepth={settings.windowFrameDepth}
             mullionWidth={settings.windowMullionWidth}
-            interiorGlow={settings.lightingMode === "night" ? settings.windowInteriorGlow ?? 0 : 0}
+            interiorGlow={settings.lightingMode === "night" ? settings.windowInteriorGlow ?? 0.45 : 0}
+            interiorLightColor={settings.windowInteriorColor ?? lightTemperatureToHex(settings.lightTemperature ?? 3200)}
             style={settings.windowStyle}
             sashCols={settings.windowSashCols}
             sashRows={settings.windowSashRows}
