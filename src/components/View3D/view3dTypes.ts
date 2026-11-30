@@ -1,6 +1,7 @@
 export type WallMaterialType = 'plain' | 'marble' | 'block' | 'stone' | 'granite' | 'brick' | 'concrete' | 'wood' | 'porcelain' | 'cladding' | 'glass';
 export type WindowStyleType = 'rect' | 'arch' | 'triangle' | 'slanted-left' | 'slanted-right';
 export type StreetSide = 'north' | 'south' | 'east' | 'west';
+export type GroundTileStyle = 'square' | 'running-bond' | 'stone';
 export type WallAppearance = Partial<Pick<View3DSettings, "wallColor" | "wallMaterial" | "wallPatternScale" | "wallRoughness" | "wallMetalness" | "wallBumpStrength" | "marbleRelief" | "marbleCourse" | "marbleDepth" | "marbleCornerWidth">>;
 export type MarbleRelief = 'none' | 'bands' | 'alternating' | 'quoins' | 'pilasters';
 export type FacadeBlockKind = 'squares' | 'diamonds' | 'flutes' | 'frame' | 'dentils' | 'crosses' | 'arches' | 'meander' | 'stepped' | 'lattice' | 'pilaster' | 'chevrons';
@@ -34,6 +35,21 @@ export interface ArchitecturalElement {
   along?: number;
   length?: number;
 }
+export type OutdoorElementKind = 'tree' | 'palm' | 'shrub' | 'flowers' | 'grass' | 'car' | 'fence' | 'gate' | 'pool' | 'fountain' | 'pergola' | 'bench' | 'streetlight' | 'paving';
+/** Project-saved site objects; independent from structural takeoffs and floor quantities. */
+export interface OutdoorElement {
+  id: string;
+  kind: OutdoorElementKind;
+  x: number;
+  z: number;
+  y: number;
+  width: number;
+  height: number;
+  depth: number;
+  rotation: number;
+  color: string;
+  secondaryColor?: string;
+}
 export interface View3DSettings {
   marbleRelief?: MarbleRelief;
   marbleCourse?: number;
@@ -41,6 +57,7 @@ export interface View3DSettings {
   marbleCornerWidth?: number;
   facadeBlocks?: Record<string, FacadeBlock[]>;
   architecturalElements?: ArchitecturalElement[];
+  outdoorElements?: OutdoorElement[];
   balconyLightOffset?: number;
   lightingMode?: 'day' | 'sunset' | 'night';
   sceneLightStrength?: number;
@@ -59,6 +76,8 @@ export interface View3DSettings {
   showStreetTrees?: boolean;
   showStreetLights?: boolean;
   showStreetGreenery?: boolean;
+  showSkyClouds?: boolean;
+  groundTileStyle?: GroundTileStyle;
 
   stairColor?: string;
   stairLandingColor?: string;
@@ -191,6 +210,7 @@ export interface View3DSettings {
                                                                                                                                                 cutSectionColor: '#B0B0B0',
                                                                                                                                                   displayFloor: 'all',
                                                                                                                                                     floorOverrides: {},
+  outdoorElements: [],
                                                                                                                                                       // ✅ افتراضيات باب المحل (شتر)
                                                                                                                                                         shopDoorColor: '#9a9a9a',
                                                                                                                                                           shopDoorSlatCount: 20,
@@ -217,6 +237,8 @@ export interface View3DSettings {
                                                                                                                                                                                                     columnMetalness: 0.05,
                                                                                                                                                                                                       // ✅ افتراضيات الأرضية والشوارع
                                                                                                                                                                                                         groundTileColor: '#c8c4bc',
+  groundTileStyle: 'square',
+  showSkyClouds: true,
                                                                                                                                                                                                           streetColor: '#3a3a3a',
                                                                                                                                                                                                             streetSides: [],
                                                                                                                                                                                                               sidewalkWidth: 2.0,
