@@ -489,9 +489,9 @@ useEffect(() => {
       }));
       if(!paths.length){studioNotify('لم تُكتشف خطوط طويلة واضحة. جرّب صورة أوضح أو ارفع دقتها.');return;}
       setVectorPreview(paths);
-      setSelectedPreviewPathIds(new Set(paths.map((_,index)=>index)));
+      setSelectedPreviewPathIds(new Set());
       const segmentCount=paths.reduce((sum,path)=>sum+Math.max(0,path.length-1),0);
-      studioNotify(`تم استخراج ${paths.length} مساراً (${segmentCount} مقطعاً). ألغِ تحديد الخطوط غير المطلوبة ثم اعتمد الباقي.`);
+      studioNotify(`تم استخراج ${paths.length} مساراً (${segmentCount} مقطعاً). لم يتم تحديد أي خط؛ اختر ما تريد الاحتفاظ به ثم اعتمده.`);
     }catch(error){studioNotify(error instanceof Error?error.message:'تعذر استخراج الخطوط من الصورة.');}
     finally{setExtractingImageLines(false);}
   };
@@ -512,7 +512,7 @@ useEffect(() => {
     props.onBeginWallDragHistory();props.onWallsChange([...props.walls,...lines]);props.onEndWallDragHistory();
     const kept=selectedPreviewPathIds.size,total=vectorPreview.length;
     setVectorPreview(null);setSelectedPreviewPathIds(new Set());
-    studioNotify(`احتُفظ بـ ${kept} مساراً وحُذفت ${total-kept} مسارات غير محددة دفعة واحدة. الخطوط المساعدة لا تدخل في حساب الكميات.`);
+    studioNotify(`احتُفظ بـ ${kept} مساراً وحُذفت المسارات غير المحددة (${total-kept}) تلقائياً. الخطوط المساعدة لا تدخل في حساب الكميات.`);
   };
   const finishBoundaryTrace = () => {
     const points = boundaryTracePoints.filter((point,index) => index === 0 || Math.hypot(point.x-boundaryTracePoints[index-1].x,point.y-boundaryTracePoints[index-1].y) > .03);
@@ -1387,10 +1387,10 @@ if (!props.planImage!.locked) {
             {vectorPreview?.map((path,index)=><polyline key={`detected-${index}`} points={path.map(point=>{const p=worldToScreen(point.x,point.y,size.w,size.h,view.zoom,view.offsetX,view.offsetY);return `${p.x},${p.y}`;}).join(' ')} fill="none" stroke={selectedPreviewPathIds.has(index)?'#00e0c5':'#8793a3'} opacity={selectedPreviewPathIds.has(index)?1:.58} strokeWidth={selectedPreviewPathIds.has(index)?4:3} strokeLinejoin="round" strokeLinecap="round" style={{pointerEvents:'stroke',cursor:'pointer'}} onPointerDown={event=>event.stopPropagation()} onClick={event=>{event.stopPropagation();setSelectedPreviewPathIds(current=>{const next=new Set(current);if(next.has(index))next.delete(index);else next.add(index);return next;});}}/>)}
           </svg>}
           {(imageToolMode||vectorPreview)&&<div dir="rtl" role="status" style={{position:'absolute',top:'auto',bottom:'max(72px, env(safe-area-inset-bottom))',right:'50%',transform:'translateX(50%)',zIndex:220,display:'flex',alignItems:'center',gap:6,flexWrap:'wrap',justifyContent:'center',maxWidth:'calc(100% - 16px)',padding:'8px 10px',borderRadius:10,border:'1px solid #32c5d7',background:'#0c2538ee',color:'#eafaff',fontSize:13}}>
-            <span>{vectorPreview?`المختار ${selectedPreviewPathIds.size}/${vectorPreview.length}؛ اضغط على المسار لإلغاء تحديده أو إعادته` : imageToolMode==='calibrate'?(calibratingImageScale?'جارٍ تحديد الضلع…':'انقر مرة واحدة فوق خط مستقيم محفوظ'):imageToolMode==='boundary-select'?`الأضلاع المختارة ${selectedRasterBoundaryPathIds.size}؛ اضغط على كل ضلع لتحديده أو إلغائه`:`زوايا محددة: ${boundaryTracePoints.length}`}</span>
+            <span>{vectorPreview?`المسارات المختارة ${selectedPreviewPathIds.size}/${vectorPreview.length}؛ اضغط على أي مسار لإضافته أو إزالته` : imageToolMode==='calibrate'?(calibratingImageScale?'جارٍ تحديد الضلع…':'انقر مرة واحدة فوق خط مستقيم محفوظ'):imageToolMode==='boundary-select'?`الأضلاع المختارة ${selectedRasterBoundaryPathIds.size}؛ اضغط على كل ضلع لتحديده أو إلغائه`:`زوايا محددة: ${boundaryTracePoints.length}`}</span>
             {vectorPreview&&<button type="button" onPointerDown={e=>e.stopPropagation()} onClick={()=>setSelectedPreviewPathIds(new Set(vectorPreview.map((_,index)=>index)))}>تحديد الكل</button>}
             {vectorPreview&&<button type="button" onPointerDown={e=>e.stopPropagation()} onClick={()=>setSelectedPreviewPathIds(new Set())}>إلغاء التحديد</button>}
-            {vectorPreview&&<button type="button" onPointerDown={e=>e.stopPropagation()} onClick={acceptVectorPreview}>اعتماد المحدد وحذف البقية</button>}
+            {vectorPreview&&<button type="button" onPointerDown={e=>e.stopPropagation()} onClick={acceptVectorPreview}>إبقاء المحدد وحذف غير المحدد</button>}
             {imageToolMode==='boundary-select'&&<button type="button" onPointerDown={e=>e.stopPropagation()} onClick={finishRasterBoundarySelection}>ربط المختار بحدود الأرض</button>}
             {imageToolMode==='boundary-select'&&<button type="button" onPointerDown={e=>e.stopPropagation()} onClick={()=>setSelectedRasterBoundaryPathIds(new Set())}>مسح الأضلاع</button>}
             {imageToolMode==='trace'&&<><button type="button" onPointerDown={e=>e.stopPropagation()} onClick={()=>setBoundaryTracePoints(points=>points.slice(0,-1))}>تراجع نقطة</button><button type="button" onPointerDown={e=>e.stopPropagation()} onClick={finishBoundaryTrace}>اعتماد الحدود</button></>}
