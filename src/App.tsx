@@ -316,7 +316,7 @@ const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
         baseWidth * img.naturalHeight / img.naturalWidth;
 
       state.setPlanImage({
-        id: 'image-1',
+        id: crypto.randomUUID(),
         url: dataUrl,
         x: 0,
         y: 0,
