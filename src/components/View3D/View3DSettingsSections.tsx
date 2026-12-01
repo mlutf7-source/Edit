@@ -269,12 +269,12 @@ export const WindowsSection: React.FC<SectionProps> = ({ settings, update }) => 
     />
     <SliderRow
       label="شفافية الزجاج"
-      value={settings.windowGlassOpacity}
+      value={1 - settings.windowGlassOpacity}
       min={0}
       max={1}
       step={0.05}
-      display={`${Math.round(settings.windowGlassOpacity * 100)}%`}
-      onChange={(v) => update({ windowGlassOpacity: v })}
+      display={`${Math.round((1 - settings.windowGlassOpacity) * 100)}%`}
+      onChange={(v) => update({ windowGlassOpacity: 1 - v })}
     />
     <ToggleRow label="دمج النوافذ المتجاورة بزجاج واحد" checked={!!settings.mergeAdjacentWindows} onChange={v=>update({mergeAdjacentWindows:v})}/>
     {settings.mergeAdjacentWindows && <SliderRow label="أقصى فراغ للدمج (م)" value={settings.windowMergeGap??.18} min={0} max={.5} step={.02} display={`${Math.round((settings.windowMergeGap??.18)*100)} سم`} onChange={v=>update({windowMergeGap:v})}/>}
