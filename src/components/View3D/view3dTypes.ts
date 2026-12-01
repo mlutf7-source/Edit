@@ -217,7 +217,7 @@ export interface View3DSettings {
                                                                                                               balconyLightColor: string;
                                                                                                               balconyLightIntensity: number;
                                                                                                               }
-                                                                                                              export const DEFAULT_VIEW3D_SETTINGS: View3DSettings = {
+                                                                                                              export const LEGACY_VIEW3D_SETTINGS: View3DSettings = {
   wallOverrides: {},
                                                                                                                 floorHeight: 3,
                                                                                                                   sectionHeight: 0,
@@ -297,7 +297,23 @@ export interface View3DSettings {
                                                                                                                                                                                                                       balconyLightColor: '#FFE6A8',
                                                                                                                                                                                                                       balconyLightIntensity: 2.5,
                                                                                                                                                                                                                       };
-                                                                                                                                                                                                                      // ✅ ألوان جاهزة للاختيار السريع
+                                                                                                                                                                                                                      
+export const DEFAULT_VIEW3D_SETTINGS: View3DSettings = {
+ ...LEGACY_VIEW3D_SETTINGS,
+ showGrid:false, wallColor:'#F2EEE5', wallMaterial:'marble', wallRoughness:.4, wallMetalness:.2, marbleRelief:'none',
+ windowFrameColor:'#363B40', windowGlassColor:'#8DB7C5', windowGlassOpacity:.65, windowGlassReflection:.45,
+ windowCorniceWidth:.12, windowCorniceDepth:.05, windowCorniceLayers:1, windowSillOrnament:'none', windowCorniceOrnament:false,
+ corniceColor:'#F2EEE5', doorColor:'#D2B48C', mainDoorSheetColor:'#594233',
+ shopCorniceStyle:'legacy', shopCorniceWidth:.15, shopCorniceDepth:.08, shopSeparatorHeight:.2, shopTransomHeight:.5, shopTransomShape:'rect', shopTransomVisible:true, shopSideCornice:true, shopTopCornice:true, shopSeparatorCornice:true,
+ facadeCornice:'simple', facadeBandHeight:.2, facadeDepth:.1, facadeBelt:false, facadeScreen:false, facadeBlocks:{}, architecturalElements:[],
+ balconyRailing:'glass', balconyRailingHeight:1.1, balconyRailingColor:'#363B40', stairColor:'#F2EEE5', stairLandingColor:'#F2EEE5', stairRailing:'metal',
+ lightingMode:'day', sunElevation:45, sunAzimuth:45, lightTemperature:3000, showBalconyLight:false, showGardenLights:false, sceneShadows:true, shadowQuality:'low', cameraFov:40, skyColor:'#B9D9F2', groundTileColor:'#D9D9D9', showStreetTrees:false, showStreetGreenery:false, showStreetLights:false,
+};
+export function getNewView3DSettings(): View3DSettings {
+ try { const raw=localStorage.getItem('view3d-user-defaults'); if(raw) return {...DEFAULT_VIEW3D_SETTINGS,...JSON.parse(raw),floorOverrides:{},wallOverrides:{},facadeBlocks:{},architecturalElements:[],outdoorElements:[],savedCameraViews:[]}; } catch {}
+ return {...DEFAULT_VIEW3D_SETTINGS};
+}
+// ✅ ألوان جاهزة للاختيار السريع
                                                                                                                                                                                                                       export const COLOR_PALETTE = [
                                                                                                                                                                                                                         '#FFFFFF', '#F5F0E8', '#FFF8DC', '#EDE9E0',
                                                                                                                                                                                                                           '#F0F0F0', '#D9D9D9', '#B0B0B0', '#808080',
