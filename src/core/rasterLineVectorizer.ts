@@ -6,6 +6,11 @@ export interface RasterLineExtraction {
   paths: Point[][];
 }
 
+export interface RasterLineExtractionOptions {
+  /** Set false for click-based calibration so hatch filtering cannot hide a selected boundary. */
+  suppressHatches?: boolean;
+}
+
 const MAX_SIDE = 1000;
 
 function isDarkRow(data: Uint8ClampedArray, width: number, y: number): number {
@@ -96,25 +101,31 @@ function pathLength(path:number[],width:number):number {
   return length;
 }
 
-/** Removes dense, repeated short strokes typical of hatch fills while retaining contours and roads. */
+/** Removes isolated, repeated short strokes typical of hatch fills while retaining connected contours and roads. */
 function suppressHatchPaths(paths:number[][],width:number,height:number):number[][]{
   const maxDimension=Math.max(width,height),shortLimit=maxDimension*.12,clusterRadius=Math.max(72,maxDimension*.1);
+  const endpointUse=new Map<number,number>();
+  for(const path of paths){
+    endpointUse.set(path[0],(endpointUse.get(path[0])??0)+1);
+    endpointUse.set(path[path.length-1],(endpointUse.get(path[path.length-1])??0)+1);
+  }
   const metrics=paths.map(path=>{
     const first=path[0],last=path[path.length-1];
     let centerX=0,centerY=0;
     for(const index of path){centerX+=index%width;centerY+=Math.floor(index/width);}
     centerX/=path.length;centerY/=path.length;
     const length=pathLength(path,width);
-    return{path,length,angle:Math.atan2(Math.floor(last/width)-Math.floor(first/width),(last%width)-(first%width)),centerX,centerY,short:length<=shortLimit};
+    const connected=first===last||(endpointUse.get(first)??0)>1||(endpointUse.get(last)??0)>1;
+    return{path,length,angle:Math.atan2(Math.floor(last/width)-Math.floor(first/width),(last%width)-(first%width)),centerX,centerY,short:length<=shortLimit,connected};
   });
   const grid=new Map<string,typeof metrics>();
   for(const metric of metrics){
-    if(!metric.short)continue;
+    if(!metric.short||metric.connected)continue;
     const key=`${Math.floor(metric.centerX/clusterRadius)},${Math.floor(metric.centerY/clusterRadius)}`;
     const bucket=grid.get(key)??[];bucket.push(metric);grid.set(key,bucket);
   }
   return metrics.filter(candidate=>{
-    if(!candidate.short)return true;
+    if(!candidate.short||candidate.connected)return true;
     let repeated=0;
     const cellX=Math.floor(candidate.centerX/clusterRadius),cellY=Math.floor(candidate.centerY/clusterRadius);
     for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(const other of grid.get(`${cellX+dx},${cellY+dy}`)??[]){
@@ -183,13 +194,14 @@ function buildMask(data:Uint8ClampedArray,width:number,height:number,kind:'dark'
   const mask=new Uint8Array(width*height);
   for(let i=0,p=0;i<mask.length;i++,p+=4){
     const r=data[p],g=data[p+1],b=data[p+2],max=Math.max(r,g,b),min=Math.min(r,g,b),luma=.2126*r+.7152*g+.0722*b;
-    mask[i]=kind==='dark' ? (luma<88&&max-min<48?1:0) : (max-min>52&&max>100?1:0);
+    // Accept dark/gray drafting ink and muted colored survey strokes across common scan qualities.
+    mask[i]=kind==='dark' ? (luma<112&&max-min<58?1:0) : (max-min>42&&max>95?1:0);
   }
   return mask;
 }
 
 /** Finds long dark and coloured strokes, thins them, then converts their centerlines to polylines. */
-export async function extractRasterLinePaths(url:string):Promise<RasterLineExtraction>{
+export async function extractRasterLinePaths(url:string,options:RasterLineExtractionOptions={}):Promise<RasterLineExtraction>{
   const image=new Image();
   await new Promise<void>((resolve,reject)=>{image.onload=()=>resolve();image.onerror=()=>reject(new Error('تعذر قراءة الصورة لاستخراج خطوطها.'));image.src=url;});
   const sourceWidth=image.naturalWidth,sourceHeight=image.naturalHeight;
@@ -213,7 +225,8 @@ export async function extractRasterLinePaths(url:string):Promise<RasterLineExtra
     for(let y=0;y<top;y++)mask.fill(0,y*width,(y+1)*width);
     for(let y=bottom;y<height;y++)mask.fill(0,y*width,(y+1)*width);
     thin(mask,width,height);
-    const candidates=suppressHatchPaths(tracePaths(mask,width,height),width,height);
+    const traced=tracePaths(mask,width,height);
+    const candidates=options.suppressHatches===false?traced:suppressHatchPaths(traced,width,height);
     for(const path of candidates){
       const length=pathLength(path,width);
       if(length<Math.max(16,Math.max(width,height)*.014))continue;
