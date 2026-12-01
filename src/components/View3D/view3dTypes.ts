@@ -59,6 +59,22 @@ export interface SavedCameraView {
   fov: number;
 }
 export interface View3DSettings {
+  shopCorniceStyle?: 'legacy' | 'straight' | 'stepped' | 'classic' | 'bold' | 'arched' | 'none';
+  shopCorniceWidth?: number;
+  shopCorniceDepth?: number;
+  shopSeparatorHeight?: number;
+  shopTransomHeight?: number;
+  shopArchHeight?: number;
+  shopTransomShape?: 'rect' | 'arch';
+  shopTransomVisible?: boolean;
+  shopSideCornice?: boolean;
+  shopTopCornice?: boolean;
+  shopSeparatorCornice?: boolean;
+  shopCorniceColor?: string;
+  shopTransomColor?: string;
+  shopTransomDivisions?: number;
+  shopCorniceMaterial?: 'marble' | 'stone' | 'paint';
+
   marbleRelief?: MarbleRelief;
   marbleCourse?: number;
   marbleDepth?: number;
