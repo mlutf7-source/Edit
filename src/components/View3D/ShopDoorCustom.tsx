@@ -11,7 +11,7 @@ export function ShopDoorCustom({width:w,height:h,thickness,sign,settings:s}:{wid
  const vh=transom?Math.min(s.shopTransomHeight??.4,h*.45):0;
  const sh=h-top-band-vh, y=sh+band, arch=s.shopTransomShape==='arch';
  const rise=arch?Math.min(s.shopArchHeight??.2,vh*.8,w/2):0;
- const z=-sign*(d/2-.001), color=s.shopCorniceColor??s.shopBaseColor;
+ const z=-sign*(thickness/2+d/2-.001), color=s.shopCorniceColor??s.shopBaseColor;
  const roughness=s.shopCorniceMaterial==='marble'?.3:s.shopCorniceMaterial==='paint'?.65:.85;
  const frame=Math.min(.04,w/12,vh/5), count=s.shopDoorModel==='solid'?1:Math.max(8,Math.min(60,Math.round(s.shopDoorSlatCount)));
  const curve=(x:number)=>vh-rise+rise*Math.sqrt(Math.max(0,1-(2*x/w)**2));

@@ -5,7 +5,7 @@ import { StudioIcon } from '../Toolbar/StudioIcon';
 import { DEFAULT_VIEW3D_SETTINGS, type View3DSettings } from './view3dTypes';
 import {
   DimensionsSection, SlabsSection, WallsSection, DoorsSection, ShopDoorsSection, WindowsSection,
-  CorniceSection, FenceSection, ViewScopeSection, StreetsSection,
+  CorniceSection, SolidWallDecorationsSection, FenceSection, ViewScopeSection, StreetsSection,
   BalconyLightSection, SceneLightingSection, OutdoorElementsSection,
   ArchitecturalElementsSection,
 } from './View3DSettingsSections';
@@ -137,8 +137,11 @@ export const View3DSettingsDialog: React.FC<Props> = ({
 {category==='shop' && <ShopDoorsSection {...sectionProps} />}
             </section>
             <section style={{...selectorPanel,marginBottom:0,padding:8}}>
-              <button type="button" aria-expanded={category==='cornice'} onClick={()=>setCategory(v=>v==='cornice'?'':'cornice')} style={{...secondaryButton,width:'100%',textAlign:'right',justifyContent:'space-between'}}><span><strong>الكرانيش والزخارف</strong><small style={{display:'block',color:palette.muted,fontWeight:400,marginTop:4}}>إطارات الفتحات وأحزمة الواجهة</small></span><span aria-hidden="true">{category==='cornice'?'▲':'▼'}</span></button>
+              <button type="button" aria-expanded={category==='cornice'} onClick={()=>setCategory(v=>v==='cornice'?'':'cornice')} style={{...secondaryButton,width:'100%',textAlign:'right',justifyContent:'space-between'}}><span><strong>كرانيش الفتحات وأحزمة الواجهة</strong><small style={{display:'block',color:palette.muted,fontWeight:400,marginTop:4}}>إطارات الفتحات وأحزمة الواجهة</small></span><span aria-hidden="true">{category==='cornice'?'▲':'▼'}</span></button>
               {category==='cornice' && <CorniceSection {...sectionProps} />}
+              <button type="button" aria-expanded={category==='solidDecor'} onClick={()=>setCategory(v=>v==='solidDecor'?'':'solidDecor')} style={{...secondaryButton,width:'100%',textAlign:'right'}}>زخارف الجدران المصمتة – شرائح وشبك مستقل عن الفتحات</button>
+              {category==='solidDecor' && <SolidWallDecorationsSection {...sectionProps} />}
+
             </section>
             <section style={{...selectorPanel,marginBottom:0,padding:8}}>
               <button type="button" aria-expanded={category==='architecture'} onClick={()=>setCategory(v=>v==='architecture'?'':'architecture')} style={{...secondaryButton,width:'100%',textAlign:'right',justifyContent:'space-between'}}><span><strong>العناصر المعمارية</strong><small style={{display:'block',color:palette.muted,fontWeight:400,marginTop:4}}>الأعمدة والتيجان والعناصر البارزة</small></span><span aria-hidden="true">{category==='architecture'?'▲':'▼'}</span></button>

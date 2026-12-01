@@ -24,7 +24,7 @@ export function FacadeRelief({paths,settings,height,floor,selected,onPick,onBloc
     const batch=batches.get(key)??{v:[],color:c,target};batches.set(key,batch);const v=batch.v;if(v.length>1800000)return;
     const q=(a:number[],b:number[],c:number[],d:number[])=>v.push(...a,...b,...c,...a,...c,...d);
     const cuts=[l,...lengths.filter(s=>s>l&&s<r),r];
-    for(let i=1;i<cuts.length;i++){const a=cuts[i-1],b=cuts[i];const A=point(a,lo,d),B=point(b,lo,d),C=point(b,hi,d),D=point(a,hi,d);q(A,B,C,D);q(D,C,point(b,hi,.001),point(a,hi,.001));q(point(a,lo,.001),point(b,lo,.001),B,A);if(i===1)q(point(a,lo,.001),A,D,point(a,hi,.001));if(i===cuts.length-1)q(B,point(b,lo,.001),point(b,hi,.001),C);}
+    for(let i=1;i<cuts.length;i++){const a=cuts[i-1],b=cuts[i];const A=point(a,lo,d),B=point(b,lo,d),C=point(b,hi,d),D=point(a,hi,d);q(A,B,C,D);q(point(b,lo,-.001),point(a,lo,-.001),point(a,hi,-.001),point(b,hi,-.001));q(D,C,point(b,hi,-.001),point(a,hi,-.001));q(point(a,lo,-.001),point(b,lo,-.001),B,A);if(i===1)q(point(a,lo,-.001),A,D,point(a,hi,-.001));if(i===cuts.length-1)q(B,point(b,lo,-.001),point(b,hi,-.001),C);}
    };
    const panel=(x:number,y:number,w:number,h:number,d:number,c:string)=>{
     let parts=[{left:x,right:x+w,bottom:y,top:y+h}];
