@@ -253,7 +253,7 @@ if (typeof c.update === 'function') c.update();
                                                                                                                                                                                                                                                                                                                                                                                                                                     }, [maxFloor, floorHeights, settings, slabThicknesses]);
 
   const continuousWindowStacks = React.useMemo(() => {
-    if (!settings.continuousGlazing || displayFloor !== 'all') return [] as { window: WindowType; wall: Wall; floor: number; ids: string[] }[];
+    if (!settings.continuousGlazing || displayFloor !== 'all' || Array.from({length:maxFloor+1},(_,f)=>f).some(f=>{const h=resolveSettingsForFloor(settings,f).sectionHeight;return h>0&&h<(floorHeights[f]??resolveSettingsForFloor(settings,f).floorHeight);})) return [] as { window: WindowType; wall: Wall; floor: number; ids: string[] }[];
     const wallById = new Map(normalWalls.map(w=>[w.id,w]));
     const centerOf = (win: WindowType, wall: Wall) => {
       if (win.center) return win.center;
@@ -290,7 +290,7 @@ if (typeof c.update === 'function') c.update();
       stacks.push({window:{...base,height:span+base.height},wall,floor:baseFloor,ids});
     }
     return stacks;
-  },[settings.continuousGlazing,displayFloor,windows,normalWalls,maxFloor,floorBaseY]);
+  },[settings,displayFloor,windows,normalWalls,maxFloor,floorBaseY,floorHeights]);
   const continuousWindowIds = React.useMemo(()=>new Set(continuousWindowStacks.flatMap(s=>s.ids)),[continuousWindowStacks]);
                                                                                                                                                                                                                                                                                                                                                                                                                                       const totalHeight = React.useMemo(() => {
                                                                                                                                                                                                                                                                                                                                                                                                                                           return floorBaseY[maxFloor] + (floorHeights[maxFloor] ?? resolveSettingsForFloor(settings, maxFloor).floorHeight) + slabThicknesses[maxFloor];

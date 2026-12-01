@@ -134,26 +134,26 @@ export const Slab3D: React.FC<Props> = ({
             if(dist(prev,forward?g.tangentA:g.tangentB)>dist(prev,p)+0.005 || dist(next,forward?g.tangentB:g.tangentA)>dist(next,p)+0.005)return [p];
             return forward?pts:pts.reverse();
           });
-          return {...f,polygon,loops:[polygon]};
+          return {...f,polygon,loops:[polygon,...f.loops.slice(1)]};
         });
       };
       const lower = footprintsFor(walls);
       const upper = footprintsFor(aboveWalls);
-      if (!upper.length) return {lower, combined:lower};
-      if (!lower.length) return {lower, combined:upper};
+      if (!upper.length) return {lower, upper, combined:lower};
+      if (!lower.length) return {lower, upper, combined:upper};
       try {
         const rings = unionRings([...lower, ...upper].map(f => f.polygon));
         const outer = rings.filter(r => ringArea(r) > 0);
-        if (!outer.length) return {lower, combined:lower};
-        return {lower, combined:outer.map(polygon => ({polygon, valid:true, loops:[polygon, ...rings.filter(r => ringArea(r)<0 && insideRing(r[0],polygon))]}))};
-      } catch (error) { console.warn('Slab union failed',error); return {lower, combined:lower}; }
+        if (!outer.length) return {lower, upper, combined:lower};
+        return {lower, upper, combined:outer.map(polygon => ({polygon, valid:true, loops:[polygon, ...rings.filter(r => ringArea(r)<0 && insideRing(r[0],polygon))]}))};
+      } catch (error) { console.warn('Slab union failed',error); return {lower, upper, combined:lower}; }
     },
     [walls, aboveWalls, roundedCorners]
   );
 
   const footprints=footprintData.combined;
   const lower=footprintData.lower;
-  const upper = React.useMemo(() => extractAllBuildingFootprints(aboveWalls), [aboveWalls]);
+  const upper = footprintData.upper;
   if (!footprints || footprints.length === 0) return null;
 
   const extrudeSettings = {
@@ -190,7 +190,7 @@ export const Slab3D: React.FC<Props> = ({
         let globalIsProud = true;
         const allStones: { edge: any; stone: any; idx: number }[] = [];
 
-        edges.forEach((edge, edgeIdx) => {
+        if (edgeStyle === 'stone') edges.forEach((edge, edgeIdx) => {
           if (edgeIdx > 0) {
             const prev = edges[edgeIdx - 1];
             let angleDiff = Math.abs(edge.angle - prev.angle);
@@ -283,7 +283,7 @@ export const Slab3D: React.FC<Props> = ({
                 </group>;
               });
             })}
- {balconyLightPoints.map(point=><pointLight key={`balcony-fill-${point.key}`} position={[point.x,lightY-.06,point.z]} color={lightColor} intensity={Math.min(1,lightIntensity*.22)} distance={5} decay={2}/>)}
+ {fIdx === 0 && balconyLightPoints.map(point=><pointLight key={`balcony-fill-${point.key}`} position={[point.x,lightY-.06,point.z]} color={lightColor} intensity={Math.min(1,lightIntensity*.22)} distance={5} decay={2}/>)}
  {/* 3) شريط الإضاءة LED */}
             {showLight && lower.flatMap(f=>getEdgeInfos(f.polygon)).flatMap((edge,i)=>{
               const count=Math.max(1,Math.ceil(edge.len/0.20));
