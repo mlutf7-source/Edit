@@ -7,6 +7,7 @@ import { useSectionPlanes } from './SectionContext';
 
 interface Props {
   box: WallBox;
+  windowSill?: boolean;
 wall?: Wall;
   matProps: any;
   texture: THREE.Texture | null;
@@ -20,6 +21,7 @@ wall?: Wall;
 
 export const WallMesh: React.FC<Props> = ({
   box,
+  windowSill = false,
   wall,
   matProps,
   texture,
@@ -88,16 +90,27 @@ export const WallMesh: React.FC<Props> = ({
 
     // ✅ جدار خارجي
     if (box.normalSign > 0) {
-      return [neutralMaterial, neutralMaterial, topFaceMaterial, neutralMaterial, interiorMaterial, exteriorMaterial];
+      return [neutralMaterial, neutralMaterial, topFaceMaterial, neutralMaterial, interiorMaterial, exteriorMaterial, exteriorMaterial, interiorMaterial];
     } else {
-      return [neutralMaterial, neutralMaterial, topFaceMaterial, neutralMaterial, exteriorMaterial, interiorMaterial];
+      return [neutralMaterial, neutralMaterial, topFaceMaterial, neutralMaterial, exteriorMaterial, interiorMaterial, exteriorMaterial, interiorMaterial];
     }
     };
     return {materials:build(),resources};
   }, [box, wall, matProps, texture, repeatScale, isFence, isCut, cutColor, clippingPlanes]);
 
   const geometry = React.useMemo(() => {
-  const g = new THREE.BoxGeometry(...box.size);
+  const g = new THREE.BoxGeometry(...box.size,1,1,windowSill && box.isExterior ? 2 : 1);
+  if(windowSill && box.isExterior && !isFence){
+    const top=g.groups.find(group=>group.materialIndex===2);
+    if(top && g.index){
+      const start=top.start,count=top.count;g.groups=g.groups.filter(group=>group!==top);
+      const pos=g.attributes.position;
+      for(let i=start;i<start+count;i+=3){
+        const z=(pos.getZ(g.index.getX(i))+pos.getZ(g.index.getX(i+1))+pos.getZ(g.index.getX(i+2)))/3;
+        g.addGroup(i,3,z*box.normalSign<0?6:7);
+      }
+    }
+  }
   if (wall) {
     const dx=wall.end.x-wall.start.x, dz=wall.end.y-wall.start.y;
     const len=Math.hypot(dx,dz)||1;
@@ -107,7 +120,7 @@ export const WallMesh: React.FC<Props> = ({
     uv.needsUpdate=true;
   }
   return g;
-},[box,wall,repeatScale]);
+},[box,wall,repeatScale,windowSill,isFence]);
 React.useEffect(()=>()=>geometry.dispose(),[geometry]);
 const {materials}=owned;
   React.useEffect(()=>()=>{owned.resources.forEach(r=>r.dispose());},[owned]);

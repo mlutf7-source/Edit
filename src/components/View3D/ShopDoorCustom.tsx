@@ -6,12 +6,12 @@ export function ShopDoorCustom({width:w,height:h,thickness,sign,settings:s}:{wid
  const clippingPlanes=useSectionPlanes();
  const t=Math.min(s.shopCorniceWidth??.2,w/4,h/5), d=s.shopCorniceDepth??.08;
  const style=s.shopCorniceStyle, show=style!=='none', transom=s.shopTransomVisible!==false;
- const top=transom?Math.min(t,h*.15):0;
+ const top=transom?Math.min(.2,h*.15):0;
  const band=transom?Math.min(s.shopSeparatorHeight??.4,h*.2):0;
  const vh=transom?Math.min(s.shopTransomHeight??.4,h*.45):0;
  const sh=h-top-band-vh, y=sh+band, arch=s.shopTransomShape==='arch';
  const rise=arch?Math.min(s.shopArchHeight??.2,vh*.8,w/2):0;
- const z=sign*(thickness/2+d/2+.002), color=s.shopCorniceColor??s.shopBaseColor;
+ const z=-sign*(d/2-.001), color=s.shopCorniceColor??s.shopBaseColor;
  const roughness=s.shopCorniceMaterial==='marble'?.3:s.shopCorniceMaterial==='paint'?.65:.85;
  const frame=Math.min(.04,w/12,vh/5), count=s.shopDoorModel==='solid'?1:Math.max(8,Math.min(60,Math.round(s.shopDoorSlatCount)));
  const curve=(x:number)=>vh-rise+rise*Math.sqrt(Math.max(0,1-(2*x/w)**2));
@@ -32,6 +32,6 @@ export function ShopDoorCustom({width:w,height:h,thickness,sign,settings:s}:{wid
  </>}
  {show&&s.shopSideCornice!==false&&[-1,1].map(side=>trim('side'+side,side*(w+t)/2,h/2,t,h))}
  {show&&s.shopTopCornice!==false&&trim('top',0,h+t/2,w+2*t,t)}
- {show&&s.shopTopCornice!==false&&(style==='stepped'||style==='classic'||style==='bold')&&box('cap',0,h+t*.85,z+sign*d*.2,w+2.5*t,t*.35,d*1.4,color,roughness)}
+ {show&&s.shopTopCornice!==false&&(style==='stepped'||style==='classic'||style==='bold')&&box('cap',0,h+t*.85,z-sign*d*.2,w+2.5*t,t*.35,d*1.4,color,roughness)}
  </group>;
 }

@@ -332,7 +332,9 @@ export const CorniceSection: React.FC<SectionProps> = ({ settings, update }) => 
     </>}
       <ButtonGroup label="كورنيش أفقي" selected={settings.facadeCornice || 'none'} options={[{value:'none',label:'بدون'},{value:'simple',label:'بسيط'},{value:'stepped',label:'متدرج'}]} onChange={v=>update({facadeCornice:v==='none'?false:v})}/>
     <ToggleRow label="حزام أفقي زخرفي" checked={!!settings.facadeBelt} onChange={v=>update({facadeBelt:v})}/>
-    <ButtonGroup label="زخارف الجدران المصمتة" selected={settings.facadeScreen || 'none'} options={[{value:'none',label:'بدون'},{value:'fins',label:'شرائح رأسية'},{value:'lattice',label:'شبكية'}]} onChange={v=>update({facadeScreen:v==='none'?false:v})}/>
+    <h4 style={{margin:"12px 0 4px"}}>زخارف الجدران المصمتة</h4>
+    <p style={{fontSize:12}}>تعمل بصورة مستقلة عن كرانيش النوافذ والأبواب، على الجدران الخالية من الفتحات.</p>
+    <ButtonGroup label="زخارف الجدران المصمتة (مستقلة عن كرانيش الفتحات)" selected={settings.facadeScreen || 'none'} options={[{value:'none',label:'بدون'},{value:'fins',label:'شرائح رأسية'},{value:'lattice',label:'شبكية'}]} onChange={v=>update({facadeScreen:v==='none'?false:v})}/>
     <ColorPicker label="لون زخارف الواجهة" value={settings.facadeColor??'#eee8dc'} onChange={v=>update({facadeColor:v})}/>
     <SliderRow label="ارتفاع الحزام (م)" value={settings.facadeBandHeight??.16} min={.04} max={.4} step={.01} display={`${Math.round((settings.facadeBandHeight??.16)*100)} سم`} onChange={v=>update({facadeBandHeight:v})}/>
     <SliderRow label="بروز الزخارف (م)" value={settings.facadeDepth??.08} min={.02} max={.3} step={.01} display={`${Math.round((settings.facadeDepth??.08)*100)} سم`} onChange={v=>update({facadeDepth:v})}/>
@@ -681,7 +683,7 @@ export const ShopDoorsSection: React.FC<SectionProps> = ({settings,update}) => (
     />
     <ButtonGroup label="نموذج الشتر" selected={settings.shopDoorModel ?? 'slats'} options={[{value:'slats',label:'شرائح'},{value:'solid',label:'مصمت'}]} onChange={v=>update({shopDoorModel:v})}/>
 <ButtonGroup label="شكل الكورنيش" selected={settings.shopCorniceStyle ?? 'legacy'} options={[{value:'legacy',label:'التصميم الأصلي'},{value:'straight',label:'مستقيم'},{value:'stepped',label:'متدرج'},{value:'classic',label:'كلاسيكي'},{value:'bold',label:'بارز'},{value:'arched',label:'مقوس'},{value:'none',label:'بدون كورنيش'}]} onChange={v=>update({shopCorniceStyle:v, ...(v==='arched'?{shopTransomShape:'arch' as const}:{})})}/>
-{settings.shopCorniceStyle && settings.shopCorniceStyle !== 'legacy' && <>
+<>
 <ToggleRow label="إظهار النافذة العلوية" checked={settings.shopTransomVisible ?? true} onChange={v=>update({shopTransomVisible:v})}/>
 {settings.shopTransomVisible !== false && <>
 <ButtonGroup label="شكل النافذة العلوية" selected={settings.shopTransomShape ?? 'rect'} options={[{value:'rect',label:'مستطيلة'},{value:'arch',label:'مقوسة'}]} onChange={v=>update({shopTransomShape:v})}/>
@@ -698,5 +700,5 @@ export const ShopDoorsSection: React.FC<SectionProps> = ({settings,update}) => (
 <ColorPicker label="لون الكورنيش" value={settings.shopCorniceColor ?? settings.shopBaseColor} onChange={v=>update({shopCorniceColor:v})}/>
 <ButtonGroup label="تشطيب الكورنيش" selected={settings.shopCorniceMaterial ?? 'stone'} options={[{value:'marble',label:'رخام'},{value:'stone',label:'حجر'},{value:'paint',label:'دهان'}]} onChange={v=>update({shopCorniceMaterial:v})}/>
 </>}
-</>}
+</>
 </SectionShell>);

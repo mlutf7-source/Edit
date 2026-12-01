@@ -181,7 +181,7 @@ export const FloorContent: React.FC<Props> = ({
       const clear=![...fWindows,...fDoors,...fOpenings].some(o=>o.wallId===w.id);
       const g=getCurvedWallGeometry(w);
       const dx0=w.end.x-w.start.x,dy0=w.end.y-w.start.y,len0=Math.hypot(dx0,dy0)||1;
-      const holes=[...fWindows.filter(o=>o.wallId===w.id).map(o=>({o,bottom:SILL_HEIGHT})),...fDoors.filter(o=>o.wallId===w.id).map(o=>({o,bottom:doorElevations[o.id]??0})),...fOpenings.filter(o=>o.wallId===w.id).map(o=>({o,bottom:o.elevation??0}))].map(({o,bottom})=>{
+      const holes=[...windowGroups.map(g=>g.window).filter(o=>o.wallId===w.id).map(o=>({o,bottom:SILL_HEIGHT})),...fDoors.filter(o=>o.wallId===w.id).map(o=>({o,bottom:doorElevations[o.id]??0})),...fOpenings.filter(o=>o.wallId===w.id).map(o=>({o,bottom:o.elevation??0}))].map(({o,bottom})=>{
         const mid=o.center?((o.center.x-w.start.x)*dx0+(o.center.y-w.start.y)*dy0)/len0:o.position+o.width/2;
         let center=mid,half=o.width/2+.002;
         if(g){const span=Math.abs(g.arcSpan);center=(span/2+Math.asin(Math.max(-1,Math.min(1,(2*mid/len0-1)*Math.sin(span/2)))))*g.outerRadius;half=half/g.radius*g.outerRadius;}
@@ -193,12 +193,24 @@ export const FloorContent: React.FC<Props> = ({
       let lo=0,hi=len;
       for(const c of corners){const t=c.a.id===w.id?c.g.tangentA:c.b.id===w.id?c.g.tangentB:null;if(!t)continue;const d=(t.x-w.start.x)*ux+(t.y-w.start.y)*uy;if(d<len/2)lo=Math.max(lo,d);else hi=Math.min(hi,d);}
       if(hi<=lo)continue;
-      const at=(d:number)=>({x:w.start.x+ux*d+normal.x*w.thickness/2,y:w.start.y+uy*d+normal.y*w.thickness/2});
+      const at=(d:number)=>({x:w.start.x+ux*d,y:w.start.y+uy*d});
       paths.push({points:[at(lo),at(hi)],normals:[normal,normal],length:hi-lo,clear,wallId:w.id,holes:holes.map(h=>({...h,left:h.left-lo,right:h.right-lo}))});
     }
     for(const {g,a,b} of corners){if(a.type!=='exterior'||b.type!=='exterior')continue;const span=Math.atan2(Math.sin(g.endAngle-g.startAngle),Math.cos(g.endAngle-g.startAngle));arc(g.center,g.radius,g.startAngle,span,false,undefined,true);}
+    // Shared straight-wall endpoints use a common offset intersection (miter).
+    const straight=paths.filter(p=>p.points.length===2 && !p.corner);
+    for(let i=0;i<straight.length;i++)for(let j=i+1;j<straight.length;j++){
+      const a=straight[i],b=straight[j];
+      for(const ai of [0,1])for(const bi of [0,1]){
+        if(Math.hypot(a.points[ai].x-b.points[bi].x,a.points[ai].y-b.points[bi].y)>.001)continue;
+        const n=a.normals[ai],m=b.normals[bi],den=1+n.x*m.x+n.y*m.y;
+        if(den<.25)continue;
+        const shared={x:(n.x+m.x)/den,y:(n.y+m.y)/den};
+        a.normals[ai]=shared;b.normals[bi]=shared;
+      }
+    }
     return paths;
-  },[fWalls,fWindows,fDoors,fOpenings,corners,doorElevations]);
+  },[fWalls,fWindows,fDoors,fOpenings,corners,doorElevations,windowGroups]);
   return (
     <>
       {/* 1 — الجدران */}
@@ -232,6 +244,13 @@ export const FloorContent: React.FC<Props> = ({
               
               wall={wall}
 box={box}
+              windowSill={Math.abs(box.position[1]+box.size[1]/2-SILL_HEIGHT)<.0001 && windowGroups.some(({window:o})=>{
+                if(o.wallId!==wall.id)return false;
+                const dx=wall.end.x-wall.start.x,dy=wall.end.y-wall.start.y,len=Math.hypot(dx,dy)||1;
+                const along=(p:{x:number;y:number})=>((p.x-wall.start.x)*dx+(p.y-wall.start.y)*dy)/len;
+                const mid=o.center?along(o.center):o.position+o.width/2;
+                return Math.abs(along({x:box.position[0],y:box.position[2]})-mid)+box.size[0]/2<=o.width/2+.001;
+              })}
               {...appearance(wall)}
               isCut={isCut}
               cutColor={settings.cutSectionColor ?? '#B0B0B0'}
