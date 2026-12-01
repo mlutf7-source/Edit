@@ -18,8 +18,9 @@ export function RoundedCornerMesh({g,height,exterior,matProps,texture,repeatScal
     for(let i=0;i<pos.count;i++) {
       const x=pos.getX(i)-g.center.x,y=pos.getY(i)-g.center.y;
       const a=Math.atan2(y,x), tau=2*Math.PI;
-      const delta=span<0?((g.startAngle-a)%tau+tau)%tau:((a-g.startAngle)%tau+tau)%tau;
-      if(Math.abs(normal.getZ(i))<0.5) uv.setXY(i,(uvStart+uvDirection*(delta>tau-1e-5?0:delta)*Math.hypot(x,y))*repeatScale,(height-pos.getZ(i))*repeatScale);
+      const raw=span<0?((g.startAngle-a)%tau+tau)%tau:((a-g.startAngle)%tau+tau)%tau;
+      const delta=Math.min(Math.abs(span),raw>tau-1e-5?0:raw);
+      if(Math.abs(normal.getZ(i))<0.5) uv.setXY(i,(uvStart+uvDirection*delta*Math.hypot(x,y))*repeatScale,(height-pos.getZ(i))*repeatScale);
       else uv.setXY(i,pos.getX(i)*repeatScale,pos.getY(i)*repeatScale);
     }
     uv.needsUpdate=true;
@@ -53,10 +54,18 @@ export function RoundedCornerMesh({g,height,exterior,matProps,texture,repeatScal
     return geo;
   },[g,height,repeatScale,uvStart,uvDirection]);
   React.useEffect(()=>()=>geometry.dispose(),[geometry]);
+  // Match the straight wall UV convention and material maps without mutating shared textures.
+  const maps=React.useMemo(()=>{
+    if(!texture)return {map:null,roughnessMap:undefined,bumpMap:undefined};
+    const clone=(t:THREE.Texture)=>{const c=t.clone();c.repeat.set(1,1);c.needsUpdate=true;return c;};
+    const source=texture.userData as {surfaceRoughnessMap?:THREE.Texture;surfaceBumpMap?:THREE.Texture};
+    return {map:clone(texture),roughnessMap:source.surfaceRoughnessMap?clone(source.surfaceRoughnessMap):undefined,bumpMap:source.surfaceBumpMap?clone(source.surfaceBumpMap):undefined};
+  },[texture]);
+  React.useEffect(()=>()=>{maps.map?.dispose();maps.roughnessMap?.dispose();maps.bumpMap?.dispose();},[maps]);
   const props=exterior?matProps:{color:INTERIOR_PAINT_COLOR,roughness:0.9};
   return <mesh geometry={geometry} rotation={[Math.PI/2,0,0]} position={[0,height,0]} castShadow receiveShadow>
-    <meshStandardMaterial attach="material-0" {...props} color={isCut?cutColor:props.color} map={!isCut&&exterior?texture:null} clippingPlanes={planes}/>
-    <meshStandardMaterial attach="material-1" {...props} map={exterior?texture:null} clippingPlanes={planes}/>
+    <meshStandardMaterial attach="material-0" {...props} color={isCut?cutColor:props.color} {...(!isCut&&exterior?maps:{map:null})} clippingPlanes={planes}/>
+    <meshStandardMaterial attach="material-1" {...props} {...(exterior?maps:{map:null})} clippingPlanes={planes}/>
     <meshStandardMaterial attach="material-2" color={INTERIOR_PAINT_COLOR} roughness={0.9} clippingPlanes={planes}/>
   </mesh>;
 }

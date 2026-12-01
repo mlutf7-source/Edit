@@ -142,7 +142,8 @@ export const Slab3D: React.FC<Props> = ({
       if (!upper.length) return {lower, upper, combined:lower};
       if (!lower.length) return {lower, upper, combined:upper};
       try {
-        const rings = unionRings([...lower, ...upper].map(f => f.polygon));
+        const all = [...lower, ...upper];
+        const rings = unionRings(all.flatMap(f => f.loops), p => all.some(f => insideRing(p,f.polygon) && !f.loops.slice(1).some(r=>insideRing(p,r))));
         const outer = rings.filter(r => ringArea(r) > 0);
         if (!outer.length) return {lower, upper, combined:lower};
         return {lower, upper, combined:outer.map(polygon => ({polygon, valid:true, loops:[polygon, ...rings.filter(r => ringArea(r)<0 && insideRing(r[0],polygon))]}))};
@@ -151,6 +152,20 @@ export const Slab3D: React.FC<Props> = ({
     [walls, aboveWalls, roundedCorners]
   );
 
+  const exposedShapes = React.useMemo(() => {
+    const {combined,upper} = footprintData;
+    const contains = (f: typeof combined[number], p: {x:number;y:number}) => insideRing(p,f.polygon) && !f.loops.slice(1).some(r=>insideRing(p,r));
+    try {
+      const rings = unionRings([...combined,...upper].flatMap(f=>f.loops), p=>combined.some(f=>contains(f,p)) && !upper.some(f=>contains(f,p)));
+      return rings.filter(r=>ringArea(r)>0).flatMap(r=>{
+        const shape=polygonToShape(r); if(!shape)return [];
+        for(const h of rings.filter(h=>ringArea(h)<0 && insideRing(h[0],r))) {
+          const path=new THREE.Path(h.map(p=>new THREE.Vector2(p.x,p.y))); path.closePath(); shape.holes.push(path);
+        }
+        return [shape];
+      });
+    } catch(error) { console.warn('Exposed slab boundary failed',error); return []; }
+  }, [footprintData]);
   const footprints=footprintData.combined;
   const lower=footprintData.lower;
   const upper = footprintData.upper;
@@ -185,6 +200,9 @@ export const Slab3D: React.FC<Props> = ({
 
   return (
     <group position={[0, yBottom, 0]}>
+      {exposedShapes.map((shape,i)=><mesh key={`roof-finish-${i}`} rotation={[Math.PI/2,0,0]} position={[0,thickness+0.001,0]} receiveShadow>
+        <shapeGeometry args={[shape]}/><meshStandardMaterial color={slabColor} roughness={0.85} side={THREE.DoubleSide}/>
+      </mesh>)}
       {/* ✅ حلقة تكرارية لرسم سقف منفصل لكل مضلع (مبنى) */}
       {footprints.map((footprint, fIdx) => {
         if (!footprint.valid || footprint.polygon.length < 3) return null;
