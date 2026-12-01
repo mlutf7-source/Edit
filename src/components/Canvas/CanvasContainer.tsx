@@ -19,8 +19,9 @@ import type { Dimension } from '../../core/dimensionTypes';
 import type { RoomRegion, RegionType } from '../../core/regionTypes';
 import type { LayersState } from '../Toolbar/LayersPanel';
 import { DrawingLoupe } from './DrawingLoupe';
-import { closestPointOnSegment, screenToWorld, worldToScreen } from '../../core/geometry';
+import { closestPointOnSegment, PX_PER_METER, screenToWorld, worldToScreen } from '../../core/geometry';
 import { extractRasterLinePaths } from '../../core/rasterLineVectorizer';
+import { computeContourProps } from '../../core/contourMeasurements';
 import type { SnapIndicators } from '../../hooks/wallEditor/useWallDrag';
 import type { ColorTheme } from '../../core/colorTheme';
 import type { PDFRenderRequest } from '../../core/pdfExport';
@@ -100,18 +101,6 @@ function isPointOnPlanImage(point: Point, image: PlanImage): boolean {
   const localX=Math.cos(rotation)*dx-Math.sin(rotation)*dy;
   const localY=Math.sin(rotation)*dx+Math.cos(rotation)*dy;
   return Math.abs(localX)<=image.width/2 && Math.abs(localY)<=image.height/2;
-}
-function worldToImagePixel(point: Point, image: PlanImage, sourceWidth: number, sourceHeight: number): Point {
-  const centerX=image.x+image.width/2, centerY=image.y+image.height/2, rotation=-(image.rotation??0);
-  const dx=point.x-centerX, dy=point.y-centerY;
-  const localX=Math.cos(rotation)*dx-Math.sin(rotation)*dy;
-  const localY=Math.sin(rotation)*dx+Math.cos(rotation)*dy;
-  return {x:(localX/image.width+.5)*sourceWidth,y:(localY/image.height+.5)*sourceHeight};
-}
-function imagePixelToWorld(point: Point, image: PlanImage, sourceWidth: number, sourceHeight: number): Point {
-  const localX=(point.x/sourceWidth-.5)*image.width, localY=(point.y/sourceHeight-.5)*image.height;
-  const rotation=image.rotation??0, cos=Math.cos(rotation), sin=Math.sin(rotation);
-  return {x:image.x+image.width/2+cos*localX-sin*localY,y:image.y+image.height/2+sin*localX+cos*localY};
 }
 function distanceToSegment(point: Point, start: Point, end: Point): number {
   const dx=end.x-start.x,dy=end.y-start.y,denominator=dx*dx+dy*dy;
@@ -318,10 +307,12 @@ export const CanvasContainer: React.FC<Props> = (props) => {
   });
   // ✅ رفع الدقة الداخلية مؤقتاً عند تصدير PDF
   const [renderScale, setRenderScale] = useState(1);
-  const [imageToolMode, setImageToolMode] = useState<null | 'calibrate' | 'trace'>(null);
+  const [imageToolMode, setImageToolMode] = useState<null | 'calibrate' | 'trace' | 'boundary-select'>(null);
   const [calibrationPoints, setCalibrationPoints] = useState<Point[]>([]);
   const [boundaryTracePoints, setBoundaryTracePoints] = useState<Point[]>([]);
   const [vectorPreview, setVectorPreview] = useState<Point[][] | null>(null);
+  const [selectedPreviewPathIds, setSelectedPreviewPathIds] = useState<Set<number>>(new Set());
+  const [selectedRasterBoundaryPathIds, setSelectedRasterBoundaryPathIds] = useState<Set<string>>(new Set());
   const [extractingImageLines, setExtractingImageLines] = useState(false);
   const [calibratingImageScale, setCalibratingImageScale] = useState(false);
   // ✅ حالات حقل القياس الديناميكي
@@ -401,32 +392,36 @@ useEffect(() => {
       setBoundaryTracePoints(points => [...points, point]);
       return;
     }
+    if (imageToolMode === 'boundary-select') {
+      const imageId=props.planImage?.id;
+      const candidates=filteredWalls.filter(w=>w.kind==='helper-line'&&w.rasterImageId===imageId&&w.rasterPathId);
+      const tolerance=Math.max(.08,18/(PX_PER_METER*view.zoom));
+      const nearest=candidates.map(w=>({wall:w,distance:distanceToSegment(point,w.start,w.end)})).filter(item=>item.distance<=tolerance).sort((a,b)=>a.distance-b.distance)[0];
+      if(!nearest?.wall.rasterPathId){studioNotify('انقر على خط مستخرج قريب لتحديده كضلع أرض.');return;}
+      const pathId=nearest.wall.rasterPathId;
+      setSelectedRasterBoundaryPathIds(current=>{const next=new Set(current);if(next.has(pathId))next.delete(pathId);else next.add(pathId);return next;});
+      return;
+    }
     const image=props.planImage;
     setCalibratingImageScale(true);
     void (async () => {
       try {
-        // Keep connected polygon outlines and roads, while filtering repeated isolated hatch strokes.
-        const extraction=await extractRasterLinePaths(image.url);
-        const pixel=worldToImagePixel(point,image,extraction.sourceWidth,extraction.sourceHeight);
-        const maxDimension=Math.max(extraction.sourceWidth,extraction.sourceHeight);
-        // Allow for finger placement and JPEG/anti-aliased stroke edges on mobile screenshots.
-        const tolerance=Math.max(28,maxDimension*.025);
-        let best:{path:Point[];distance:number;length:number;straightness:number}|null=null;
-        for(const path of extraction.paths){
-          if(path.length<2)continue;
-          let distance=Infinity,length=0;
-          for(let index=1;index<path.length;index++){
-            distance=Math.min(distance,distanceToSegment(pixel,path[index-1],path[index]));
-            length+=Math.hypot(path[index].x-path[index-1].x,path[index].y-path[index-1].y);
-          }
-          const endpointDistance=Math.hypot(path[path.length-1].x-path[0].x,path[path.length-1].y-path[0].y);
-          const straightness=length?endpointDistance/length:0;
-          // Calibration targets parcel edges/road boundaries, not short repeated hatch marks.
-          if(length>=Math.max(26,maxDimension*.025)&&straightness>=.88&&distance<=tolerance&&(!best||distance<best.distance))best={path,distance,length,straightness};
+        const groups=new Map<string,Wall[]>();
+        for(const wall of filteredWalls){
+          if(wall.rasterImageId!==image.id||!wall.rasterPathId)continue;
+          const group=groups.get(wall.rasterPathId)??[];group.push(wall);groups.set(wall.rasterPathId,group);
         }
-        if(!best){setCalibrationPoints([]);setImageToolMode(null);studioNotify('لم أجد ضلعاً مستقيماً قريباً من موضع النقر. كبّر الصورة وانقر فوق منتصف خط واضح.');return;}
-        const selectedPath=[best.path[0],best.path[best.path.length-1]];
-        const endpoints=selectedPath.map(pixelPoint=>imagePixelToWorld(pixelPoint,image,extraction.sourceWidth,extraction.sourceHeight));
+        const tolerance=Math.max(.08,20/(PX_PER_METER*view.zoom));
+        let best:{walls:Wall[];distance:number;length:number;straightness:number}|null=null;
+        for(const walls of groups.values()){
+          const start=walls[0].start,end=walls[walls.length-1].end;
+          let distance=Infinity,length=0;
+          for(const wall of walls){distance=Math.min(distance,distanceToSegment(point,wall.start,wall.end));length+=Math.hypot(wall.end.x-wall.start.x,wall.end.y-wall.start.y);}
+          const endpointDistance=Math.hypot(end.x-start.x,end.y-start.y),straightness=length?endpointDistance/length:0;
+          if(length>=Math.max(.2,image.width*.025)&&straightness>=.88&&distance<=tolerance&&(!best||distance<best.distance))best={walls,distance,length,straightness};
+        }
+        if(!best){setCalibrationPoints([]);setImageToolMode(null);studioNotify('لم أجد خطاً مستقيماً محفوظاً قريباً من موضع النقر. انقر فوق منتصف أحد الخطوط التي أبقيتها بعد التنقية.');return;}
+        const endpoints=[best.walls[0].start,best.walls[best.walls.length-1].end];
         const currentLength=Math.hypot(endpoints[1].x-endpoints[0].x,endpoints[1].y-endpoints[0].y);
         setCalibrationPoints(endpoints);
         setImageToolMode(null);
@@ -444,7 +439,11 @@ useEffect(() => {
         const width=currentImage.width*factor,height=currentImage.height*factor;
         const centerDeltaX=center.x-anchor.x,centerDeltaY=center.y-anchor.y;
         const scaledCenter={x:anchor.x+factor*centerDeltaX,y:anchor.y+factor*centerDeltaY};
+        const scalePoint=(p:Point):Point=>({x:anchor.x+(p.x-anchor.x)*factor,y:anchor.y+(p.y-anchor.y)*factor});
+        props.onBeginWallDragHistory();
+        props.onWallsChange(props.walls.map(w=>w.rasterImageId===currentImage.id?{...w,start:scalePoint(w.start),end:scalePoint(w.end)}:w));
         props.setPlanImage({...currentImage,x:scaledCenter.x-width/2,y:scaledCenter.y-height/2,width,height,scaleCalibrated:true});
+        props.onEndWallDragHistory();
         setCalibrationPoints([]);
         studioNotify(`تمت معايرة الصورة. طول الضلع المحدد الآن ${actualLength.toFixed(2)} م.`);
       }catch(error){setImageToolMode(null);setCalibrationPoints([]);studioNotify(error instanceof Error?error.message:'تعذر اكتشاف الضلع لمعايرة الصورة.');}
@@ -453,8 +452,10 @@ useEffect(() => {
   };
   const startImageCalibration = () => {
     if (!props.planImage) return studioNotify('استورد صورة أولاً.');
+    if (activeFloor !== 0) return studioNotify('انتقل إلى الدور الأرضي أولاً لمعايرة صورة الموقع.');
+    if (!props.walls.some(w=>w.rasterImageId===props.planImage!.id&&w.rasterPathId)) return studioNotify('استخرج الخطوط واختر الخطوط المطلوبة أولاً، ثم عاير المقياس.');
     setVectorPreview(null); setCalibrationPoints([]); setBoundaryTracePoints([]); setImageToolMode('calibrate');
-    studioNotify('انقر مرة واحدة فوق منتصف ضلع مستقيم واضح، ثم أدخل طوله الحقيقي.');
+    studioNotify('انقر مرة واحدة على منتصف خط مستقيم أبقيته من المعاينة، ثم أدخل طوله الحقيقي.');
   };
   const startBoundaryTrace = () => {
     if (!props.planImage) return studioNotify('استورد صورة أولاً.');
@@ -462,11 +463,20 @@ useEffect(() => {
     setVectorPreview(null); setCalibrationPoints([]); setBoundaryTracePoints([]); setImageToolMode('trace');
     studioNotify('انقر زوايا حدود الأرض بالترتيب حول القطعة، ثم اعتمدها لإنتاج خطوط حدود قابلة للتحرير.');
   };
+  const startRasterBoundarySelection = () => {
+    const image=props.planImage;
+    if(!image)return studioNotify('استورد صورة الأرض أولاً.');
+    if(!image.scaleCalibrated)return studioNotify('عاير مقياس الصورة أولاً.');
+    if(activeFloor!==0)return studioNotify('انتقل إلى الدور الأرضي أولاً؛ حدود الأرض مرتبطة بهذا الدور.');
+    if(!props.walls.some(w=>w.kind==='helper-line'&&w.rasterImageId===image.id))return studioNotify('لا توجد خطوط مستخرجة من هذه الصورة.');
+    setVectorPreview(null);setSelectedRasterBoundaryPathIds(new Set());setImageToolMode('boundary-select');
+    studioNotify('اضغط على أضلاع حدود القطعة واحداً تلو الآخر؛ سيتم ربطها عند الاعتماد.');
+  };
   const extractAllImageLines = async () => {
     const image=props.planImage;
     if(!image)return studioNotify('استورد صورة أولاً.');
     if(activeFloor!==0)return studioNotify('انتقل إلى الدور الأرضي أولاً لاستخراج خطوط الموقع.');
-    if(!image.scaleCalibrated)return studioNotify('عاير الصورة أولاً بالنقر مرة واحدة على ضلع معروف وإدخال طوله الحقيقي؛ بعدها استخرج الخطوط بمقياس صحيح.');
+    if(props.walls.some(w=>w.rasterImageId===image.id&&w.rasterPathId))return studioNotify('خطوط هذه الصورة مستخرجة بالفعل. احذف خطوطها المساعدة أولاً إذا أردت استخراجها من جديد.');
     setExtractingImageLines(true);setVectorPreview(null);setImageToolMode(null);
     try{
       const extraction=await extractRasterLinePaths(image.url);
@@ -479,23 +489,30 @@ useEffect(() => {
       }));
       if(!paths.length){studioNotify('لم تُكتشف خطوط طويلة واضحة. جرّب صورة أوضح أو ارفع دقتها.');return;}
       setVectorPreview(paths);
+      setSelectedPreviewPathIds(new Set(paths.map((_,index)=>index)));
       const segmentCount=paths.reduce((sum,path)=>sum+Math.max(0,path.length-1),0);
-      studioNotify(`تم التعرف على ${paths.length} مساراً خطياً (${segmentCount} مقطع). راجع المعاينة ثم اعتمدها.`);
+      studioNotify(`تم استخراج ${paths.length} مساراً (${segmentCount} مقطعاً). ألغِ تحديد الخطوط غير المطلوبة ثم اعتمد الباقي.`);
     }catch(error){studioNotify(error instanceof Error?error.message:'تعذر استخراج الخطوط من الصورة.');}
     finally{setExtractingImageLines(false);}
   };
   const acceptVectorPreview = () => {
     if(!vectorPreview?.length)return;
+    if(!selectedPreviewPathIds.size)return studioNotify('حدد الخطوط التي تريد الاحتفاظ بها أولاً.');
     const lines:Wall[]=[];
-    for(const path of vectorPreview)for(let index=1;index<path.length&&lines.length<12000;index++){
-      const start=path[index-1],end=path[index];
-      if(Math.hypot(end.x-start.x,end.y-start.y)<.025)continue;
-      lines.push({id:crypto.randomUUID(),start,end,thickness:.04,type:'interior',normalSign:1,lockDirection:false,lockLength:false,lockMove:false,kind:'helper-line',floor:0});
-    }
+    vectorPreview.forEach((path,pathIndex)=>{
+      if(!selectedPreviewPathIds.has(pathIndex))return;
+      const rasterPathId=crypto.randomUUID();
+      for(let index=1;index<path.length&&lines.length<12000;index++){
+        const start=path[index-1],end=path[index];
+        if(Math.hypot(end.x-start.x,end.y-start.y)<.025)continue;
+        lines.push({id:crypto.randomUUID(),start,end,thickness:.04,type:'interior',normalSign:1,lockDirection:false,lockLength:false,lockMove:false,kind:'helper-line',floor:0,rasterImageId:props.planImage?.id,rasterPathId});
+      }
+    });
     if(!lines.length)return studioNotify('لم تتبق مقاطع صالحة للاعتماد.');
-    props.onBeginWallDragHistory();props.onWallsChange([...filteredWalls,...lines]);props.onEndWallDragHistory();
-    setVectorPreview(null);
-    studioNotify(`تم تحويل ${lines.length} مقطعاً إلى خطوط مساعدة قابلة للتحديد والتحرير. لم تُضف إلى حساب الكميات.`);
+    props.onBeginWallDragHistory();props.onWallsChange([...props.walls,...lines]);props.onEndWallDragHistory();
+    const kept=selectedPreviewPathIds.size,total=vectorPreview.length;
+    setVectorPreview(null);setSelectedPreviewPathIds(new Set());
+    studioNotify(`احتُفظ بـ ${kept} مساراً وحُذفت ${total-kept} مسارات غير محددة دفعة واحدة. الخطوط المساعدة لا تدخل في حساب الكميات.`);
   };
   const finishBoundaryTrace = () => {
     const points = boundaryTracePoints.filter((point,index) => index === 0 || Math.hypot(point.x-boundaryTracePoints[index-1].x,point.y-boundaryTracePoints[index-1].y) > .03);
@@ -506,10 +523,43 @@ useEffect(() => {
       kind: 'land-boundary', floor: 0,
     }));
     props.onBeginWallDragHistory();
-    props.onWallsChange([...filteredWalls,...boundaries]);
+    props.onWallsChange([...props.walls,...boundaries]);
     props.onEndWallDragHistory();
     setBoundaryTracePoints([]); setImageToolMode(null);
     studioNotify(`تم إنشاء ${boundaries.length} ضلعاً لحدود الأرض. يمكنك تعديلها من أدوات الرسم.`);
+  };
+  const finishRasterBoundarySelection = () => {
+    const image=props.planImage;
+    if(!image||!selectedRasterBoundaryPathIds.size)return studioNotify('حدد أضلاع حدود الأرض أولاً.');
+    const selected=filteredWalls.filter(w=>w.kind==='helper-line'&&w.rasterImageId===image.id&&w.rasterPathId&&selectedRasterBoundaryPathIds.has(w.rasterPathId));
+    if(selected.length<3)return studioNotify('يلزم اختيار ثلاثة أضلاع مستقيمة على الأقل لتكوين مضلع.');
+    type Node={x:number;y:number;count:number};
+    const tolerance=Math.max(.08,Math.min(.25,Math.min(image.width,image.height)*.015)),grid=new Map<string,Node[]>();
+    const bucketKey=(x:number,y:number)=>`${Math.floor(x/tolerance)},${Math.floor(y/tolerance)}`;
+    const getNode=(point:Point):Node=>{
+      const cellX=Math.floor(point.x/tolerance),cellY=Math.floor(point.y/tolerance);
+      let nearest:Node|null=null,best=tolerance;
+      for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(const node of grid.get(`${cellX+dx},${cellY+dy}`)??[]){
+        const distance=Math.hypot(point.x-node.x,point.y-node.y);
+        if(distance<best){nearest=node;best=distance;}
+      }
+      if(nearest){nearest.x=(nearest.x*nearest.count+point.x)/(nearest.count+1);nearest.y=(nearest.y*nearest.count+point.y)/(nearest.count+1);nearest.count++;return nearest;}
+      const node={x:point.x,y:point.y,count:1},key=bucketKey(node.x,node.y),bucket=grid.get(key)??[];bucket.push(node);grid.set(key,bucket);return node;
+    };
+    const snapped=selected.map(w=>({wall:w,start:getNode(w.start),end:getNode(w.end)}));
+    const contourId=crypto.randomUUID();
+    const boundaries=snapped.map(({wall,start,end})=>({...wall,start:{x:start.x,y:start.y},end:{x:end.x,y:end.y},thickness:.05,type:'exterior' as const,kind:'land-boundary' as const,contourId,contourLockMove:false}));
+    const measurements=computeContourProps(boundaries);
+    if(!measurements.areaValid||measurements.polygon.length<3){
+      return studioNotify(measurements.areaReason||'الأضلاع المختارة لا تكوّن مضلعاً مغلقاً. راجع اتصال الزوايا ثم حاول مجدداً.');
+    }
+    const replacements=new Map(boundaries.map(w=>[w.id,w]));
+    props.onBeginWallDragHistory();
+    props.onWallsChange(props.walls.map(w=>replacements.get(w.id)??w));
+    props.onEndWallDragHistory();
+    props.onContourSelect?.(contourId);
+    setSelectedRasterBoundaryPathIds(new Set());setImageToolMode(null);
+    studioNotify(`تم ربط ${boundaries.length} ضلعاً بحدود الأرض. المساحة ${measurements.area.toFixed(2)} م² والمحيط ${measurements.perimeter.toFixed(2)} م.`);
   };
   const fittedRequest = React.useRef<number | undefined>(undefined);
   React.useEffect(() => {
@@ -1177,9 +1227,10 @@ useEffect(() => {
             onPointerDown={e => e.stopPropagation()}
             onPointerUp={e => e.stopPropagation()}
           >
+            <button type="button" onClick={()=>void extractAllImageLines()} disabled={extractingImageLines} style={{padding:'8px 10px',borderRadius:8,border:'1px solid #c89cff',background:'#30204a',color:'#edddff',fontWeight:700,opacity:extractingImageLines ? .6 : 1}}>{extractingImageLines?'جارٍ استخراج الخطوط…':'✳ استخراج الخطوط'}</button>
             <button type="button" onClick={startImageCalibration} style={{padding:'8px 10px',borderRadius:8,border:'1px solid #22d3ee',background:'#10283d',color:'#67e8f9',fontWeight:700}}>📏 معايرة المقياس</button>
-            <button type="button" disabled={extractingImageLines} onClick={()=>void extractAllImageLines()} style={{padding:'8px 10px',borderRadius:8,border:'1px solid #c89cff',background:'#30204a',color:'#edddff',fontWeight:700,opacity:extractingImageLines ? .6 : 1}}>{extractingImageLines?'جارٍ استخراج الخطوط…':'✳ استخراج كل الخطوط'}</button>
-            <button type="button" onClick={startBoundaryTrace} style={{padding:'8px 10px',borderRadius:8,border:'1px solid #79c89c',background:'#173a31',color:'#c9f7d8',fontWeight:700}}>⬡ تحويل حدود الأرض</button>
+            <button type="button" onClick={startRasterBoundarySelection} disabled={!props.planImage.scaleCalibrated} style={{padding:'8px 10px',borderRadius:8,border:'1px solid #79c89c',background:'#173a31',color:'#c9f7d8',fontWeight:700,opacity:props.planImage.scaleCalibrated?1:.55}}>⬡ اختيار أضلاع الأرض</button>
+            <button type="button" onClick={startBoundaryTrace} style={{padding:'8px 10px',borderRadius:8,border:'1px solid #79c89c',background:'#173a31',color:'#c9f7d8',fontWeight:700}}>⬡ رسم الحدود يدوياً</button>
             <button
               onClick={() => {
                 const currentRotation = props.planImage!.rotation || 0;
@@ -1332,14 +1383,18 @@ if (!props.planImage!.locked) {
               {boundaryTracePoints.length>1&&<polyline points={boundaryTracePoints.map(point=>{const p=worldToScreen(point.x,point.y,size.w,size.h,view.zoom,view.offsetX,view.offsetY);return `${p.x},${p.y}`;}).join(' ')} fill="none" stroke="#20d2a0" strokeWidth="3" strokeDasharray="8 4"/>}
               {boundaryTracePoints.map((point,index)=>{const p=worldToScreen(point.x,point.y,size.w,size.h,view.zoom,view.offsetX,view.offsetY);return <g key={index}><circle cx={p.x} cy={p.y} r="7" fill="#20d2a0" stroke="#fff" strokeWidth="2"/><text x={p.x+9} y={p.y-8} fill="#06211b" stroke="#d9fff3" strokeWidth=".4" fontSize="12" fontWeight="bold">{index+1}</text></g>;})}
             </>}
-            {vectorPreview?.map((path,index)=><polyline key={`detected-${index}`} points={path.map(point=>{const p=worldToScreen(point.x,point.y,size.w,size.h,view.zoom,view.offsetX,view.offsetY);return `${p.x},${p.y}`;}).join(' ')} fill="none" stroke="#00e0c5" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round"/>)}
+            {imageToolMode==='boundary-select'&&filteredWalls.filter(w=>w.kind==='helper-line'&&w.rasterImageId===props.planImage?.id&&w.rasterPathId&&selectedRasterBoundaryPathIds.has(w.rasterPathId)).map(w=>{const a=worldToScreen(w.start.x,w.start.y,size.w,size.h,view.zoom,view.offsetX,view.offsetY),b=worldToScreen(w.end.x,w.end.y,size.w,size.h,view.zoom,view.offsetX,view.offsetY);return <line key={`boundary-choice-${w.id}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#fbbf24" strokeWidth="6" strokeLinecap="round"/>;})}
+            {vectorPreview?.map((path,index)=><polyline key={`detected-${index}`} points={path.map(point=>{const p=worldToScreen(point.x,point.y,size.w,size.h,view.zoom,view.offsetX,view.offsetY);return `${p.x},${p.y}`;}).join(' ')} fill="none" stroke={selectedPreviewPathIds.has(index)?'#00e0c5':'#8793a3'} opacity={selectedPreviewPathIds.has(index)?1:.58} strokeWidth={selectedPreviewPathIds.has(index)?4:3} strokeLinejoin="round" strokeLinecap="round" style={{pointerEvents:'stroke',cursor:'pointer'}} onPointerDown={event=>event.stopPropagation()} onClick={event=>{event.stopPropagation();setSelectedPreviewPathIds(current=>{const next=new Set(current);if(next.has(index))next.delete(index);else next.add(index);return next;});}}/>)}
           </svg>}
           {(imageToolMode||vectorPreview)&&<div dir="rtl" role="status" style={{position:'absolute',top:'auto',bottom:'max(72px, env(safe-area-inset-bottom))',right:'50%',transform:'translateX(50%)',zIndex:220,display:'flex',alignItems:'center',gap:6,flexWrap:'wrap',justifyContent:'center',maxWidth:'calc(100% - 16px)',padding:'8px 10px',borderRadius:10,border:'1px solid #32c5d7',background:'#0c2538ee',color:'#eafaff',fontSize:13}}>
-            <span>{vectorPreview?`معاينة ${vectorPreview.length} مساراً خطياً` : imageToolMode==='calibrate'?(calibratingImageScale?'جارٍ اكتشاف الضلع…':'انقر مرة واحدة فوق ضلع مستقيم معروف'): `زوايا محددة: ${boundaryTracePoints.length}`}</span>
-            {vectorPreview&&<button type="button" onPointerDown={e=>e.stopPropagation()} onClick={acceptVectorPreview}>اعتماد كل الخطوط</button>}
-            {vectorPreview&&<button type="button" onPointerDown={e=>e.stopPropagation()} onClick={()=>setVectorPreview(null)}>إلغاء المعاينة</button>}
+            <span>{vectorPreview?`المختار ${selectedPreviewPathIds.size}/${vectorPreview.length}؛ اضغط على المسار لإلغاء تحديده أو إعادته` : imageToolMode==='calibrate'?(calibratingImageScale?'جارٍ تحديد الضلع…':'انقر مرة واحدة فوق خط مستقيم محفوظ'):imageToolMode==='boundary-select'?`الأضلاع المختارة ${selectedRasterBoundaryPathIds.size}؛ اضغط على كل ضلع لتحديده أو إلغائه`:`زوايا محددة: ${boundaryTracePoints.length}`}</span>
+            {vectorPreview&&<button type="button" onPointerDown={e=>e.stopPropagation()} onClick={()=>setSelectedPreviewPathIds(new Set(vectorPreview.map((_,index)=>index)))}>تحديد الكل</button>}
+            {vectorPreview&&<button type="button" onPointerDown={e=>e.stopPropagation()} onClick={()=>setSelectedPreviewPathIds(new Set())}>إلغاء التحديد</button>}
+            {vectorPreview&&<button type="button" onPointerDown={e=>e.stopPropagation()} onClick={acceptVectorPreview}>اعتماد المحدد وحذف البقية</button>}
+            {imageToolMode==='boundary-select'&&<button type="button" onPointerDown={e=>e.stopPropagation()} onClick={finishRasterBoundarySelection}>ربط المختار بحدود الأرض</button>}
+            {imageToolMode==='boundary-select'&&<button type="button" onPointerDown={e=>e.stopPropagation()} onClick={()=>setSelectedRasterBoundaryPathIds(new Set())}>مسح الأضلاع</button>}
             {imageToolMode==='trace'&&<><button type="button" onPointerDown={e=>e.stopPropagation()} onClick={()=>setBoundaryTracePoints(points=>points.slice(0,-1))}>تراجع نقطة</button><button type="button" onPointerDown={e=>e.stopPropagation()} onClick={finishBoundaryTrace}>اعتماد الحدود</button></>}
-            <button type="button" onPointerDown={e=>e.stopPropagation()} onClick={()=>{setVectorPreview(null);setImageToolMode(null);setCalibrationPoints([]);setBoundaryTracePoints([]);}}>إلغاء</button>
+            <button type="button" onPointerDown={e=>e.stopPropagation()} onClick={()=>{setVectorPreview(null);setSelectedPreviewPathIds(new Set());setSelectedRasterBoundaryPathIds(new Set());setImageToolMode(null);setCalibrationPoints([]);setBoundaryTracePoints([]);}}>إلغاء</button>
           </div>}
           <CanvasZoomControls
             onZoomIn={() => events.zoomAtPoint(size.w / 2, size.h / 2, 1.2)}
