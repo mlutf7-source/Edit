@@ -1,3 +1,4 @@
+import { WindowCornice } from './WindowCornice';
 import type { BlockEdit } from './FacadeDrag';
 import type { PickTarget } from './Pickable';
 import { SceneDisplay } from './SceneDisplay';
@@ -272,6 +273,11 @@ if (typeof c.update === 'function') c.update();
         const next=sorted.find(candidate=>{
           if(used.has(candidate.id)||(candidate.floor??0)!==top+1||Math.abs(candidate.width-base.width)>.03||Math.abs(candidate.height-base.height)>.03)return false;
           const nextWall=wallById.get(candidate.wallId);if(!nextWall||nextWall.curveRadius)return false;
+          const ax=wall.end.x-wall.start.x, ay=wall.end.y-wall.start.y;
+          const bx=nextWall.end.x-nextWall.start.x, by=nextWall.end.y-nextWall.start.y;
+          const al=Math.hypot(ax,ay), bl=Math.hypot(bx,by);
+          if(al<1e-6||bl<1e-6||Math.abs((ax*bx+ay*by)/(al*bl))<.999||Math.abs(wall.thickness-nextWall.thickness)>.01)return false;
+          if((ax*bx+ay*by)*wall.normalSign*nextWall.normalSign<0)return false;
           const nextCenter=centerOf(candidate,nextWall);
           return Math.hypot(nextCenter.x-center.x,nextCenter.y-center.y)<.04;
         });
@@ -281,7 +287,7 @@ if (typeof c.update === 'function') c.update();
       if(ids.length<2)continue;
       used.add(base.id);
       const span=(floorBaseY[top]??0)-(floorBaseY[baseFloor]??0);
-      stacks.push({window:{...base,center:undefined,height:span+base.height},wall,floor:baseFloor,ids});
+      stacks.push({window:{...base,height:span+base.height},wall,floor:baseFloor,ids});
     }
     return stacks;
   },[settings.continuousGlazing,displayFloor,windows,normalWalls,maxFloor,floorBaseY]);
@@ -538,6 +544,7 @@ hiddenWindowIds={continuousWindowIds}
   const resolved=resolveSettingsForFloor(settings,stack.floor);
   return <SectionContext.Provider key={`continuous-glazing-${stack.ids[0]}`} value={EMPTY_PLANES}>
     <group position={[0,floorBaseY[stack.floor]??0,0]}>
+      {resolved.showCornice && <WindowCornice wall={stack.wall} window={stack.window} color={resolved.corniceColor} width={resolved.windowCorniceWidth} depth={resolved.windowCorniceDepth} layers={resolved.windowCorniceLayers} ornament={resolved.windowCorniceOrnament} sillOrnament={resolved.windowSillOrnament}/>}
       <Window3D wall={stack.wall} window={stack.window} style="rect"
         frameColor={resolved.windowFrameColor} glassColor={resolved.windowGlassColor}
         glassOpacity={resolved.windowGlassOpacity} glassReflection={resolved.windowGlassReflection}

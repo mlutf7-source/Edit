@@ -85,8 +85,8 @@ export const FloorContent: React.FC<Props> = ({
     if (!settings.mergeAdjacentWindows) return fWindows.map(w => ({ window: w, ids: [w.id] }));
     const gapLimit = Math.max(0, Math.min(0.5, settings.windowMergeGap ?? 0.18));
     const byWall = new Map<string, WindowType[]>();
-    for (const w of fWindows) byWall.set(w.wallId, [...(byWall.get(w.wallId) ?? []), w]);
-    const groups: { window: WindowType; ids: string[] }[] = [];
+    for (const w of fWindows.filter(w=>!hiddenWindowIds?.has(w.id))) byWall.set(w.wallId, [...(byWall.get(w.wallId) ?? []), w]);
+    const groups: { window: WindowType; ids: string[] }[] = fWindows.filter(w=>hiddenWindowIds?.has(w.id)).map(w=>({window:w,ids:[w.id]}));
     for (const [wallId, items] of byWall) {
       const wall = fWalls.find(w => w.id === wallId);
       if (!wall) { groups.push(...items.map(w => ({ window: w, ids: [w.id] }))); continue; }
@@ -116,7 +116,7 @@ export const FloorContent: React.FC<Props> = ({
       flush();
     }
     return groups;
-  }, [fWindows, fWalls, settings.mergeAdjacentWindows, settings.windowMergeGap]);
+  }, [fWindows, fWalls, settings.mergeAdjacentWindows, settings.windowMergeGap, hiddenWindowIds]);
   const visibleWindowGroups = windowGroups.filter(g => !g.ids.some(id => hiddenWindowIds?.has(id)));
   const fDoors = React.useMemo(() => doors.filter(d => (d.floor ?? 0) === floorIndex), [doors, floorIndex]);
   const fOpenings = React.useMemo(() => openings.filter(o => (o.floor ?? 0) === floorIndex), [openings, floorIndex]); // ✅ جديد
@@ -269,7 +269,7 @@ box={box}
             wall={wall}
             window={win}
             color={settings.corniceColor}
-            style={settings.windowStyle === 'arch' ? 'arch' : 'rect'}
+            style={getCurvedWallGeometry(wall) && settings.windowStyle !== 'arch' ? 'rect' : settings.windowStyle}
             visible={settings.showCornice}
             width={settings.windowCorniceWidth}
             depth={settings.windowCorniceDepth}

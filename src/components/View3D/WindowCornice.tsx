@@ -8,7 +8,7 @@ interface Props {
   wall: Wall;
   window: WindowType;
   color?: string;
-  style?: 'rect' | 'arch';
+  style?: import('./view3dTypes').WindowStyleType;
   visible?: boolean;
   width?: number;
   depth?: number;
@@ -94,8 +94,8 @@ const straightSign = wall.normalSign ?? 1;
 
   // المجموعة المستقيمة تتمركز على خط منتصف الجدار؛ أزح الكورنيش حتى الوجه الخارجي.
   const corniceLocalZ = geo
-  ? faceOffset + CORNICE_DEPTH / 2
-  : (halfTh + faceOffset + CORNICE_DEPTH / 2) * straightSign;
+  ? faceOffset + CORNICE_DEPTH / 2 + 0.002
+  : -(halfTh + faceOffset + CORNICE_DEPTH / 2 + 0.002) * straightSign;
 
   const clippingPlanes = useSectionPlanes();
   const material = React.useMemo(()=>new THREE.MeshStandardMaterial({color,roughness:0.4,metalness:0.05,clippingPlanes,side:THREE.DoubleSide}),[color,clippingPlanes]);
@@ -116,7 +116,7 @@ const straightSign = wall.normalSign ?? 1;
   const extraLayers = Array.from({length: Math.max(0, Math.min(3, Math.round(layers))-1)}, (_,i) => {
     const layerDepth = CORNICE_DEPTH * (.65 - i * .18);
     const layerOffset = faceOffset + CORNICE_DEPTH + .003 + i * (layerDepth + .003);
-    return <WindowCornice key={`layer-${i}`} wall={wall} window={win} color={color} style={style} width={CORNICE_WIDTH*(1.35+i*.35)} depth={layerDepth} layers={1} sillOrnament="none" faceOffset={layerOffset}/>;
+    return <WindowCornice key={`layer-${i}`} wall={wall} window={win} color={color} style={style} buildingCentroid={buildingCentroid} width={CORNICE_WIDTH*(1.35+i*.35)} depth={layerDepth} layers={1} sillOrnament="none" faceOffset={layerOffset}/>;
   });
   if (geo) {
     const SEG = 12;
@@ -204,11 +204,17 @@ const straightSign = wall.normalSign ?? 1;
   }
 
   // ⬇️ الجدران المستقيمة
-  const midX = wall.start.x + ux * midDist;
-const midY = wall.start.y + uy * midDist;
+  const midX = wall.start.x + ux * midDist + nx * halfTh * straightSign;
+const midY = wall.start.y + uy * midDist + ny * halfTh * straightSign;
   const rotationY = Math.atan2(-uy, ux);
 
 
+  if (style !== 'rect' && style !== 'arch') {
+    const points = style === 'triangle' ? [[-W/2,0],[W/2,0],[0,H]] : style === 'slanted-left' ? [[-W/2,0],[W/2,0],[W/2,H],[-W/2+W*.32,H]] : [[-W/2,0],[W/2,0],[W/2-W*.32,H],[-W/2,H]];
+    return <group>{extraLayers}<group position={[midX,0,midY]} rotation={[0,rotationY,0]}>
+      {points.map(([x,y],i)=>{const [a,b]=points[(i+1)%points.length];const dx=a-x,dy=b-y,l=Math.hypot(dx,dy);if(l<1e-6)return null;return <mesh key={i} position={[(x+a)/2+dy/l*CORNICE_WIDTH/2,sillHeight+(y+b)/2-dx/l*CORNICE_WIDTH/2,corniceLocalZ]} rotation={[0,0,Math.atan2(dy,dx)]} material={material}><boxGeometry args={[l+CORNICE_WIDTH,CORNICE_WIDTH,CORNICE_DEPTH]}/></mesh>;})}
+    </group></group>;
+  }
   return (
     <group>
       {extraLayers}
