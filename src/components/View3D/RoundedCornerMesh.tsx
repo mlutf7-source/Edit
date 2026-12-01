@@ -18,7 +18,7 @@ export function RoundedCornerMesh({g,height,exterior,matProps,texture,repeatScal
     for(let i=0;i<pos.count;i++) {
       const x=pos.getX(i)-g.center.x,y=pos.getY(i)-g.center.y;
       const a=Math.atan2(y,x), tau=2*Math.PI;
-      const delta=g.ccw?((g.startAngle-a)%tau+tau)%tau:((a-g.startAngle)%tau+tau)%tau;
+      const delta=span<0?((g.startAngle-a)%tau+tau)%tau:((a-g.startAngle)%tau+tau)%tau;
       if(Math.abs(normal.getZ(i))<0.5) uv.setXY(i,(uvStart+uvDirection*(delta>tau-1e-5?0:delta)*Math.hypot(x,y))*repeatScale,(height-pos.getZ(i))*repeatScale);
       else uv.setXY(i,pos.getX(i)*repeatScale,pos.getY(i)*repeatScale);
     }

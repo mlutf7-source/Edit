@@ -163,10 +163,23 @@ export const Slab3D: React.FC<Props> = ({
   };
   const borderY = thickness / 2;
   const lightY = -LIGHT_DEPTH / 2;
+  // Footprints follow the wall axis. Offset fixtures from the actual exterior face.
+  const faceOffset = (edge: ReturnType<typeof getEdgeInfos>[number]) => {
+    const candidates = walls.filter(w => w.type === 'exterior' && (!w.kind || w.kind === 'wall'));
+    let nearest: Wall | undefined; let best = Infinity;
+    for (const w of candidates) {
+      const dx=w.end.x-w.start.x, dz=w.end.y-w.start.y;
+      const t=Math.max(0,Math.min(1,((edge.midX-w.start.x)*dx+(edge.midZ-w.start.y)*dz)/(dx*dx+dz*dz||1)));
+      const d=Math.hypot(edge.midX-w.start.x-t*dx,edge.midZ-w.start.y-t*dz);
+      if(d<best){best=d;nearest=w;}
+    }
+    return Math.max(0,nearest?.thickness ?? 0)/2+Math.max(.025,lightOffset);
+  };
+  const contains = (f: typeof footprints[number], q: {x:number;y:number}) => insideRing(q,f.polygon)&&!f.loops.slice(1).some(r=>insideRing(q,r));
  const balconyLightPoints = showLight && night ? lower.flatMap(f=>getEdgeInfos(f.polygon).flatMap(edge=>{
-   const x=edge.midX+edge.outX*lightOffset,z=edge.midZ+edge.outZ*lightOffset;
+   const x=edge.midX+edge.outX*faceOffset(edge),z=edge.midZ+edge.outZ*faceOffset(edge);
    const q={x:x+edge.outX*.025,y:z+edge.outZ*.025};
-   const exposed=footprints.some(fp=>insideRing(q,fp.polygon)&&!fp.loops.slice(1).some(loop=>insideRing(q,loop))&&!lower.some(r=>insideRing(q,r.polygon)));
+   const exposed=footprints.some(fp=>insideRing(q,fp.polygon)&&!fp.loops.slice(1).some(loop=>insideRing(q,loop))&&!lower.some(r=>contains(r,q)));
    return exposed?[{x,z,key:`${f.polygon.length}-${Math.round(edge.midX*100)}-${Math.round(edge.midZ*100)}`}]:[];
  })).slice(0,2) : [];
 
@@ -265,7 +278,7 @@ export const Slab3D: React.FC<Props> = ({
             {/* Only exposed edges of intermediate slabs; never automatically enclose the roof. */}
             {railing !== 'none' && upper.length > 0 && edges.map((edge,i)=>{
               const dx=Math.cos(edge.angle), dz=-Math.sin(edge.angle);
-              const covered=(t:number)=>upper.some(f=>insideRing({x:edge.midX+dx*t-edge.outX*0.12,y:edge.midZ+dz*t-edge.outZ*0.12},f.polygon));
+              const covered=(t:number)=>upper.some(f=>contains(f,{x:edge.midX+dx*t-edge.outX*0.12,y:edge.midZ+dz*t-edge.outZ*0.12}));
               const n=Math.max(1,Math.ceil(edge.len/0.25));
               const spans: [number,number][]=[];
               for(let j=0;j<n;j++){
@@ -292,11 +305,11 @@ export const Slab3D: React.FC<Props> = ({
               let runStart:number|null=null;
               for(let j=0;j<count;j++){
                 const along=(j+0.5)*len-edge.len/2;
-                const x=edge.midX+Math.cos(edge.angle)*along+edge.outX*lightOffset;
-                const z=edge.midZ-Math.sin(edge.angle)*along+edge.outZ*lightOffset;
+                const x=edge.midX+Math.cos(edge.angle)*along+edge.outX*faceOffset(edge);
+                const z=edge.midZ-Math.sin(edge.angle)*along+edge.outZ*faceOffset(edge);
                 const fits=[-1,1].every(side=>{
                   const q={x:x+side*edge.outX*0.025,y:z+side*edge.outZ*0.025};
-                  return insideRing(q,footprint.polygon)&&!footprint.loops.slice(1).some(r=>insideRing(q,r))&&!lower.some(r=>insideRing(q,r.polygon));
+                  return insideRing(q,footprint.polygon)&&!footprint.loops.slice(1).some(r=>insideRing(q,r))&&!lower.some(r=>contains(r,q));
                 });
                 if(fits&&runStart===null)runStart=-edge.len/2+j*len;
                 if(!fits&&runStart!==null){runs.push([runStart,-edge.len/2+j*len]);runStart=null;}
@@ -305,8 +318,8 @@ export const Slab3D: React.FC<Props> = ({
               return runs.map(([start,end],runIndex)=>{
                 const runLength=end-start;
                 const along=(start+end)/2;
-                const x=edge.midX+Math.cos(edge.angle)*along+edge.outX*lightOffset;
-                const z=edge.midZ-Math.sin(edge.angle)*along+edge.outZ*lightOffset;
+                const x=edge.midX+Math.cos(edge.angle)*along+edge.outX*faceOffset(edge);
+                const z=edge.midZ-Math.sin(edge.angle)*along+edge.outZ*faceOffset(edge);
                 if(runLength<0.02)return null;
                 return <mesh key={`light-${fIdx}-${i}-${runIndex}`} position={[x,lightY,z]} rotation={[0,edge.angle,0]}>
                   <boxGeometry args={[runLength, LIGHT_DEPTH, 0.04]}/>

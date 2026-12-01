@@ -19,7 +19,10 @@ settings?: View3DSettings;
 export const Stair3D: React.FC<StairProps> = ({ stair, floorHeight, settings }) => {
 const clippingPlanes = useSectionPlanes();
 const landingThickness = settings?.stairLandingThickness ?? LANDING_THICKNESS;
-const stepCount = Math.max(2, Math.floor((stair.totalLength - stair.landingLength) / stair.treadDepth));
+const run = stair.totalLength - stair.landingLength;
+if (![run, stair.treadDepth, stair.width, floorHeight].every(v=>Number.isFinite(v)&&v>0)) return null;
+const stepCount = Math.min(500, Math.max(1, Math.round(run / stair.treadDepth)));
+const depth = run / stepCount;
 const stepRise = floorHeight / (stepCount + 1);
 const cx = stair.center.x;
 const cz = stair.center.y;
@@ -28,10 +31,10 @@ return (
 <group position={[cx, 0, cz]} rotation={[0, rotation, 0]}>
 {Array.from({ length: stepCount }).map((_, i) => {
 const y = stepRise * (i + 1);
-const x = -(stair.totalLength / 2) + stair.treadDepth * (i + 0.5);
+const x = -(stair.totalLength / 2) + depth * (i + 0.5);
 return (
 <mesh key={i} position={[x, y - stepRise / 2, 0]} castShadow>
-<boxGeometry args={[stair.treadDepth, stepRise, stair.width]} />
+<boxGeometry args={[depth, stepRise, stair.width]} />
 <meshStandardMaterial
 color={settings?.stairColor ?? MARBLE_COLOR}
 roughness={MARBLE_ROUGHNESS}
@@ -41,7 +44,7 @@ clippingPlanes={clippingPlanes}
 </mesh>
 );
 })}
-<FlightRail settings={settings} start={-stair.totalLength/2} count={stepCount} depth={stair.treadDepth} rise={stepRise} width={stair.width} />
+<FlightRail settings={settings} start={-stair.totalLength/2} count={stepCount} depth={depth} rise={stepRise} width={stair.width} />
 {stair.landingLength > 0 && (
 <mesh
 position={[stair.totalLength / 2 - stair.landingLength / 2, floorHeight - landingThickness / 2, 0]}
@@ -97,15 +100,17 @@ clippingPlanes={clippingPlanes}
 //    - العرض على Z
 const treadDepth = element.treadDepth ?? 0.27;
 const stepRise = element.riserHeight ?? 0.17;
-const count = Math.max(2, Math.floor(element.length / treadDepth));
+if (![element.length, element.width, treadDepth, stepRise].every(v=>Number.isFinite(v)&&v>0)) return null;
+const count = Math.min(500, Math.max(1, Math.round(element.length / treadDepth)));
+const depth = element.length / count;
 return (
 <group position={[cx, elevation, cz]} rotation={[0, rotation, 0]}>
 {Array.from({ length: count }).map((_, i) => {
 const y = stepRise * (i + 1);
-const x = -(element.length / 2) + treadDepth * (i + 0.5);
+const x = -(element.length / 2) + depth * (i + 0.5);
 return (
 <mesh key={i} position={[x, y - stepRise / 2, 0]} castShadow>
-<boxGeometry args={[treadDepth, stepRise, element.width]} />
+<boxGeometry args={[depth, stepRise, element.width]} />
 <meshStandardMaterial
 color={settings?.stairColor ?? MARBLE_COLOR}
 roughness={MARBLE_ROUGHNESS}
@@ -115,7 +120,7 @@ clippingPlanes={clippingPlanes}
 </mesh>
 );
 })}
-<FlightRail settings={settings} start={-element.length/2} count={count} depth={treadDepth} rise={stepRise} width={element.width} />
+<FlightRail settings={settings} start={-element.length/2} count={count} depth={depth} rise={stepRise} width={element.width} />
 </group>
 );
 };
