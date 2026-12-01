@@ -4,7 +4,7 @@ import { WallAppearanceSection } from './WallAppearanceSection';
 import { StudioIcon } from '../Toolbar/StudioIcon';
 import { DEFAULT_VIEW3D_SETTINGS, type View3DSettings } from './view3dTypes';
 import {
-  DimensionsSection, SlabsSection, WallsSection, DoorsSection, WindowsSection,
+  DimensionsSection, SlabsSection, WallsSection, DoorsSection, ShopDoorsSection, WindowsSection,
   CorniceSection, FenceSection, ViewScopeSection, StreetsSection,
   BalconyLightSection, SceneLightingSection, OutdoorElementsSection,
   ArchitecturalElementsSection,
@@ -133,6 +133,8 @@ export const View3DSettingsDialog: React.FC<Props> = ({
             <section style={{...selectorPanel,marginBottom:0,padding:8}}>
               <button type="button" aria-expanded={category==='doors'} onClick={()=>setCategory(v=>v==='doors'?'':'doors')} style={{...secondaryButton,width:'100%',textAlign:'right',justifyContent:'space-between'}}><span><strong>الأبواب</strong><small style={{display:'block',color:palette.muted,fontWeight:400,marginTop:4}}>نماذج وألوان الأبواب</small></span><span aria-hidden="true">{category==='doors'?'▲':'▼'}</span></button>
               {category==='doors' && <DoorsSection {...sectionProps} />}
+<button type="button" aria-expanded={category==='shop'} onClick={()=>setCategory(v=>v==='shop'?'':'shop')} style={{...secondaryButton,width:'100%',textAlign:'right'}}>أبواب المحلات التجارية – الشتر والكرانيش والنافذة العلوية</button>
+{category==='shop' && <ShopDoorsSection {...sectionProps} />}
             </section>
             <section style={{...selectorPanel,marginBottom:0,padding:8}}>
               <button type="button" aria-expanded={category==='cornice'} onClick={()=>setCategory(v=>v==='cornice'?'':'cornice')} style={{...secondaryButton,width:'100%',textAlign:'right',justifyContent:'space-between'}}><span><strong>الكرانيش والزخارف</strong><small style={{display:'block',color:palette.muted,fontWeight:400,marginTop:4}}>إطارات الفتحات وأحزمة الواجهة</small></span><span aria-hidden="true">{category==='cornice'?'▲':'▼'}</span></button>

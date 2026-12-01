@@ -1,8 +1,11 @@
 import React from 'react';
+import { ShopDoorCustom } from './ShopDoorCustom';
+import type { View3DSettings } from './view3dTypes';
 import type { Wall, Door } from '../../core/types';
 import { useSectionPlanes } from './SectionContext';
 import { MainDoorLaserCut } from './MainDoorLaserCut';
 interface Props {
+  shopSettings?: View3DSettings;
   wall: Wall;
     door: Door;
       color?: string;
@@ -23,7 +26,8 @@ interface Props {
                             elevation?: number;
                             }
                             export const Door3D: React.FC<Props> = ({
-                              wall,
+                              shopSettings,
+  wall,
                                 door,
                                   color = '#8B5A2B',
   doorModel = 'plain',
@@ -60,6 +64,7 @@ interface Props {
                                                                                         // 🏪 باب محل
                                                                                           // ======================================================
                                                                                             if (doorType === 'shop') {
+  if (shopSettings && shopSettings.shopCorniceStyle !== undefined && shopSettings.shopCorniceStyle !== 'legacy') return <group position={[cx,elevation,cy]} rotation={[0,-rot,0]}><ShopDoorCustom width={door.width} height={door.height} thickness={wall.thickness} sign={sign} settings={shopSettings}/></group>;
                                                                                                 const TOP_BAND_H = 0.20;
                                                                                                     const WINDOW_H = 0.40;
                                                                                                         const CONSTRUCTION_H = 0.40;

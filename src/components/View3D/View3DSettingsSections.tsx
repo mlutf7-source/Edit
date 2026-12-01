@@ -216,30 +216,6 @@ export const DoorsSection: React.FC<SectionProps> = ({ settings, update }) => (
     />
     <ButtonGroup label="نموذج الباب الداخلي" selected={settings.doorModel ?? 'plain'} options={[{value:'plain',label:'سادة'},{value:'panel',label:'حشوات بارزة'},{value:'modern',label:'خطوط عصرية'}]} onChange={v=>update({doorModel:v})}/>
     <ColorPicker label="لون المقبض" value={settings.doorHandleColor ?? '#FFD700'} onChange={v=>update({doorHandleColor:v})}/>
-    {/* ✅ باب المحل */}
-    <div style={{ fontSize: 12, fontWeight: 700, color: '#67e8f9', padding: '12px 4px 4px', borderTop: '1px solid #29445a', marginTop: 8 }}>
-      باب المحل (شتر)
-    </div>
-    <ColorPicker
-      label="لون شرائح الشتر"
-      value={settings.shopDoorColor}
-      onChange={(v) => update({ shopDoorColor: v })}
-    />
-    <SliderRow
-      label="عدد شرائح الشتر"
-      value={settings.shopDoorSlatCount}
-      min={8}
-      max={60}
-      step={1}
-      display={`${settings.shopDoorSlatCount}`}
-      onChange={(v) => update({ shopDoorSlatCount: Math.round(v) })}
-    />
-    <ColorPicker
-      label="لون البناء والأعمدة"
-      value={settings.shopBaseColor}
-      onChange={(v) => update({ shopBaseColor: v })}
-    />
-    <ButtonGroup label="نموذج الشتر" selected={settings.shopDoorModel ?? 'slats'} options={[{value:'slats',label:'شرائح'},{value:'solid',label:'مصمت'}]} onChange={v=>update({shopDoorModel:v})}/>
     {/* ✅ الباب الرئيسي (ليزر كت) */}
     <div style={{ fontSize: 12, fontWeight: 700, color: '#67e8f9', padding: '12px 4px 4px', borderTop: '1px solid #29445a', marginTop: 8 }}>
       الباب الرئيسي (ليزر كت)
@@ -677,3 +653,50 @@ export const SceneLightingSection: React.FC<SectionProps> = ({settings, update})
     <ButtonGroup label="دقة الظلال" selected={settings.shadowQuality ?? 'low'} options={[{value:'low',label:'اقتصادية'},{value:'high',label:'عالية'}]} onChange={v=>update({shadowQuality:v})}/>
   </SectionShell>
 );
+
+export const ShopDoorsSection: React.FC<SectionProps> = ({settings,update}) => (
+<SectionShell title="أبواب المحلات التجارية">
+    {/* ✅ باب المحل */}
+    <div style={{ fontSize: 12, fontWeight: 700, color: '#67e8f9', padding: '12px 4px 4px', borderTop: '1px solid #29445a', marginTop: 8 }}>
+      باب المحل (شتر)
+    </div>
+    <ColorPicker
+      label="لون شرائح الشتر"
+      value={settings.shopDoorColor}
+      onChange={(v) => update({ shopDoorColor: v })}
+    />
+    <SliderRow
+      label="عدد شرائح الشتر"
+      value={settings.shopDoorSlatCount}
+      min={8}
+      max={60}
+      step={1}
+      display={`${settings.shopDoorSlatCount}`}
+      onChange={(v) => update({ shopDoorSlatCount: Math.round(v) })}
+    />
+    <ColorPicker
+      label="لون البناء والأعمدة"
+      value={settings.shopBaseColor}
+      onChange={(v) => update({ shopBaseColor: v })}
+    />
+    <ButtonGroup label="نموذج الشتر" selected={settings.shopDoorModel ?? 'slats'} options={[{value:'slats',label:'شرائح'},{value:'solid',label:'مصمت'}]} onChange={v=>update({shopDoorModel:v})}/>
+<ButtonGroup label="شكل الكورنيش" selected={settings.shopCorniceStyle ?? 'legacy'} options={[{value:'legacy',label:'التصميم الأصلي'},{value:'straight',label:'مستقيم'},{value:'stepped',label:'متدرج'},{value:'classic',label:'كلاسيكي'},{value:'bold',label:'بارز'},{value:'arched',label:'مقوس'},{value:'none',label:'بدون كورنيش'}]} onChange={v=>update({shopCorniceStyle:v, ...(v==='arched'?{shopTransomShape:'arch' as const}:{})})}/>
+{settings.shopCorniceStyle && settings.shopCorniceStyle !== 'legacy' && <>
+<ToggleRow label="إظهار النافذة العلوية" checked={settings.shopTransomVisible ?? true} onChange={v=>update({shopTransomVisible:v})}/>
+{settings.shopTransomVisible !== false && <>
+<ButtonGroup label="شكل النافذة العلوية" selected={settings.shopTransomShape ?? 'rect'} options={[{value:'rect',label:'مستطيلة'},{value:'arch',label:'مقوسة'}]} onChange={v=>update({shopTransomShape:v})}/>
+<SliderRow label="ارتفاع النافذة العلوية" value={settings.shopTransomHeight ?? 0.4} min={0.2} max={1.5} step={.01} display={`${Math.round((settings.shopTransomHeight ?? 0.4)*100)} سم`} onChange={v=>update({shopTransomHeight:v})}/>{settings.shopTransomShape==='arch' && <SliderRow label="ارتفاع القوس" value={settings.shopArchHeight ?? 0.2} min={0.05} max={0.6} step={.01} display={`${Math.round((settings.shopArchHeight ?? 0.2)*100)} سم`} onChange={v=>update({shopArchHeight:v})}/>}<ColorPicker label="لون زجاج النافذة العلوية" value={settings.shopTransomColor ?? settings.windowGlassColor} onChange={v=>update({shopTransomColor:v})}/>
+<SliderRow label="عدد أقسام الزجاج" value={settings.shopTransomDivisions ?? 4} min={1} max={8} step={1} display={`${settings.shopTransomDivisions ?? 4}`} onChange={v=>update({shopTransomDivisions:v})}/>
+</>}
+{settings.shopCorniceStyle !== 'none' && <>
+<SliderRow label="سماكة شريط الكورنيش" value={settings.shopCorniceWidth ?? 0.2} min={0.05} max={0.4} step={.01} display={`${Math.round((settings.shopCorniceWidth ?? 0.2)*100)} سم`} onChange={v=>update({shopCorniceWidth:v})}/>
+<SliderRow label="البروز عن وجه الجدار" value={settings.shopCorniceDepth ?? 0.08} min={0.01} max={0.4} step={.01} display={`${Math.round((settings.shopCorniceDepth ?? 0.08)*100)} سم`} onChange={v=>update({shopCorniceDepth:v})}/>
+<SliderRow label="ارتفاع الشريط الفاصل" value={settings.shopSeparatorHeight ?? 0.4} min={0.05} max={0.6} step={.01} display={`${Math.round((settings.shopSeparatorHeight ?? 0.4)*100)} سم`} onChange={v=>update({shopSeparatorHeight:v})}/>
+<ToggleRow label="الكرانيش الجانبية" checked={settings.shopSideCornice ?? true} onChange={v=>update({shopSideCornice:v})}/>
+<ToggleRow label="الكورنيش العلوي" checked={settings.shopTopCornice ?? true} onChange={v=>update({shopTopCornice:v})}/>
+<ToggleRow label="الكورنيش الفاصل" checked={settings.shopSeparatorCornice ?? true} onChange={v=>update({shopSeparatorCornice:v})}/>
+<ColorPicker label="لون الكورنيش" value={settings.shopCorniceColor ?? settings.shopBaseColor} onChange={v=>update({shopCorniceColor:v})}/>
+<ButtonGroup label="تشطيب الكورنيش" selected={settings.shopCorniceMaterial ?? 'stone'} options={[{value:'marble',label:'رخام'},{value:'stone',label:'حجر'},{value:'paint',label:'دهان'}]} onChange={v=>update({shopCorniceMaterial:v})}/>
+</>}
+</>}
+</SectionShell>);

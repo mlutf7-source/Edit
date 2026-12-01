@@ -331,6 +331,7 @@ box={box}
             shopDoorColor={settings.shopDoorColor}
             shopDoorSlatCount={settings.shopDoorSlatCount}
             shopBaseColor={settings.shopBaseColor}
+            shopSettings={settings}
             windowFrameColor={settings.windowFrameColor}
             windowGlassColor={settings.windowGlassColor}
             windowGlassOpacity={settings.windowGlassOpacity}
