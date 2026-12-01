@@ -25,6 +25,9 @@ export interface Wall {
   contourId?: string;
   /** قفل تحريك المضلع كاملاً، مستقل عن أقفال جدرانه */
   contourLockMove?: boolean;
+  /** مسار الصورة الذي أُنشئ منه هذا الخط المساعد، للحفاظ على تجميعه عند التحديد والمعايرة */
+  rasterImageId?: string;
+  rasterPathId?: string;
 
 }
 
