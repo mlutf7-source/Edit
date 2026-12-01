@@ -30,7 +30,7 @@ const numericInputStyle: React.CSSProperties = {
 };
 /** Local dark-mode section chrome; keeps settings updates and child controls intact. */
 const SectionShell: React.FC<{ title: string; defaultOpen?: boolean; children: React.ReactNode }> =
-  ({ title, defaultOpen = false, children }) => {
+  ({ title, defaultOpen = true, children }) => {
     const [open, setOpen] = React.useState(defaultOpen);
     return (
       <section dir="rtl" style={{ background: '#102338', border: '1px solid #29445a', borderRadius: 12, marginBottom: 10, overflow: 'hidden', color: '#e7f7ff' }}>
@@ -280,7 +280,7 @@ export const WindowsSection: React.FC<SectionProps> = ({ settings, update }) => 
       selected={settings.windowStyle}
       onChange={(v) => update({ windowStyle: v as WindowStyleType })}
     />
-    <button type="button" onClick={()=>update({windowStyle:'rect'})} style={{...numericInputStyle,width:'100%',marginBottom:8}}>إرجاع النوافذ إلى الشكل الرأسي المستقيم</button>
+
     <ColorPicker
       label="لون الإطار"
       value={settings.windowFrameColor}
@@ -300,25 +300,9 @@ export const WindowsSection: React.FC<SectionProps> = ({ settings, update }) => 
       display={`${Math.round(settings.windowGlassOpacity * 100)}%`}
       onChange={(v) => update({ windowGlassOpacity: v })}
     />
-    <SliderRow label="قوة انعكاس الزجاج" value={settings.windowGlassReflection ?? 0.65} min={0} max={1} step={0.05} display={`${Math.round((settings.windowGlassReflection ?? 0.65)*100)} %`} onChange={v=>update({windowGlassReflection:v})}/>
-    <SliderRow label="خشونة الزجاج" value={settings.windowGlassRoughness ?? 0.12} min={0.02} max={1} step={0.02} display={`${Math.round((settings.windowGlassRoughness ?? 0.12)*100)} %`} onChange={v=>update({windowGlassRoughness:v})}/>
-    <SliderRow label="عمق إطار الألمنيوم" value={settings.windowFrameDepth ?? 0.08} min={0.03} max={0.25} step={0.01} display={`${Math.round((settings.windowFrameDepth ?? 0.08)*100)} سم`} onChange={v=>update({windowFrameDepth:v})}/>
-    <SliderRow label="عرض فواصل الألمنيوم" value={settings.windowMullionWidth ?? 0.03} min={0.015} max={0.12} step={0.005} display={`${Math.round((settings.windowMullionWidth ?? 0.03)*100)} سم`} onChange={v=>update({windowMullionWidth:v})}/>
-    <SliderRow label="توهج الإضاءة الداخلية ليلاً" value={settings.windowInteriorGlow ?? 0.45} min={0} max={1.5} step={0.05} display={`${Math.round((settings.windowInteriorGlow ?? 0.45)*100)} %`} onChange={v=>update({windowInteriorGlow:v})}/>
-    <SliderRow label="سماكة إطار النافذة الحجري" value={settings.windowCorniceWidth ?? 0.1} min={0.03} max={0.35} step={0.01} display={`${Math.round((settings.windowCorniceWidth ?? 0.1)*100)} سم`} onChange={v=>update({windowCorniceWidth:v})}/>
-    <SliderRow label="بروز الإطار عن الجدار" value={settings.windowCorniceDepth ?? 0.15} min={0.02} max={0.35} step={0.01} display={`${Math.round((settings.windowCorniceDepth ?? 0.15)*100)} سم`} onChange={v=>update({windowCorniceDepth:v})}/>
-    <ButtonGroup label="طبقات إطار الرخام" options={[1,2,3].map(n=>({value:n,label:String(n)}))} selected={settings.windowCorniceLayers ?? 1} onChange={v=>update({windowCorniceLayers:v})}/>
-    <ButtonGroup label="حزام زخرفي أعلى النافذة" options={[{value:'off',label:'بدون'},{value:'on',label:'ظاهر'}]} selected={settings.windowCorniceOrnament?'on':'off'} onChange={v=>update({windowCorniceOrnament:v==='on'})}/>
-    <ButtonGroup label="زخرفة أسفل النافذة" options={[{value:'none',label:'بدون'},{value:'balusters',label:'درابزين'},{value:'lattice',label:'شبكي'},{value:'panels',label:'حشوات'}]} selected={settings.windowSillOrnament??'balusters'} onChange={v=>update({windowSillOrnament:v as View3DSettings['windowSillOrnament']})}/>
     <ToggleRow label="دمج النوافذ المتجاورة بزجاج واحد" checked={!!settings.mergeAdjacentWindows} onChange={v=>update({mergeAdjacentWindows:v})}/>
     {settings.mergeAdjacentWindows && <SliderRow label="أقصى فراغ للدمج (م)" value={settings.windowMergeGap??.18} min={0} max={.5} step={.02} display={`${Math.round((settings.windowMergeGap??.18)*100)} سم`} onChange={v=>update({windowMergeGap:v})}/>}
     <ToggleRow label="زجاج ممتد عبر الأدوار" checked={!!settings.continuousGlazing} onChange={v=>update({continuousGlazing:v})}/>
-    <ButtonGroup
-      label="نماذج تقسيم النافذة"
-      options={[{value:'single',label:'زجاج كامل'},{value:'double',label:'ضلفتان'},{value:'triple',label:'ثلاث ضلف'},{value:'grid',label:'شبكي'}]}
-      selected={settings.windowSashRows === 1 ? ({1:'single',2:'double',3:'triple'} as Record<number,string>)[settings.windowSashCols] : settings.windowSashCols === 3 && settings.windowSashRows === 3 ? 'grid' : ''}
-      onChange={(v) => update({windowSashCols: v === 'single' ? 1 : v === 'double' ? 2 : 3, windowSashRows: v === 'grid' ? 3 : 1})}
-    />
     <SliderRow label="عرض الإطار" value={settings.windowFrameWidth ?? 0.06} min={0.03} max={0.12} step={0.01}
       display={`${Math.round((settings.windowFrameWidth ?? 0.06)*100)} سم`} onChange={v=>update({windowFrameWidth:v})}/>
     <ButtonGroup label="شبكة حماية خارجية" options={[{value:'none',label:'بدون'},{value:'vertical',label:'قضبان رأسية'},{value:'grid',label:'شبكة مربعة'}]}
@@ -326,19 +310,25 @@ export const WindowsSection: React.FC<SectionProps> = ({ settings, update }) => 
     {(settings.windowGrille ?? 'none') !== 'none'&&<p style={{margin:'0 0 6px',fontSize:12,color:'#a9c1d0'}}>تُثبت الشبكة على الوجه الخارجي للزجاج.</p>}
     {(settings.windowGrille ?? 'none') !== 'none' && <ColorPicker label="لون شبك الحماية" value={settings.windowGrilleColor ?? '#333333'} onChange={v=>update({windowGrilleColor:v})}/>}
     <ButtonGroup
-      label="عدد الدرفات"
+      label="عدد أقسام الزجاج أفقياً"
       options={[1, 2, 3, 4].map((n) => ({ value: n, label: String(n) }))}
       selected={settings.windowSashCols}
       onChange={(v) => update({ windowSashCols: v })}
       compact
     />
     <ButtonGroup
-      label="عدد الصفوف"
+      label="عدد أقسام الزجاج رأسياً"
       options={[1, 2, 3].map((n) => ({ value: n, label: String(n) }))}
       selected={settings.windowSashRows}
       onChange={(v) => update({ windowSashRows: v })}
       compact
     />
+    <details><summary>خيارات الزجاج والإطار المتقدمة</summary>
+    <SliderRow label="قوة انعكاس الزجاج" value={settings.windowGlassReflection ?? 0.65} min={0} max={1} step={0.05} display={`${Math.round((settings.windowGlassReflection ?? 0.65)*100)} %`} onChange={v=>update({windowGlassReflection:v})}/>
+    <SliderRow label="خشونة الزجاج" value={settings.windowGlassRoughness ?? 0.12} min={0.02} max={1} step={0.02} display={`${Math.round((settings.windowGlassRoughness ?? 0.12)*100)} %`} onChange={v=>update({windowGlassRoughness:v})}/>
+    <SliderRow label="عمق إطار الألمنيوم" value={settings.windowFrameDepth ?? 0.08} min={0.03} max={0.25} step={0.01} display={`${Math.round((settings.windowFrameDepth ?? 0.08)*100)} سم`} onChange={v=>update({windowFrameDepth:v})}/>
+    <SliderRow label="عرض فواصل الألمنيوم" value={settings.windowMullionWidth ?? 0.03} min={0.015} max={0.12} step={0.005} display={`${Math.round((settings.windowMullionWidth ?? 0.03)*100)} سم`} onChange={v=>update({windowMullionWidth:v})}/>
+    </details>
   </SectionShell>
 );
 // ============================================================
@@ -357,6 +347,13 @@ export const CorniceSection: React.FC<SectionProps> = ({ settings, update }) => 
       value={settings.corniceColor}
       onChange={(v) => update({ corniceColor: v })}
     />
+    {settings.showCornice && <>
+    <SliderRow label="سماكة إطار النافذة الحجري" value={settings.windowCorniceWidth ?? 0.1} min={0.03} max={0.35} step={0.01} display={`${Math.round((settings.windowCorniceWidth ?? 0.1)*100)} سم`} onChange={v=>update({windowCorniceWidth:v})}/>
+    <SliderRow label="بروز الإطار عن الجدار" value={settings.windowCorniceDepth ?? 0.15} min={0.02} max={0.35} step={0.01} display={`${Math.round((settings.windowCorniceDepth ?? 0.15)*100)} سم`} onChange={v=>update({windowCorniceDepth:v})}/>
+    <ButtonGroup label="طبقات إطار الرخام" options={[1,2,3].map(n=>({value:n,label:String(n)}))} selected={settings.windowCorniceLayers ?? 1} onChange={v=>update({windowCorniceLayers:v})}/>
+    <ButtonGroup label="حزام زخرفي أعلى النافذة" options={[{value:'off',label:'بدون'},{value:'on',label:'ظاهر'}]} selected={settings.windowCorniceOrnament?'on':'off'} onChange={v=>update({windowCorniceOrnament:v==='on'})}/>
+    <ButtonGroup label="زخرفة أسفل النافذة" options={[{value:'none',label:'بدون'},{value:'balusters',label:'درابزين'},{value:'lattice',label:'شبكي'},{value:'panels',label:'حشوات'}]} selected={settings.windowSillOrnament??'balusters'} onChange={v=>update({windowSillOrnament:v as View3DSettings['windowSillOrnament']})}/>
+    </>}
       <ButtonGroup label="كورنيش أفقي" selected={settings.facadeCornice || 'none'} options={[{value:'none',label:'بدون'},{value:'simple',label:'بسيط'},{value:'stepped',label:'متدرج'}]} onChange={v=>update({facadeCornice:v==='none'?false:v})}/>
     <ToggleRow label="حزام أفقي زخرفي" checked={!!settings.facadeBelt} onChange={v=>update({facadeBelt:v})}/>
     <ButtonGroup label="زخارف الجدران المصمتة" selected={settings.facadeScreen || 'none'} options={[{value:'none',label:'بدون'},{value:'fins',label:'شرائح رأسية'},{value:'lattice',label:'شبكية'}]} onChange={v=>update({facadeScreen:v==='none'?false:v})}/>
@@ -658,11 +655,12 @@ export const SceneLightingSection: React.FC<SectionProps> = ({settings, update})
     <ButtonGroup label="وقت الشمس" selected={settings.lightingMode ?? 'day'} options={[{value:'morning',label:'صباح'},{value:'noon',label:'ظهر'},{value:'afternoon',label:'عصر'},{value:'sunset',label:'غروب'},{value:'night',label:'ليل'},{value:'day',label:'نهار'}]} onChange={v=>{const mode=v as LightingMode;const presets:Record<LightingMode,{sunAzimuth:number;sunElevation:number}>={morning:{sunAzimuth:105,sunElevation:18},noon:{sunAzimuth:45,sunElevation:68},afternoon:{sunAzimuth:255,sunElevation:30},sunset:{sunAzimuth:270,sunElevation:8},night:{sunAzimuth:45,sunElevation:20},day:{sunAzimuth:45,sunElevation:52}};update({lightingMode:mode,skyColor:undefined,...presets[mode]});}}/>
     <SliderRow label="شدة إضاءة المشهد" value={settings.sceneLightStrength ?? 1} min={0.2} max={2} step={0.1} display={`${Math.round((settings.sceneLightStrength ?? 1)*100)}%`} onChange={v=>update({sceneLightStrength:v})}/>
     <SliderRow label="شدة انعكاسات البيئة على المواد" value={settings.environmentIntensity ?? .35} min={0} max={1.5} step={.05} display={`${Math.round((settings.environmentIntensity ?? .35)*100)}%`} onChange={v=>update({environmentIntensity:v})}/>
-    <SliderRow label="التعريض اللوني" value={settings.toneExposure ?? 1} min={.5} max={1.5} step={.05} display={`${Math.round((settings.toneExposure ?? 1)*100)}%`} onChange={v=>update({toneExposure:v})}/>
+    <SliderRow label="سطوع الصورة" value={settings.toneExposure ?? 1} min={.5} max={1.5} step={.05} display={`${Math.round((settings.toneExposure ?? 1)*100)}%`} onChange={v=>update({toneExposure:v})}/>
     <SliderRow label="اتجاه الشمس حول المبنى" value={settings.sunAzimuth ?? 45} min={0} max={360} step={5} display={`${settings.sunAzimuth ?? 45}°`} onChange={v=>update({sunAzimuth:v})}/>
     <SliderRow label="ارتفاع الشمس عن الأفق" value={settings.sunElevation ?? 52} min={2} max={88} step={1} display={`${settings.sunElevation ?? 52}°`} onChange={v=>update({sunElevation:v})}/>
     <SliderRow label="حرارة لون الإضاءة" value={settings.lightTemperature ?? 3200} min={1800} max={7500} step={100} display={`${settings.lightTemperature ?? 3200} K`} onChange={v=>update({lightTemperature:v,windowInteriorColor:undefined,facadeLightColor:undefined})}/>
     <small style={{display:'block',margin:'-3px 4px 5px',color:'#a9c1d0'}}>من 1800 كلفن دافئ إلى 7500 كلفن بارد؛ تستخدمها إضاءة النوافذ والواجهة ما لم تختر لوناً خاصاً.</small>
+    <SliderRow label="توهج الإضاءة الداخلية ليلاً" value={settings.windowInteriorGlow ?? 0.45} min={0} max={1.5} step={0.05} display={`${Math.round((settings.windowInteriorGlow ?? 0.45)*100)} %`} onChange={v=>update({windowInteriorGlow:v})}/>
     <ColorPicker label="لون الإضاءة الداخلية للنوافذ" value={settings.windowInteriorColor ?? lightTemperatureToHex(settings.lightTemperature ?? 3200)} onChange={v=>update({windowInteriorColor:v})}/>
     <ToggleRow label="إضاءة مخفية أسفل كرانيش الواجهة" checked={settings.showCorniceLights ?? false} onChange={v=>update({showCorniceLights:v})}/>
     <ToggleRow label="مصابيح جدارية خارجية" checked={settings.showWallSconces ?? false} onChange={v=>update({showWallSconces:v})}/>

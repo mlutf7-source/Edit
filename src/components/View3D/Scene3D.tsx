@@ -149,6 +149,7 @@ const FitView: React.FC<{controls: React.RefObject<any>; x:number; y:number; z:n
  return null;
 };
 interface Props {
+  settingsOpen?: boolean;
 selected?: PickTarget | null;
 onPick?: (target: PickTarget | null) => void;
 onBlockEdit?: BlockEdit;
@@ -169,7 +170,7 @@ sectionPosition?: number;
                                                                                                                                                                             settings: View3DSettings;
                                                                                                                                                                             }
       
-export const Scene3D = React.forwardRef<Scene3DHandle, Props>(function Scene3D({ roundedCorners = [], walls, windows, doors, openings = [], columns, stairs, stairElements, floorHeights, settings, selected, onPick, onBlockEdit, onElementMove, onOutdoorElementMove, viewMode = "normal", sectionAxis = "none", sectionPosition = 50,
+export const Scene3D = React.forwardRef<Scene3DHandle, Props>(function Scene3D({ settingsOpen = false, roundedCorners = [], walls, windows, doors, openings = [], columns, stairs, stairElements, floorHeights, settings, selected, onPick, onBlockEdit, onElementMove, onOutdoorElementMove, viewMode = "normal", sectionAxis = "none", sectionPosition = 50,
 }, ref) {    
   const controlsRef = React.useRef<any>(null);
                                                                                                                                                                                   const captureRef = React.useRef<((options: CaptureOptions) => string) | null>(null);
@@ -398,6 +399,7 @@ const wallTextures = React.useMemo(() => Object.fromEntries(
 
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               return (
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   <Canvas
+ frameloop={settingsOpen ? "demand" : "always"}
 onPointerMissed={() => onPick?.(null)}
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         shadows
  dpr={quality==='high'?[1,1.75]:[1,1.25]}

@@ -173,6 +173,7 @@ export const View3DPanel: React.FC<Props> = ({
         ) : (
           <>
             <Scene3D
+              settingsOpen={showSettings}
               ref={sceneRef}
               selected={picking ? selected : null}
               onPick={picking ? setSelected : undefined}

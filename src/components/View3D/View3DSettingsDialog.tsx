@@ -28,7 +28,7 @@ export const View3DSettingsDialog: React.FC<Props> = ({
 }) => {
   const [editingTarget, setEditingTarget] = React.useState<'global' | number>('global');
   const [confirmReset, setConfirmReset] = React.useState(false);
-  const [category, setCategory] = React.useState('building');
+  const [category, setCategory] = React.useState('');
   const safeMax = Number.isFinite(maxFloor) ? Math.max(0, Math.floor(maxFloor)) : 0;
   React.useEffect(() => { if (editingTarget !== 'global' && editingTarget > safeMax) setEditingTarget('global'); }, [editingTarget, safeMax]);
   const hasOverride = (floor: number) => {
@@ -105,34 +105,64 @@ export const View3DSettingsDialog: React.FC<Props> = ({
               </div>
             </section>
           )}
-          <nav aria-label="أقسام الإعدادات" style={{display:'flex', flexWrap:'wrap', gap:6, marginBottom:10}}>
-            {([['view','الكاميرا والأبعاد'],['building','الجدران والفتحات'],['outside','الإضاءة والمحيط']] as const).map(([id,label]) => <button key={id} type="button" aria-pressed={category === id} onClick={() => setCategory(id)} style={{...secondaryButton, flex:'1 1 auto', justifyContent:'center', borderColor:category === id ? palette.accent : palette.border, color:category === id ? palette.accent : palette.text}}>{label}</button>)}
+          <nav aria-label="أقسام الإعدادات" style={{display:"grid",gap:8}}>
+            <section style={{...selectorPanel,marginBottom:0,padding:8}}>
+              <button type="button" aria-expanded={category==='view'} onClick={()=>setCategory(v=>v==='view'?'':'view')} style={{...secondaryButton,width:'100%',textAlign:'right',justifyContent:'space-between'}}><span><strong>العرض</strong><small style={{display:'block',color:palette.muted,fontWeight:400,marginTop:4}}>تحديد الأدوار الظاهرة في المشهد</small></span><span aria-hidden="true">{category==='view'?'▲':'▼'}</span></button>
+              {category==='view' && <ViewScopeSection settings={settings} update={patch => onChange({...settings,...patch})} maxFloor={safeMax} />}
+            </section>
+            <section style={{...selectorPanel,marginBottom:0,padding:8}}>
+              <button type="button" aria-expanded={category==='dimensions'} onClick={()=>setCategory(v=>v==='dimensions'?'':'dimensions')} style={{...secondaryButton,width:'100%',textAlign:'right',justifyContent:'space-between'}}><span><strong>الأبعاد</strong><small style={{display:'block',color:palette.muted,fontWeight:400,marginTop:4}}>ارتفاعات وسماكات العناصر</small></span><span aria-hidden="true">{category==='dimensions'?'▲':'▼'}</span></button>
+              {category==='dimensions' && <DimensionsSection {...sectionProps} />}
+            </section>
+            <section style={{...selectorPanel,marginBottom:0,padding:8}}>
+              <button type="button" aria-expanded={category==='walls'} onClick={()=>setCategory(v=>v==='walls'?'':'walls')} style={{...secondaryButton,width:'100%',textAlign:'right',justifyContent:'space-between'}}><span><strong>الجدران والخامات</strong><small style={{display:'block',color:palette.muted,fontWeight:400,marginTop:4}}>ألوان الجدران وأنماط البناء</small></span><span aria-hidden="true">{category==='walls'?'▲':'▼'}</span></button>
+              {category==='walls' && <WallsSection {...sectionProps} />}
+            </section>
+            <section style={{...selectorPanel,marginBottom:0,padding:8}}>
+              <button type="button" aria-expanded={category==='blocks'} onClick={()=>setCategory(v=>v==='blocks'?'':'blocks')} style={{...secondaryButton,width:'100%',textAlign:'right',justifyContent:'space-between'}}><span><strong>تخصيص الجدران والزخارف</strong><small style={{display:'block',color:palette.muted,fontWeight:400,marginTop:4}}>اختيار جدار وإضافة بلوكات عليه</small></span><span aria-hidden="true">{category==='blocks'?'▲':'▼'}</span></button>
+              {category==='blocks' && <WallAppearanceSection walls={walls} settings={settings} onChange={onChange} floor={editingTarget} />}
+            </section>
+            <section style={{...selectorPanel,marginBottom:0,padding:8}}>
+              <button type="button" aria-expanded={category==='slabs'} onClick={()=>setCategory(v=>v==='slabs'?'':'slabs')} style={{...secondaryButton,width:'100%',textAlign:'right',justifyContent:'space-between'}}><span><strong>الأسقف والبلكونات</strong><small style={{display:'block',color:palette.muted,fontWeight:400,marginTop:4}}>سماكات وبروزات البلاطات</small></span><span aria-hidden="true">{category==='slabs'?'▲':'▼'}</span></button>
+              {category==='slabs' && <SlabsSection {...sectionProps} />}
+            </section>
+            <section style={{...selectorPanel,marginBottom:0,padding:8}}>
+              <button type="button" aria-expanded={category==='windows'} onClick={()=>setCategory(v=>v==='windows'?'':'windows')} style={{...secondaryButton,width:'100%',textAlign:'right',justifyContent:'space-between'}}><span><strong>النوافذ والزجاج</strong><small style={{display:'block',color:palette.muted,fontWeight:400,marginTop:4}}>الشكل والتقسيمات والحماية</small></span><span aria-hidden="true">{category==='windows'?'▲':'▼'}</span></button>
+              {category==='windows' && <WindowsSection {...sectionProps} />}
+            </section>
+            <section style={{...selectorPanel,marginBottom:0,padding:8}}>
+              <button type="button" aria-expanded={category==='doors'} onClick={()=>setCategory(v=>v==='doors'?'':'doors')} style={{...secondaryButton,width:'100%',textAlign:'right',justifyContent:'space-between'}}><span><strong>الأبواب</strong><small style={{display:'block',color:palette.muted,fontWeight:400,marginTop:4}}>نماذج وألوان الأبواب</small></span><span aria-hidden="true">{category==='doors'?'▲':'▼'}</span></button>
+              {category==='doors' && <DoorsSection {...sectionProps} />}
+            </section>
+            <section style={{...selectorPanel,marginBottom:0,padding:8}}>
+              <button type="button" aria-expanded={category==='cornice'} onClick={()=>setCategory(v=>v==='cornice'?'':'cornice')} style={{...secondaryButton,width:'100%',textAlign:'right',justifyContent:'space-between'}}><span><strong>الكرانيش والزخارف</strong><small style={{display:'block',color:palette.muted,fontWeight:400,marginTop:4}}>إطارات الفتحات وأحزمة الواجهة</small></span><span aria-hidden="true">{category==='cornice'?'▲':'▼'}</span></button>
+              {category==='cornice' && <CorniceSection {...sectionProps} />}
+            </section>
+            <section style={{...selectorPanel,marginBottom:0,padding:8}}>
+              <button type="button" aria-expanded={category==='architecture'} onClick={()=>setCategory(v=>v==='architecture'?'':'architecture')} style={{...secondaryButton,width:'100%',textAlign:'right',justifyContent:'space-between'}}><span><strong>العناصر المعمارية</strong><small style={{display:'block',color:palette.muted,fontWeight:400,marginTop:4}}>الأعمدة والتيجان والعناصر البارزة</small></span><span aria-hidden="true">{category==='architecture'?'▲':'▼'}</span></button>
+              {category==='architecture' && <ArchitecturalElementsSection {...sectionProps} walls={walls} floor={editingTarget==='global'?0:editingTarget} />}
+            </section>
+            <section style={{...selectorPanel,marginBottom:0,padding:8}}>
+              <button type="button" aria-expanded={category==='lighting'} onClick={()=>setCategory(v=>v==='lighting'?'':'lighting')} style={{...secondaryButton,width:'100%',textAlign:'right',justifyContent:'space-between'}}><span><strong>الإضاءة وجودة العرض</strong><small style={{display:'block',color:palette.muted,fontWeight:400,marginTop:4}}>الشمس والظلال وسطوع المشهد</small></span><span aria-hidden="true">{category==='lighting'?'▲':'▼'}</span></button>
+              {category==='lighting' && <SceneLightingSection {...sectionProps} />}
+            </section>
+            <section style={{...selectorPanel,marginBottom:0,padding:8}}>
+              <button type="button" aria-expanded={category==='balcony'} onClick={()=>setCategory(v=>v==='balcony'?'':'balcony')} style={{...secondaryButton,width:'100%',textAlign:'right',justifyContent:'space-between'}}><span><strong>إضاءة البلكونات</strong><small style={{display:'block',color:palette.muted,fontWeight:400,marginTop:4}}>مصابيح أسفل البلكونات</small></span><span aria-hidden="true">{category==='balcony'?'▲':'▼'}</span></button>
+              {category==='balcony' && <BalconyLightSection {...sectionProps} />}
+            </section>
+            <section style={{...selectorPanel,marginBottom:0,padding:8}}>
+              <button type="button" aria-expanded={category==='fence'} onClick={()=>setCategory(v=>v==='fence'?'':'fence')} style={{...secondaryButton,width:'100%',textAlign:'right',justifyContent:'space-between'}}><span><strong>السور</strong><small style={{display:'block',color:palette.muted,fontWeight:400,marginTop:4}}>حدود الأرض والسور</small></span><span aria-hidden="true">{category==='fence'?'▲':'▼'}</span></button>
+              {category==='fence' && <FenceSection {...sectionProps} />}
+            </section>
+            <section style={{...selectorPanel,marginBottom:0,padding:8}}>
+              <button type="button" aria-expanded={category==='streets'} onClick={()=>setCategory(v=>v==='streets'?'':'streets')} style={{...secondaryButton,width:'100%',textAlign:'right',justifyContent:'space-between'}}><span><strong>الأرضية والشوارع</strong><small style={{display:'block',color:palette.muted,fontWeight:400,marginTop:4}}>تشطيب الأرض والطرق</small></span><span aria-hidden="true">{category==='streets'?'▲':'▼'}</span></button>
+              {category==='streets' && <StreetsSection {...sectionProps} />}
+            </section>
+            <section style={{...selectorPanel,marginBottom:0,padding:8}}>
+              <button type="button" aria-expanded={category==='outdoor'} onClick={()=>setCategory(v=>v==='outdoor'?'':'outdoor')} style={{...secondaryButton,width:'100%',textAlign:'right',justifyContent:'space-between'}}><span><strong>البيئة الخارجية</strong><small style={{display:'block',color:palette.muted,fontWeight:400,marginTop:4}}>الحدائق والعناصر الخارجية</small></span><span aria-hidden="true">{category==='outdoor'?'▲':'▼'}</span></button>
+              {category==='outdoor' && <OutdoorElementsSection {...sectionProps} walls={walls} />}
+            </section>
           </nav>
-          <div style={{ display: 'grid', gap: 6 }}>
-            {category==='view'&&<div>
-              <p style={categoryHint}>هنا تغيّر زاوية النظر وأبعاد المبنى المعروضة.</p>
-              <ViewScopeSection settings={settings} update={patch => onChange({...settings,...patch})} maxFloor={safeMax} />
-              <DimensionsSection {...sectionProps} />
-            </div>}
-            {category==='building'&&<div>
-              <p style={categoryHint}>اختر تشطيب الجدار والنافذة والباب. افتح كل عنوان لعرض إعداداته.</p>
-              <WallsSection {...sectionProps} />
-<WallAppearanceSection walls={walls} settings={settings} onChange={onChange} floor={editingTarget} />
-              <SlabsSection {...sectionProps} />
-              <DoorsSection {...sectionProps} />
-              <WindowsSection {...sectionProps} />
-              <CorniceSection {...sectionProps} />
-              <ArchitecturalElementsSection {...sectionProps} walls={walls} floor={editingTarget==='global'?0:editingTarget} />
-            </div>}
-            {category==='outside'&&<div>
-              <p style={categoryHint}>اضبط وقت العرض والظل والانعكاس والبيئة الخارجية.</p>
-              <FenceSection {...sectionProps} />
-              <StreetsSection {...sectionProps} />
-              <OutdoorElementsSection {...sectionProps} walls={walls} />
-              <SceneLightingSection {...sectionProps} />
-              <BalconyLightSection {...sectionProps} />
-            </div>}
-          </div>
         </main>
       </div>
     </div>
@@ -147,4 +177,3 @@ const selectorPanel: React.CSSProperties = { background: palette.panel, border: 
 const selectStyle: React.CSSProperties = { width: '100%', background: '#0a1a2b', color: palette.text, border: `1px solid ${palette.border}`, borderRadius: 8, padding: '10px 12px', fontSize: 14, outlineColor: palette.accent, direction: 'rtl' };
 const confirmPanel: React.CSSProperties = { background: '#352a23', color: '#ffe5c4', border: '1px solid #9c7548', borderRadius: 10, padding: 12, marginBottom: 14 };
 const confirmButton: React.CSSProperties = { background: '#a7652e', border: '1px solid #cf8b4f', borderRadius: 8, color: '#fff', padding: '8px 12px', cursor: 'pointer', fontWeight: 700 };
-const categoryHint: React.CSSProperties = {margin:'0 0 6px',padding:'8px 10px',borderRadius:8,background:'#102338',color:palette.muted,fontSize:12,lineHeight:1.6};
