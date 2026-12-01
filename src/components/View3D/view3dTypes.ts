@@ -150,7 +150,7 @@ export interface View3DSettings {
   wallRoughness?: number | null;
   wallMetalness?: number | null;
   wallBumpStrength?: number;
-  renderQuality?: 'fast' | 'high';
+  renderQuality?: 'fast' | 'balanced' | 'high';
   toneExposure?: number;
   contactShadows?: boolean;
   environmentIntensity?: number;
@@ -300,8 +300,8 @@ export interface View3DSettings {
                                                                                                                                                                                                                       
 export const DEFAULT_VIEW3D_SETTINGS: View3DSettings = {
  ...LEGACY_VIEW3D_SETTINGS,
- showGrid:false, wallColor:'#F2EEE5', wallMaterial:'marble', wallRoughness:.4, wallMetalness:.2, marbleRelief:'none',
- windowFrameColor:'#363B40', windowGlassColor:'#8DB7C5', windowGlassOpacity:.65, windowGlassReflection:.45,
+ renderQuality:'balanced', showGrid:false, wallColor:'#F2EEE5', wallMaterial:'marble', wallRoughness:.4, wallMetalness:.2, marbleRelief:'none',
+ windowFrameColor:'#363B40', windowGlassColor:'#8DB7C5', windowGlassOpacity:.65, windowGlassReflection:.45, windowGlassRoughness:.12,
  windowCorniceWidth:.12, windowCorniceDepth:.05, windowCorniceLayers:1, windowSillOrnament:'none', windowCorniceOrnament:false,
  corniceColor:'#F2EEE5', doorColor:'#D2B48C', mainDoorSheetColor:'#594233',
  shopCorniceStyle:'legacy', shopCorniceWidth:.15, shopCorniceDepth:.08, shopSeparatorHeight:.2, shopTransomHeight:.5, shopTransomShape:'rect', shopTransomVisible:true, shopSideCornice:true, shopTopCornice:true, shopSeparatorCornice:true,
