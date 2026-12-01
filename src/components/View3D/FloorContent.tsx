@@ -357,9 +357,9 @@ box={box}
           );
         })}
 
-      {/* 5c — كورنيش الأبواب الخارجية، باستثناء أبواب المحلات */}
+      {/* 5c — كورنيش الباب الرئيسي فقط */}
       {settings.showCornice && fDoors
-        .filter(d => (d.doorType ?? 'regular') !== 'shop')
+        .filter(d => (d.doorType ?? 'regular') === 'main')
         .map((door) => {
           const wall = fWalls.find((w) => w.id === door.wallId);
           if (!wall) return null;

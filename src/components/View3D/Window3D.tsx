@@ -435,8 +435,12 @@ export const Window3D: React.FC<Props> = ({
       {grille !== 'none' && glassW > 0.04 && lowerGlassH > 0.04 && (() => {
         // Straight windows sit on the exterior wall face; curved windows are
         // bent around the wall centreline, so include the wall half-thickness.
-        const outsideOffset = bendParams ? halfTh + FD / 2 + 0.035 : FD / 2 + 0.035;
-        const z = outsideOffset * sign;
+        // Curved window geometry is bent around the wall centreline, where
+        // positive local Z always points radially outward. For straight walls,
+        // local Z follows the wall normal and normalSign selects the exterior.
+        const z = bendParams
+          ? halfTh + FD / 2 + 0.045
+          : (FD / 2 + 0.045) * sign;
         const count = Math.min(24, Math.max(1, Math.ceil(glassW / 0.15) - 1));
         const rows = Math.min(16, Math.max(1, Math.ceil(lowerGlassH / 0.20) - 1));
         const bar = 0.022;

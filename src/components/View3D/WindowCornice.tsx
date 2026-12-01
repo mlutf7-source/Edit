@@ -16,6 +16,8 @@ interface Props {
   ornament?: boolean;
   sillOrnament?: 'none' | 'balusters' | 'lattice' | 'panels';
   buildingCentroid?: { x: number; y: number };
+  /** Distance from the exterior wall face for stacking decorative layers. */
+  faceOffset?: number;
 }
 
 
@@ -61,6 +63,7 @@ export const WindowCornice: React.FC<Props> = ({
   ornament = false,
   sillOrnament = 'balusters',
   buildingCentroid,
+  faceOffset = 0,
 }) => {
 
 
@@ -91,8 +94,8 @@ const straightSign = wall.normalSign ?? 1;
 
   // المجموعة المستقيمة تتمركز على خط منتصف الجدار؛ أزح الكورنيش حتى الوجه الخارجي.
   const corniceLocalZ = geo
-  ? CORNICE_DEPTH / 2
-  : (halfTh + CORNICE_DEPTH / 2) * straightSign;
+  ? faceOffset + CORNICE_DEPTH / 2
+  : (halfTh + faceOffset + CORNICE_DEPTH / 2) * straightSign;
 
   const clippingPlanes = useSectionPlanes();
   const material = React.useMemo(()=>new THREE.MeshStandardMaterial({color,roughness:0.4,metalness:0.05,clippingPlanes,side:THREE.DoubleSide}),[color,clippingPlanes]);
@@ -110,7 +113,11 @@ const straightSign = wall.normalSign ?? 1;
   const sillY = sillHeight - CORNICE_WIDTH;
   const balusterCenterY = sillY - BAL_HEIGHT / 2;
 
-  const extraLayers = Array.from({length: Math.max(0, Math.min(3, Math.round(layers))-1)}, (_,i) => <WindowCornice key={`layer-${i}`} wall={wall} window={win} color={color} style={style} width={CORNICE_WIDTH*(1.35+i*.35)} depth={CORNICE_DEPTH*(.65-i*.18)} layers={1} sillOrnament="none"/>);
+  const extraLayers = Array.from({length: Math.max(0, Math.min(3, Math.round(layers))-1)}, (_,i) => {
+    const layerDepth = CORNICE_DEPTH * (.65 - i * .18);
+    const layerOffset = faceOffset + CORNICE_DEPTH + .003 + i * (layerDepth + .003);
+    return <WindowCornice key={`layer-${i}`} wall={wall} window={win} color={color} style={style} width={CORNICE_WIDTH*(1.35+i*.35)} depth={layerDepth} layers={1} sillOrnament="none" faceOffset={layerOffset}/>;
+  });
   if (geo) {
     const SEG = 12;
     const arcAngleForWin = chordFractionToArcAngle(midDist / len, geo);
