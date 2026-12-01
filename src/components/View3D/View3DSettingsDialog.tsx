@@ -2,7 +2,7 @@ import React from 'react';
 import type { Wall } from '../../core/types';
 import { WallAppearanceSection } from './WallAppearanceSection';
 import { StudioIcon } from '../Toolbar/StudioIcon';
-import { DEFAULT_VIEW3D_SETTINGS, type View3DSettings } from './view3dTypes';
+import { DEFAULT_VIEW3D_SETTINGS, getNewView3DSettings, type View3DSettings } from './view3dTypes';
 import {
   DimensionsSection, SlabsSection, WallsSection, DoorsSection, ShopDoorsSection, WindowsSection,
   CorniceSection, SolidWallDecorationsSection, FenceSection, ViewScopeSection, StreetsSection,
@@ -64,7 +64,7 @@ export const View3DSettingsDialog: React.FC<Props> = ({
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
             <button type="button" disabled={!resetAvailable} onClick={() => setConfirmReset(true)} style={secondaryButton} title="استعادة الإعدادات الافتراضية">
-              <StudioIcon name="rotate" size={16} /> <span>افتراضي</span>
+              <StudioIcon name="rotate" size={16} /> <span>إعدادات المصنع</span>
             </button>
             <button type="button" onClick={onClose} style={iconButton} aria-label="إغلاق الإعدادات" title="إغلاق">
               <StudioIcon name="close" size={19} />
@@ -73,6 +73,10 @@ export const View3DSettingsDialog: React.FC<Props> = ({
         </header>
         <main style={{ padding: 10, overflowY: 'auto', minHeight: 0, flex: 1, overscrollBehavior: 'contain' }}>
           <section style={selectorPanel}>
+            {editingTarget==='global' && <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
+              <button style={secondaryButton} onClick={()=>{try{localStorage.setItem('view3d-user-defaults',JSON.stringify({...settings,floorOverrides:{},wallOverrides:{},facadeBlocks:{},architecturalElements:[],outdoorElements:[],savedCameraViews:[]}));}catch{window.alert('تعذر حفظ الإعدادات الافتراضية');}}}>اعتماد كإعدادات افتراضية</button>
+              <button style={secondaryButton} onClick={()=>onChange({...getNewView3DSettings(),floorOverrides:settings.floorOverrides,wallOverrides:settings.wallOverrides,facadeBlocks:settings.facadeBlocks,architecturalElements:settings.architecturalElements,outdoorElements:settings.outdoorElements,savedCameraViews:settings.savedCameraViews})}>استعادة الإعدادات المعتمدة</button>
+            </div>}
             <label htmlFor="view3d-edit-target" style={{ fontSize: 13, fontWeight: 700, color: palette.text }}>نطاق تطبيق الإعدادات</label>
             <select id="view3d-edit-target" value={editingTarget === 'global' ? 'global' : String(editingTarget)}
               onChange={(e) => { const value = e.target.value; setEditingTarget(value === 'global' ? 'global' : Number(value)); setConfirmReset(false); }}

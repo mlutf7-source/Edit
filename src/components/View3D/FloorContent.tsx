@@ -160,6 +160,7 @@ export const FloorContent: React.FC<Props> = ({
   return { x: sx / count, y: sy / count };
 }, [fWalls]);
 
+  const openingDoors = React.useMemo(() => fDoors.map(door => (door.doorType === 'shop' && settings.shopTransomVisible !== false) ? {...door,height:door.height+Math.max(0,settings.shopSeparatorHeight??.2)+Math.max(.01,settings.shopTransomHeight??.5)} : door), [fDoors,settings.shopTransomVisible,settings.shopSeparatorHeight,settings.shopTransomHeight]);
   const doorElevations = React.useMemo(() => Object.fromEntries(fDoors.map(door=>[door.id, (door.doorType ?? 'regular') === 'shop' ? settings.shopDoorElevation ?? 0.15 : (door.doorType ?? 'regular') === 'main' ? settings.mainDoorElevation ?? 0.15 : 0])), [fDoors,settings.shopDoorElevation,settings.mainDoorElevation]);
   const getDoorElevation = (door:Door):number => doorElevations[door.id] ?? 0;
 
@@ -181,7 +182,7 @@ export const FloorContent: React.FC<Props> = ({
       const clear=![...fWindows,...fDoors,...fOpenings].some(o=>o.wallId===w.id);
       const g=getCurvedWallGeometry(w);
       const dx0=w.end.x-w.start.x,dy0=w.end.y-w.start.y,len0=Math.hypot(dx0,dy0)||1;
-      const holes=[...windowGroups.map(g=>g.window).filter(o=>o.wallId===w.id).map(o=>({o,bottom:SILL_HEIGHT})),...fDoors.filter(o=>o.wallId===w.id).map(o=>({o,bottom:doorElevations[o.id]??0})),...fOpenings.filter(o=>o.wallId===w.id).map(o=>({o,bottom:o.elevation??0}))].map(({o,bottom})=>{
+      const holes=[...windowGroups.map(g=>g.window).filter(o=>o.wallId===w.id).map(o=>({o,bottom:SILL_HEIGHT})),...openingDoors.filter(o=>o.wallId===w.id).map(o=>({o,bottom:doorElevations[o.id]??0})),...fOpenings.filter(o=>o.wallId===w.id).map(o=>({o,bottom:o.elevation??0}))].map(({o,bottom})=>{
         const mid=o.center?((o.center.x-w.start.x)*dx0+(o.center.y-w.start.y)*dy0)/len0:o.position+o.width/2;
         let center=mid,half=o.width/2+.002;
         if(g){const span=Math.abs(g.arcSpan);center=(span/2+Math.asin(Math.max(-1,Math.min(1,(2*mid/len0-1)*Math.sin(span/2)))))*g.outerRadius;half=half/g.radius*g.outerRadius;}
@@ -210,7 +211,7 @@ export const FloorContent: React.FC<Props> = ({
       }
     }
     return paths;
-  },[fWalls,fWindows,fDoors,fOpenings,corners,doorElevations,windowGroups]);
+  },[fWalls,fWindows,fDoors,fOpenings,corners,doorElevations,windowGroups,openingDoors]);
   return (
     <>
       {/* 1 — الجدران */}
@@ -227,7 +228,7 @@ export const FloorContent: React.FC<Props> = ({
                 cutColor={settings.cutSectionColor ?? '#B0B0B0'}
                 windows={fWindows}     // ✅ جديد
                 openings={fOpenings}   // ✅ جديد
-                doors={fDoors}
+                doors={openingDoors}
                 doorElevations={doorElevations}
               /></Pickable>
             )];
@@ -235,7 +236,7 @@ export const FloorContent: React.FC<Props> = ({
 
           // ✅ تمرير fOpenings كمعامل سابع
           const boxes = splitWallByOpenings(
-            wall, windowGroups.map(g=>g.window), fDoors, floorHeight, viewHeight,
+            wall, windowGroups.map(g=>g.window), openingDoors, floorHeight, viewHeight,
             doorElevations, fOpenings,
           );
 
