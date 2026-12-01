@@ -16,7 +16,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { useProjectManager } from './useProjectManager';
 import { useStairElementManager } from './useStairElementManager';
 import { useStairElementEdit } from './useStairElementEdit';
-import { DEFAULT_VIEW3D_SETTINGS, type View3DSettings } from '../components/View3D/view3dTypes';
+import { LEGACY_VIEW3D_SETTINGS, getNewView3DSettings, type View3DSettings } from '../components/View3D/view3dTypes';
 import { orderWallsIntoLoop, analyzeWallLoop } from '../core/contourUtils';
 import { computeContourProps } from '../core/contourMeasurements';
 import { getCurvedWallGeometry } from '../core/curvedWallGeometry';
@@ -120,7 +120,7 @@ const [showPreviousFloor, setShowPreviousFloor] = useState(true);
 // ✅ ارتفاعات الأدوار (index = رقم الدور)
 const [floorHeights, setFloorHeights] = useState<number[]>([3.0]);
 // ✅ إعدادات المنظور ثلاثي الأبعاد (عامة + تجاوزات لكل دور في floorOverrides)
-const [view3dSettings, setView3dSettings] = useState<View3DSettings>(DEFAULT_VIEW3D_SETTINGS);
+const [view3dSettings, setView3dSettings] = useState<View3DSettings>(getNewView3DSettings);
 // ✅ مرجع لالتقاط الدور النشط عند الإضافة
 const addFloorRef = useRef<number>(0);
 const [showQuantities, setShowQuantities] = useState(false);
@@ -854,9 +854,9 @@ const handleLoadProject = useCallback((id: string) => {
                                                             // ✅ استعادة إعدادات 3D (عامة + تجاوزات الأدوار)
                                                             const loaded3D = (data as any).view3dSettings;
                                                             if (loaded3D && typeof loaded3D === 'object') {
-                                                              setView3dSettings({ ...DEFAULT_VIEW3D_SETTINGS, ...loaded3D });
+                                                              setView3dSettings({ ...LEGACY_VIEW3D_SETTINGS, ...loaded3D });
                                                               } else {
-                                                                setView3dSettings({ ...DEFAULT_VIEW3D_SETTINGS });
+                                                                setView3dSettings({ ...LEGACY_VIEW3D_SETTINGS });
                                                                 }                              
                                                                                               savedSnapshotRef.current = JSON.stringify(data);
                                                                                                   setIsDirty(false);
@@ -869,7 +869,7 @@ const handleNewProject = useCallback(() => { setDimensionFontSize(40); setGlobal
      textManager.setAllTexts([]); stairManager.setAllStairs([]); setAxes([]); setPlanImage(null); setClipFrame(null); stairElementManager.setAllElements([]); setRoundedCorners([]);
   setJoinWallsPending([]);
   setSelectedContourId(null);
-setActiveFloor(0); setMaxFloor(0); setShowPreviousFloor(true); setFloorHeights([3.0]); setView3dSettings({ ...DEFAULT_VIEW3D_SETTINGS }); projectManager.createNewProject();
+setActiveFloor(0); setMaxFloor(0); setShowPreviousFloor(true); setFloorHeights([3.0]); setView3dSettings(getNewView3DSettings()); projectManager.createNewProject();
    savedSnapshotRef.current = ''; setCurrentProjectName(''); setIsDirty(false); }, [elements, regionsManager, textManager, stairManager, projectManager, stairElementManager]);
 const handleAddAxes = useCallback((newAxes: Axis[]) => { commit(); setAxes(newAxes); }, [commit]);
 // ✅ فتح نافذة إعدادات السلم
