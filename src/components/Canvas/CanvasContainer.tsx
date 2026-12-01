@@ -405,10 +405,12 @@ useEffect(() => {
     setCalibratingImageScale(true);
     void (async () => {
       try {
+        // Keep connected polygon outlines and roads, while filtering repeated isolated hatch strokes.
         const extraction=await extractRasterLinePaths(image.url);
         const pixel=worldToImagePixel(point,image,extraction.sourceWidth,extraction.sourceHeight);
         const maxDimension=Math.max(extraction.sourceWidth,extraction.sourceHeight);
-        const tolerance=Math.max(20,maxDimension*.012);
+        // Allow for finger placement and JPEG/anti-aliased stroke edges on mobile screenshots.
+        const tolerance=Math.max(28,maxDimension*.025);
         let best:{path:Point[];distance:number;length:number;straightness:number}|null=null;
         for(const path of extraction.paths){
           if(path.length<2)continue;
@@ -419,7 +421,8 @@ useEffect(() => {
           }
           const endpointDistance=Math.hypot(path[path.length-1].x-path[0].x,path[path.length-1].y-path[0].y);
           const straightness=length?endpointDistance/length:0;
-          if(length>=Math.max(18,maxDimension*.012)&&straightness>=.88&&distance<=tolerance&&(!best||distance<best.distance))best={path,distance,length,straightness};
+          // Calibration targets parcel edges/road boundaries, not short repeated hatch marks.
+          if(length>=Math.max(26,maxDimension*.025)&&straightness>=.88&&distance<=tolerance&&(!best||distance<best.distance))best={path,distance,length,straightness};
         }
         if(!best){setCalibrationPoints([]);setImageToolMode(null);studioNotify('لم أجد ضلعاً مستقيماً قريباً من موضع النقر. كبّر الصورة وانقر فوق منتصف خط واضح.');return;}
         const selectedPath=[best.path[0],best.path[best.path.length-1]];
