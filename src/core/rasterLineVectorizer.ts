@@ -190,6 +190,53 @@ function fitStraightPath(points:Point[],tolerance:number):Point[]|null{
   ];
 }
 
+/** Snaps nearby endpoints from different strokes to one junction without merging parallel lines. */
+function snapConnectedPathEndpoints(paths:Point[][],tolerance:number):Point[][]{
+  const endpoints:{pathIndex:number;point:Point;inward:Point}[]=[];
+  const startEndpointIndex:number[]=[],endEndpointIndex:number[]=[];
+  paths.forEach((path,pathIndex)=>{
+    if(path.length<2)return;
+    startEndpointIndex[pathIndex]=endpoints.length;
+    endpoints.push({pathIndex,point:path[0],inward:{x:path[1].x-path[0].x,y:path[1].y-path[0].y}});
+    const last=path.length-1;
+    endEndpointIndex[pathIndex]=endpoints.length;
+    endpoints.push({pathIndex,point:path[last],inward:{x:path[last-1].x-path[last].x,y:path[last-1].y-path[last].y}});
+  });
+  const parent=endpoints.map((_,index)=>index);
+  const find=(index:number):number=>{while(parent[index]!==index){parent[index]=parent[parent[index]];index=parent[index];}return index;};
+  const unite=(a:number,b:number)=>{const rootA=find(a),rootB=find(b);if(rootA!==rootB)parent[rootB]=rootA;};
+  const grid=new Map<string,number[]>(),cellSize=tolerance;
+  const cell=(value:number)=>Math.floor(value/cellSize);
+  for(let index=0;index<endpoints.length;index++){
+    const current=endpoints[index],cx=cell(current.point.x),cy=cell(current.point.y);
+    const currentLength=Math.hypot(current.inward.x,current.inward.y)||1;
+    for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(const otherIndex of grid.get(`${cx+dx},${cy+dy}`)??[]){
+      const other=endpoints[otherIndex];
+      if(other.pathIndex===current.pathIndex)continue;
+      if(Math.hypot(current.point.x-other.point.x,current.point.y-other.point.y)>tolerance)continue;
+      const otherLength=Math.hypot(other.inward.x,other.inward.y)||1;
+      const directionDot=(current.inward.x*other.inward.x+current.inward.y*other.inward.y)/(currentLength*otherLength);
+      if(directionDot<.96)unite(index,otherIndex);
+    }
+    const key=`${cx},${cy}`,bucket=grid.get(key)??[];bucket.push(index);grid.set(key,bucket);
+  }
+  const clusters=new Map<number,number[]>();
+  endpoints.forEach((_,index)=>{const root=find(index),members=clusters.get(root)??[];members.push(index);clusters.set(root,members);});
+  const replacements=new Map<number,Point>();
+  for(const members of clusters.values()){
+    if(members.length<2)continue;
+    const point=members.reduce((sum,index)=>({x:sum.x+endpoints[index].point.x/members.length,y:sum.y+endpoints[index].point.y/members.length}),{x:0,y:0});
+    for(const index of members)replacements.set(index,point);
+  }
+  return paths.map((path,pathIndex)=>{
+    const startIndex=startEndpointIndex[pathIndex]??-1,endIndex=endEndpointIndex[pathIndex]??-1;
+    if(startIndex<0||endIndex<0)return path;
+    const start=replacements.get(startIndex),end=replacements.get(endIndex);
+    if(!start&&!end)return path;
+    const next=[...path];if(start)next[0]=start;if(end)next[next.length-1]=end;return next;
+  });
+}
+
 function buildMask(data:Uint8ClampedArray,width:number,height:number,kind:'dark'|'color'):Uint8Array{
   const mask=new Uint8Array(width*height);
   for(let i=0,p=0;i<mask.length;i++,p+=4){
@@ -239,5 +286,6 @@ export async function extractRasterLinePaths(url:string,options:RasterLineExtrac
     }
     if(output.length>=4000)break;
   }
-  return {sourceWidth,sourceHeight,paths:output};
+  const endpointTolerance=Math.max(sourceWidth,sourceHeight)*.006;
+  return {sourceWidth,sourceHeight,paths:snapConnectedPathEndpoints(output,Math.max(4,endpointTolerance))};
 }
