@@ -11,7 +11,8 @@ export function ShopDoorCustom({width:w,height:h,thickness,sign,settings:s}:{wid
  const vh=transom?Math.max(.01,s.shopTransomHeight??.5):0;
  const sh=h, total=h+band+vh, y=sh+band, arch=s.shopTransomShape==='arch';
  const rise=arch?Math.min(s.shopArchHeight??.2,vh*.8,w/2):0;
- const z=-sign*(d/2-.001), color=s.shopCorniceColor??s.shopBaseColor;
+ const face=thickness/2;
+ const z=-sign*(face+d/2-.001), color=s.shopCorniceColor??s.shopBaseColor;
  const roughness=s.shopCorniceMaterial==='marble'?.3:s.shopCorniceMaterial==='paint'?.65:.85;
  const frame=Math.min(.04,w/12,vh/5), count=s.shopDoorModel==='solid'?1:Math.max(8,Math.min(60,Math.round(s.shopDoorSlatCount)));
  const curve=(x:number)=>vh-rise+rise*Math.sqrt(Math.max(0,1-(2*x/w)**2));
@@ -19,16 +20,17 @@ export function ShopDoorCustom({width:w,height:h,thickness,sign,settings:s}:{wid
  const box=(key:string,x:number,yy:number,zz:number,ww:number,hh:number,dd:number,c:string,r=.6)=><mesh key={key} position={[x,yy,zz]}><boxGeometry args={[ww,hh,dd]}/><meshStandardMaterial color={c} roughness={r} clippingPlanes={clippingPlanes}/></mesh>;
  const trim=(key:string,x:number,yy:number,ww:number,hh:number,vertical=false)=>{
  const layers=style==='stepped'?[1,.75,.5]:style==='classic'?[1,.8,.55,.85]:style==='bold'?[1,.9]:[1];
- return <group key={key}>{layers.map((scale,i)=>box('layer'+i,x,yy,-sign*(d*(i+.5)/layers.length-.001),vertical?ww*scale:ww,vertical?hh:hh*scale,d/layers.length,color,roughness))}
- {style==='legacy'&&vertical&&[-.25,0,.25].map((k,i)=>box('groove'+i,x+k*ww,yy,-sign*(d+.002),.008,Math.max(.01,hh-.04),.004,'#5a5248'))}
- {style==='legacy'&&!vertical&&key==='separator'&&Array.from({length:Math.ceil(ww/.15)},(_,i)=>{const left=-ww/2+i*.15, width=Math.min(.15,ww/2-left);return box('stone'+i,x+left+width/2,yy,-sign*(d+.004),width,Math.max(.01,hh-.02),i%2?.005:.015,i%2?'#d0c8b8':color);})}
+ return <group key={key}>{layers.map((scale,i)=>box('layer'+i,x,yy,-sign*(face+d*(i+.5)/layers.length-.001),vertical?ww*scale:ww,vertical?hh:hh*scale,d/layers.length,color,roughness))}
+ {style==='legacy'&&!vertical&&key==='top'&&[-.25,0,.25].map((k,i)=>box('horizontal'+i,x,yy+k*hh,-sign*(face+d+.004),Math.max(.01,ww-.04),.008,.008,'#5a5248'))}
+ {style==='legacy'&&vertical&&[-.25,0,.25].map((k,i)=>box('groove'+i,x+k*ww,yy,-sign*(face+d+.002),.008,Math.max(.01,hh-.04),.004,'#5a5248'))}
+ {style==='legacy'&&!vertical&&key==='separator'&&Array.from({length:Math.ceil(ww/.1)},(_,i)=>{const left=-ww/2+i*.1, width=Math.min(.1,ww/2-left);return box('stone'+i,x+left+width/2,yy,-sign*(face+d+.004),width,Math.max(.01,hh-.02),i%2?.005:.015,i%2?'#d0c8b8':color);})}
  </group>;
  };
  return <group>
  {Array.from({length:count},(_,i)=>box('slat'+i,0,sh*(i+.5)/count,0,w,sh/count*(count===1?1:.94),.05,s.shopDoorColor))}
  {transom&&<>
  {box('separator-fill',0,sh+band/2,0,w,band,thickness,s.shopBaseColor)}
- <mesh position={[0,y,0]}><shapeGeometry args={[outline]}/><meshStandardMaterial color={s.shopTransomColor??s.windowGlassColor} transparent opacity={s.windowGlassOpacity} side={THREE.DoubleSide} depthWrite={false} clippingPlanes={clippingPlanes}/></mesh>
+ <mesh position={[0,y,0]}><shapeGeometry args={[outline]}/><meshStandardMaterial color={s.shopTransomColor??s.windowGlassColor} transparent opacity={s.windowGlassOpacity} roughness={s.windowGlassRoughness??.12} metalness={s.windowGlassReflection??.45} side={THREE.DoubleSide} depthWrite={false} clippingPlanes={clippingPlanes}/></mesh>
  {box('bottom-frame',0,y+frame/2,0,w,frame,.06,s.windowFrameColor)}
  {Array.from({length:Math.max(1,Math.min(8,Math.round(s.shopTransomDivisions??4)))+1},(_,i)=>{const n=Math.max(1,Math.min(8,Math.round(s.shopTransomDivisions??4)));const x=-w/2+frame/2+(w-frame)*i/n;const ht=curve(x);return box('frame'+i,x,y+ht/2,0,frame,ht,.06,s.windowFrameColor);})}
  {Array.from({length:arch?32:1},(_,i)=>{const n=arch?32:1,x1=-w/2+w*i/n,x2=-w/2+w*(i+1)/n,a=curve(x1),b=curve(x2);return <group key={'arc'+i} position={[(x1+x2)/2,y+(a+b)/2,0]} rotation={[0,0,Math.atan2(b-a,x2-x1)]}>{box('frame',0,0,0,Math.hypot(x2-x1,b-a)+.001,frame,.06,s.windowFrameColor)}</group>;})}
@@ -37,7 +39,7 @@ export function ShopDoorCustom({width:w,height:h,thickness,sign,settings:s}:{wid
  {show&&s.shopSeparatorCornice!==false&&trim('separator',0,sh+band/2,w+2*t,band)}
  </>}
  {show&&s.shopSideCornice!==false&&[-1,1].map(side=>trim('side'+side,side*(w+t)/2,total/2,t,total,true))}
- {show&&s.shopTopCornice!==false&&(style==='arched'&&transom?<group>{Array.from({length:32},(_,i)=>{const a=-w/2+w*i/32,b=a+w/32,ya=curve(a),yb=curve(b);return <group key={i} position={[(a+b)/2,y+(ya+yb)/2+t/2,0]} rotation={[0,0,Math.atan2(yb-ya,b-a)]}>{trim('arc',0,0,Math.hypot(b-a,yb-ya)+.002,t)}</group>;})}</group>:trim('top',0,total+t/2,w+2*t,t))}
+ {show&&s.shopTopCornice!==false&&(style==='arched'&&transom&&rise>0?<group>{Array.from({length:32},(_,i)=>{const a=-w/2+w*i/32,b=a+w/32,ya=curve(a),yb=curve(b);return <group key={i} position={[(a+b)/2,y+(ya+yb)/2+t/2,0]} rotation={[0,0,Math.atan2(yb-ya,b-a)]}>{trim('arc',0,0,Math.hypot(b-a,yb-ya)+.002,t)}</group>;})}</group>:trim('top',0,total+t/2,w+2*t,t))}
  {show&&s.shopTopCornice!==false&&(style==='stepped'||style==='classic'||style==='bold')&&box('cap',0,total+t*.85,z-sign*d*.2,w+2.5*t,t*.35,d*1.4,color,roughness)}
  </group>;
 }
