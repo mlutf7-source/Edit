@@ -7,9 +7,12 @@ export function ShopDoorCustom({width:w,height:h,thickness,sign,settings:s}:{wid
  const t=Math.max(.001,Math.min(s.shopCorniceWidth??.2,w/4,h/5)), d=Math.max(.001,s.shopCorniceDepth??.08);
  const style=s.shopCorniceStyle??'legacy', show=style!=='none', transom=s.shopTransomVisible!==false;
  
- const band=transom?Math.max(0,s.shopSeparatorHeight??.2):0;
- const vh=transom?Math.max(.01,s.shopTransomHeight??.5):0;
- const sh=h, total=h+band+vh, y=sh+band, arch=s.shopTransomShape==='arch';
+ let band=transom?Math.max(0,s.shopSeparatorHeight??.2):0;
+ let vh=transom?Math.max(.01,s.shopTransomHeight??.5):0;
+ const top=show&&s.shopTopCornice!==false?t:0;
+ const scale=Math.min(1,Math.max(0,h-.3-top)/Math.max(.001,band+vh));
+ band*=scale; vh*=scale;
+ const sh=h-top-band-vh, total=h-top, y=sh+band, arch=s.shopTransomShape==='arch';
  const rise=arch?Math.min(s.shopArchHeight??.2,vh*.8,w/2):0;
  const face=thickness/2;
  const z=-sign*(face+d/2-.001), color=s.shopCorniceColor??s.shopBaseColor;
@@ -23,7 +26,7 @@ export function ShopDoorCustom({width:w,height:h,thickness,sign,settings:s}:{wid
  const front=-sign*(face+d);
  const lineOffsets=[-.05,0,.05].map(v=>v*Math.min(1,(vertical?ww:hh)/.2));
  return <group key={key}>
- {box('base',x,yy,-sign*(face+d/2-.001),ww,hh,d,color,roughness)}
+ {box('base',x,yy,0,ww,hh,thickness+2*d,color,roughness)}
  {vertical&&lineOffsets.map((v,i)=>box('v'+i,x+v,yy,front-sign*.004,.008,Math.max(.01,hh-.04),.008,'#5a5248',.9))}
  {key==='top'&&lineOffsets.map((v,i)=>box('h'+i,x,yy+v,front-sign*.004,Math.max(.01,ww-.04),.008,.008,'#5a5248',.9))}
  {key==='separator'&&(()=>{const stones:React.ReactNode[]=[];let left=-ww/2,i=0;while(left<ww/2-.001){const proud=i%2===0,sw=Math.min(proud?.2:.1,ww/2-left),depth=proud?.015:.005;stones.push(box('stone'+i,x+left+sw/2,yy,front-sign*depth/2,sw,Math.max(.01,hh-.02),depth,proud?color:'#d0c8b8',proud?.45:.95));left+=sw;i++;}return stones;})()}
@@ -36,8 +39,8 @@ export function ShopDoorCustom({width:w,height:h,thickness,sign,settings:s}:{wid
  };
  return <group>
  {Array.from({length:count},(_,i)=>box('slat'+i,0,sh*(i+.5)/count,0,w,sh/count*(count===1?1:.94),.05,s.shopDoorColor))}
- {transom&&<>
- {band>0&&box('separator-fill',0,sh+band/2,0,w,band,thickness,s.shopBaseColor)}
+ {transom&&vh>0&&<>
+ {band>0&&!(show&&s.shopSeparatorCornice!==false&&style==='legacy')&&box('separator-fill',0,sh+band/2,0,w,band,thickness,s.shopBaseColor)}
  <mesh position={[0,y,0]}><shapeGeometry args={[outline]}/><meshStandardMaterial color={s.shopTransomColor??s.windowGlassColor} transparent opacity={s.windowGlassOpacity} roughness={s.windowGlassRoughness??.12} metalness={s.windowGlassReflection??.45} envMapIntensity={0.5+(s.windowGlassReflection??.45)} side={THREE.DoubleSide} depthWrite={false} clippingPlanes={clippingPlanes}/></mesh>
  {box('bottom-frame',0,y+frame/2,0,w,frame,.06,s.windowFrameColor)}
  {Array.from({length:Math.max(1,Math.min(8,Math.round(s.shopTransomDivisions??4)))+1},(_,i)=>{const n=Math.max(1,Math.min(8,Math.round(s.shopTransomDivisions??4)));const x=-w/2+frame/2+(w-frame)*i/n;const ht=curve(x);return box('frame'+i,x,y+ht/2,0,frame,ht,.06,s.windowFrameColor);})}

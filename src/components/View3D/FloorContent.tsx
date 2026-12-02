@@ -160,7 +160,7 @@ export const FloorContent: React.FC<Props> = ({
   return { x: sx / count, y: sy / count };
 }, [fWalls]);
 
-  const openingDoors = React.useMemo(() => fDoors.map(door => (door.doorType === 'shop' && settings.shopTransomVisible !== false) ? {...door,height:door.height+Math.max(0,settings.shopSeparatorHeight??.2)+Math.max(.01,settings.shopTransomHeight??.5)} : door), [fDoors,settings.shopTransomVisible,settings.shopSeparatorHeight,settings.shopTransomHeight]);
+  const openingDoors = fDoors;
   const doorElevations = React.useMemo(() => Object.fromEntries(fDoors.map(door=>[door.id, (door.doorType ?? 'regular') === 'shop' ? settings.shopDoorElevation ?? 0.15 : (door.doorType ?? 'regular') === 'main' ? settings.mainDoorElevation ?? 0.15 : 0])), [fDoors,settings.shopDoorElevation,settings.mainDoorElevation]);
   const getDoorElevation = (door:Door):number => doorElevations[door.id] ?? 0;
 

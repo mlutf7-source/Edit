@@ -304,7 +304,7 @@ export const DEFAULT_VIEW3D_SETTINGS: View3DSettings = {
  windowFrameColor:'#363B40', windowGlassColor:'#8DB7C5', windowGlassOpacity:.65, windowGlassReflection:.45, windowGlassRoughness:.12,
  windowCorniceWidth:.12, windowCorniceDepth:.05, windowCorniceLayers:1, windowSillOrnament:'none', windowCorniceOrnament:false,
  corniceColor:'#F2EEE5', doorColor:'#D2B48C', mainDoorSheetColor:'#594233',
- shopDoorColor:'#9A9A9A', shopCorniceStyle:'legacy', shopCorniceWidth:.15, shopCorniceDepth:.08, shopSeparatorHeight:.2, shopTransomHeight:.5, shopTransomShape:'rect', shopTransomVisible:true, shopSideCornice:true, shopTopCornice:true, shopSeparatorCornice:true,
+ shopDoorColor:'#9A9A9A', shopCorniceStyle:'legacy', shopCorniceWidth:.20, shopCorniceDepth:.08, shopSeparatorHeight:.4, shopTransomHeight:.4, shopTransomShape:'rect', shopTransomVisible:true, shopSideCornice:true, shopTopCornice:true, shopSeparatorCornice:true,
  facadeCornice:'simple', facadeBandHeight:.2, facadeDepth:.1, facadeBelt:false, facadeScreen:false, facadeBlocks:{}, architecturalElements:[],
  balconyRailing:'glass', balconyRailingHeight:1.1, balconyRailingColor:'#363B40', stairColor:'#F2EEE5', stairLandingColor:'#F2EEE5', stairRailing:'metal',
  lightingMode:'day', sceneLightStrength:1, sunElevation:45, sunAzimuth:45, lightTemperature:3000, showBalconyLight:false, balconyLightColor:'#FFD6A0', showGardenLights:false, sceneShadows:true, shadowQuality:'low', cameraFov:40, skyColor:'#B9D9F2', groundTileColor:'#D9D9D9', showStreetTrees:false, showStreetGreenery:false, showStreetLights:false,
