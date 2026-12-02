@@ -2,6 +2,7 @@ import React from 'react';
 import * as THREE from 'three';
 import { useSectionPlanes } from './SectionContext';
 import type { Wall, Door } from '../../core/types';
+import { getStraightWallExteriorOffset, getWallInteriorSign } from './wallExterior';
 interface Props {
   wall: Wall;
     door: Door;
@@ -44,7 +45,7 @@ interface Props {
                                                               const uy = dy / len;
                                                                 const nx = -uy;
                                                                   const ny = ux;
-                                                                    const sign = wall.normalSign ?? 1;
+                                                                    const sign = getWallInteriorSign(wall);
                                                                       const halfTh = wall.thickness / 2;
                                                                         const openingStart = getOpeningStart(door, wall);
                                                                           const midDist = openingStart + door.width / 2;
@@ -56,7 +57,7 @@ interface Props {
                                                                                       const rH = W / 2;
                                                                                         const rV = H * ARCH_RATIO;
                                                                                           const archBase = H - rV;
-                                                                                          const corniceLocalZ = sign * (CORNICE_DEPTH / 2 + 0.004);
+                                                                                          const corniceLocalZ = getStraightWallExteriorOffset(wall, halfTh + CORNICE_DEPTH / 2 + 0.004);
                                                                                               const material = React.useMemo(
                                                                                                   () =>
                                                                                                         new THREE.MeshStandardMaterial({

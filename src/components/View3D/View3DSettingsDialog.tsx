@@ -22,7 +22,7 @@ const palette = {
   surface: '#0c1b2d', panel: '#132940', border: '#2b5068',
   accent: '#4bd5ed', text: '#e7f4fb', muted: '#a8c2d2',
 };
-export const View3DSettingsDialog: React.FC<Props> = ({
+const View3DSettingsDialogComponent: React.FC<Props> = ({
   settings, onChange, onUpdateFloorOverride, onClearFloorOverride,
   maxFloor = 0, onClose, walls = [],
 }) => {
@@ -46,7 +46,7 @@ export const View3DSettingsDialog: React.FC<Props> = ({
   };
   const reset = () => {
     if (editingTarget === 'global') {
-      onChange({ ...DEFAULT_VIEW3D_SETTINGS, floorOverrides: {}, wallOverrides: {}, facadeBlocks: settings.facadeBlocks, architecturalElements: settings.architecturalElements, outdoorElements: settings.outdoorElements, savedCameraViews: settings.savedCameraViews });
+      onChange({ ...DEFAULT_VIEW3D_SETTINGS, floorOverrides: settings.floorOverrides, wallOverrides: settings.wallOverrides, facadeBlocks: settings.facadeBlocks, architecturalElements: settings.architecturalElements, outdoorElements: settings.outdoorElements, savedCameraViews: settings.savedCameraViews });
     } else {
       onClearFloorOverride?.(editingTarget);
     }
@@ -177,6 +177,8 @@ export const View3DSettingsDialog: React.FC<Props> = ({
     </div>
   );
 };
+
+export const View3DSettingsDialog = React.memo(View3DSettingsDialogComponent);
 const overlayStyle: React.CSSProperties = { position: 'fixed', inset: 0, zIndex: 200, background: 'rgba(2, 8, 18, .78)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 8, boxSizing: 'border-box' };
 const dialogStyle: React.CSSProperties = { background: palette.surface, color: palette.text, border: `1px solid ${palette.border}`, boxShadow: '0 24px 70px rgba(0,0,0,.45)', borderRadius: 16, width: '100%', maxWidth: 420, boxSizing: 'border-box', maxHeight: 'min(92dvh, 900px)', display: 'flex', flexDirection: 'column', overflow: 'hidden', fontFamily: 'inherit' };
 const headerStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', padding: '13px 16px', borderBottom: `1px solid ${palette.border}`, background: palette.panel, color: palette.accent };

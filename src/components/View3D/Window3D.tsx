@@ -4,6 +4,7 @@ import type { Wall, Window as WindowType, Point } from '../../core/types';
 import { useSectionPlanes } from './SectionContext';
 import { getCurvedWallGeometry, type CurvedWallGeometry } from '../../core/curvedWallGeometry';
 import type { WindowStyleType } from './view3dTypes';
+import { getStraightWallExteriorOffset, getWallInteriorSign } from './wallExterior';
 
 interface Props {
   wall: Wall;
@@ -92,7 +93,7 @@ export const Window3D: React.FC<Props> = ({
   const uy = dy / len;
   const nx = -uy;
   const ny = ux;
-  const sign = wall.normalSign ?? 1;
+  const sign = getWallInteriorSign(wall);
   const halfTh = wall.thickness / 2;
 
   const openingStart = getOpeningStart(win, wall);
@@ -433,14 +434,12 @@ export const Window3D: React.FC<Props> = ({
         );
       })}
       {grille !== 'none' && glassW > 0.04 && lowerGlassH > 0.04 && (() => {
-        // Straight windows sit on the exterior wall face; curved windows are
-        // bent around the wall centreline, so include the wall half-thickness.
-        // Curved window geometry is bent around the wall centreline, where
-        // positive local Z always points radially outward. For straight walls,
-        // local Z follows the wall normal and normalSign selects the exterior.
+        // The bar clears both the exterior wall face and the frame's outer face.
+        // Straight local +Z follows the wall normal, while normalSign points inward;
+        // curved geometry uses positive radial Z for the exterior.
         const z = bendParams
-          ? halfTh + FD / 2 + 0.045
-          : (FD / 2 + 0.045) * sign;
+          ? Math.max(halfTh, FD / 2) + 0.045
+          : getStraightWallExteriorOffset(wall, Math.max(halfTh, FD / 2) + 0.045);
         const count = Math.min(24, Math.max(1, Math.ceil(glassW / 0.15) - 1));
         const rows = Math.min(16, Math.max(1, Math.ceil(lowerGlassH / 0.20) - 1));
         const bar = 0.022;

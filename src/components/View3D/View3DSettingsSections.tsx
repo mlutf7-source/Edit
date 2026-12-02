@@ -699,10 +699,10 @@ export const ShopDoorsSection: React.FC<SectionProps> = ({settings,update}) => (
 {settings.shopCorniceStyle !== 'none' && <>
 <SliderRow label="سماكة شريط الكورنيش" value={settings.shopCorniceWidth ?? 0.2} min={0.05} max={0.4} step={.01} display={`${Math.round((settings.shopCorniceWidth ?? 0.2)*100)} سم`} onChange={v=>update({shopCorniceWidth:v})}/>
 <SliderRow label="البروز عن وجه الجدار" value={settings.shopCorniceDepth ?? 0.08} min={0.01} max={0.4} step={.01} display={`${Math.round((settings.shopCorniceDepth ?? 0.08)*100)} سم`} onChange={v=>update({shopCorniceDepth:v})}/>
-<SliderRow label="ارتفاع الشريط الفاصل" value={settings.shopSeparatorHeight ?? 0.4} min={0.05} max={0.6} step={.01} display={`${Math.round((settings.shopSeparatorHeight ?? 0.4)*100)} سم`} onChange={v=>update({shopSeparatorHeight:v})}/>
+<SliderRow label="ارتفاع الشريط الإنشائي الفاصل" value={settings.shopSeparatorHeight ?? 0.4} min={0.05} max={0.6} step={.01} display={`${Math.round((settings.shopSeparatorHeight ?? 0.4)*100)} سم`} onChange={v=>update({shopSeparatorHeight:v})}/>
 <ToggleRow label="الكرانيش الجانبية" checked={settings.shopSideCornice ?? true} onChange={v=>update({shopSideCornice:v})}/>
 <ToggleRow label="الكورنيش العلوي" checked={settings.shopTopCornice ?? true} onChange={v=>update({shopTopCornice:v})}/>
-<ToggleRow label="الكورنيش الفاصل" checked={settings.shopSeparatorCornice ?? true} onChange={v=>update({shopSeparatorCornice:v})}/>
+<ToggleRow label="الكورنيش الزخرفي للشريط الفاصل" checked={settings.shopSeparatorCornice ?? true} onChange={v=>update({shopSeparatorCornice:v})}/>
 <ColorPicker label="لون الكورنيش" value={settings.shopCorniceColor ?? settings.shopBaseColor} onChange={v=>update({shopCorniceColor:v})}/>
 <ButtonGroup label="تشطيب الكورنيش" selected={settings.shopCorniceMaterial ?? 'stone'} options={[{value:'marble',label:'رخام'},{value:'stone',label:'حجر'},{value:'paint',label:'دهان'}]} onChange={v=>update({shopCorniceMaterial:v})}/>
 </>}

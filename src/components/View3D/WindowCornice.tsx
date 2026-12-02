@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Wall, Window as WindowType } from '../../core/types';
 import { useSectionPlanes } from './SectionContext';
 import { getCurvedWallGeometry, type CurvedWallGeometry } from '../../core/curvedWallGeometry';
+import { getStraightWallExteriorOffset, getWallInteriorSign } from './wallExterior';
 
 interface Props {
   wall: Wall;
@@ -82,9 +83,8 @@ export const WindowCornice: React.FC<Props> = ({
   const midDist = openingStart + win.width / 2;
   const geo = getCurvedWallGeometry(wall);
 
-// استخدام نفس اتجاه الجدار الذي يستخدمه WallMesh
-// حتى يتطابق موضع الكورنيش مع السطح الخارجي الفعلي
-const straightSign = wall.normalSign ?? 1;
+// normalSign يحدد جهة امتداد سماكة الجدار إلى الداخل.
+const straightSign = getWallInteriorSign(wall);
   const sillHeight = 1.0;
   const W = win.width;
   const H = win.height;
@@ -92,10 +92,10 @@ const straightSign = wall.normalSign ?? 1;
   const rV = rH * ARCH_STRETCH;
   const archBase = H - rV;
 
-  // المجموعة المستقيمة تتمركز على خط منتصف الجدار؛ أزح الكورنيش حتى الوجه الخارجي.
+  // موضع المجموعة عند منتصف سماكة الجدار؛ تجاوز نصف السماكة حتى الوجه الخارجي.
   const corniceLocalZ = geo
   ? faceOffset + CORNICE_DEPTH / 2 + 0.002
-  : (faceOffset + CORNICE_DEPTH / 2 + 0.004) * straightSign;
+  : getStraightWallExteriorOffset(wall, halfTh + faceOffset + CORNICE_DEPTH / 2 + 0.004);
 
   const clippingPlanes = useSectionPlanes();
   const material = React.useMemo(()=>new THREE.MeshStandardMaterial({color,roughness:0.4,metalness:0.05,clippingPlanes,side:THREE.DoubleSide}),[color,clippingPlanes]);

@@ -1,7 +1,7 @@
 import type { PickTarget } from './Pickable';
 import { WallsSection } from './View3DSettingsSections';
-import { resolveSettingsForFloor } from './view3dTypes';
-import React, { useDeferredValue, useRef, useState } from 'react';
+import { resolveSettingsForFloor, type FacadeBlock } from './view3dTypes';
+import React, { useCallback, useDeferredValue, useRef, useState } from 'react';
 import { Scene3D, type Scene3DHandle, type CameraPreset, type CaptureOptions } from './Scene3D';
 import { View3DSettingsDialog } from './View3DSettingsDialog';
 import { StudioIcon, type StudioIconName } from '../Toolbar/StudioIcon';
@@ -71,8 +71,18 @@ export const View3DPanel: React.FC<Props> = ({
   const [cameraName, setCameraName] = useState('زاوية مخصصة');
   const [notice, setNotice] = useState('');
   const sceneRef = useRef<Scene3DHandle>(null);
+  const closeSettings = useCallback(() => setShowSettings(false), []);
   // Keep controls responsive while the large Three.js scene catches up to rapid setting changes.
   const deferredSceneSettings = useDeferredValue(settings);
+  const handleBlockEdit = useCallback((wallId:string,id:string,patch:Partial<FacadeBlock>) => {
+    onChange({...settings,facadeBlocks:{...settings.facadeBlocks,[wallId]:(settings.facadeBlocks?.[wallId]??[]).map(block=>block.id===id?{...block,...patch}:block)}});
+  },[settings,onChange]);
+  const handleElementMove = useCallback((id:string,x:number,z:number) => {
+    onChange({...settings,architecturalElements:(settings.architecturalElements??[]).map(element=>element.id===id?{...element,x,z}:element)});
+  },[settings,onChange]);
+  const handleOutdoorElementMove = useCallback((id:string,x:number,z:number) => {
+    onChange({...settings,outdoorElements:(settings.outdoorElements??[]).map(element=>element.id===id?{...element,x,z}:element)});
+  },[settings,onChange]);
   const handleCameraPreset = (preset: CameraPreset) => {
     sceneRef.current?.setView(preset);
     setActiveCamera(preset);
@@ -175,13 +185,12 @@ export const View3DPanel: React.FC<Props> = ({
         ) : (
           <>
             <Scene3D
-              settingsOpen={showSettings}
               ref={sceneRef}
               selected={picking ? selected : null}
               onPick={picking ? setSelected : undefined}
-              onBlockEdit={(wallId,id,patch)=>onChange({...settings,facadeBlocks:{...settings.facadeBlocks,[wallId]:(settings.facadeBlocks?.[wallId]??[]).map(b=>b.id===id?{...b,...patch}:b)}})}
-              onElementMove={(id,x,z)=>onChange({...settings,architecturalElements:(settings.architecturalElements??[]).map(e=>e.id===id?{...e,x,z}:e)})}
-              onOutdoorElementMove={(id,x,z)=>onChange({...settings,outdoorElements:(settings.outdoorElements??[]).map(e=>e.id===id?{...e,x,z}:e)})}
+              onBlockEdit={handleBlockEdit}
+              onElementMove={handleElementMove}
+              onOutdoorElementMove={handleOutdoorElementMove}
               viewMode={viewMode} sectionAxis={axis} sectionPosition={position}
               walls={walls}
               roundedCorners={roundedCorners}
@@ -268,7 +277,7 @@ export const View3DPanel: React.FC<Props> = ({
           onUpdateFloorOverride={onUpdateFloorOverride}
           onClearFloorOverride={onClearFloorOverride}
           maxFloor={maxFloor}
-          onClose={() => setShowSettings(false)}
+          onClose={closeSettings}
         />
       )}
     </section>

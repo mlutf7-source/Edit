@@ -4,6 +4,7 @@ import type { View3DSettings } from './view3dTypes';
 import type { Wall, Door } from '../../core/types';
 import { useSectionPlanes } from './SectionContext';
 import { MainDoorLaserCut } from './MainDoorLaserCut';
+import { getWallInteriorSign } from './wallExterior';
 interface Props {
   shopSettings?: View3DSettings;
   wall: Wall;
@@ -58,7 +59,7 @@ interface Props {
                                                                             const uy = dy / len;
                                                                               const nx = -uy;
                                                                                 const ny = ux;
-                                                                                  const sign = wall.normalSign ?? 1;
+                                                                                  const sign = getWallInteriorSign(wall);
                                                                                     const halfTh = wall.thickness / 2;
                                                                                       // ======================================================
                                                                                         // 🏪 باب محل
