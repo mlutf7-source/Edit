@@ -46,16 +46,18 @@ function ShadowMapRefresh({ revision }: { revision: object }) {
 }
 
 function MotionDprController({quality, controllerRef}:{quality:'fast'|'balanced'|'high';controllerRef:React.MutableRefObject<{begin:()=>void;end:()=>void}|null>}) {
-  const {setDpr}=useThree();
+  const {setDpr,invalidate}=useThree();
   React.useEffect(()=>{
     const full=Math.min(typeof window==='undefined'?1:window.devicePixelRatio,quality==='high'?2:quality==='balanced'?1.7:1.3);
     const interactive=Math.min(full,quality==='high'?1.15:1);
     let timer:ReturnType<typeof setTimeout>|undefined;
-    const begin=()=>{clearTimeout(timer);setDpr(interactive);};
-    const end=()=>{clearTimeout(timer);timer=setTimeout(()=>setDpr(full),250);};
+    const begin=()=>{clearTimeout(timer);setDpr(interactive);invalidate();};
+    // In demand mode, changing DPR alone does not guarantee that the restored
+    // full-resolution frame is drawn immediately after the camera settles.
+    const end=()=>{clearTimeout(timer);timer=setTimeout(()=>{setDpr(full);invalidate();},250);};
     controllerRef.current={begin,end};
     return ()=>{clearTimeout(timer);controllerRef.current=null;};
-  },[quality,setDpr,controllerRef]);
+  },[quality,setDpr,invalidate,controllerRef]);
   return null;
 }
 
