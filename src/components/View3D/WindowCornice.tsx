@@ -95,7 +95,7 @@ const straightSign = wall.normalSign ?? 1;
   // المجموعة المستقيمة تتمركز على خط منتصف الجدار؛ أزح الكورنيش حتى الوجه الخارجي.
   const corniceLocalZ = geo
   ? faceOffset + CORNICE_DEPTH / 2 + 0.002
-  : (halfTh + faceOffset + CORNICE_DEPTH / 2 + 0.002) * straightSign;
+  : (faceOffset + CORNICE_DEPTH / 2 + 0.004) * straightSign;
 
   const clippingPlanes = useSectionPlanes();
   const material = React.useMemo(()=>new THREE.MeshStandardMaterial({color,roughness:0.4,metalness:0.05,clippingPlanes,side:THREE.DoubleSide}),[color,clippingPlanes]);
@@ -189,7 +189,7 @@ const straightSign = wall.normalSign ?? 1;
           const dxT = -rH * Math.sin(t);
           const dyT = rV * Math.cos(t);
           const tangentAngle = Math.atan2(dyT, dxT);
-          const segLen = (Math.PI * (rH + rV) / 2) * 1.3 / ARCH_SEGMENTS;
+          const segLen = (Math.PI * (rH + rV) / 2) * 1.02 / ARCH_SEGMENTS;
           return (
             <group key={`arc-${i}`} position={p.position} rotation={[0, p.rotY, 0]}>
               <mesh rotation={[0, 0, tangentAngle]}>
@@ -256,7 +256,7 @@ const midY = wall.start.y + uy * midDist + ny * halfTh * straightSign;
             const dxT = -rH * Math.sin(t);
             const dyT = rV * Math.cos(t);
             const tangentAngle = Math.atan2(dyT, dxT);
-            const segLen = (Math.PI * (rH + rV) / 2) * 1.3 / ARCH_SEGMENTS;
+            const segLen = (Math.PI * (rH + rV) / 2) * 1.02 / ARCH_SEGMENTS;
             return (
               <mesh key={`cornice-seg-${i}`} position={[xMid, yMid, 0]} rotation={[0, 0, tangentAngle]} material={material}>
                 <boxGeometry args={[segLen, CORNICE_WIDTH, CORNICE_DEPTH]} />

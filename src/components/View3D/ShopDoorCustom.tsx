@@ -28,13 +28,13 @@ export function ShopDoorCustom({width:w,height:h,thickness,sign,settings:s}:{wid
  const lineOffsets=[-.05,0,.05].map(v=>v*Math.min(1,(vertical?ww:hh)/.2));
  return <group key={key}>
  {box('base',x,yy,0,ww,hh,thickness+2*d,color,roughness)}
- {vertical&&lineOffsets.map((v,i)=>box('v'+i,x+v,yy,front-sign*.004,.008,Math.max(.01,hh-.04),.008,'#5a5248',.9))}
- {key==='top'&&lineOffsets.map((v,i)=>box('h'+i,x,yy+v,front-sign*.004,Math.max(.01,ww-.04),.008,.008,'#5a5248',.9))}
- {key==='separator'&&(()=>{const stones:React.ReactNode[]=[];let left=-ww/2,i=0;while(left<ww/2-.001){const proud=i%2===0,sw=Math.min(proud?.2:.1,ww/2-left),depth=proud?.015:.005;stones.push(box('stone'+i,x+left+sw/2,yy,front-sign*depth/2,sw,Math.max(.01,hh-.02),depth,proud?color:'#d0c8b8',proud?.45:.95));left+=sw;i++;}return stones;})()}
+ {vertical&&lineOffsets.map((v,i)=>box('v'+i,x+v,yy,front+sign*.005,.008,Math.max(.01,hh-.04),.008,'#5a5248',.9))}
+ {key==='top'&&lineOffsets.map((v,i)=>box('h'+i,x,yy+v,front+sign*.005,Math.max(.01,ww-.04),.008,.008,'#5a5248',.9))}
+ {key==='separator'&&(()=>{const stones:React.ReactNode[]=[];let left=-ww/2,i=0;while(left<ww/2-.001){const proud=i%2===0,sw=Math.min(proud?.2:.1,ww/2-left),depth=proud?.015:.005;stones.push(box('stone'+i,x+left+sw/2,yy,front+sign*(depth/2+.004),sw,Math.max(.01,hh-.02),depth,proud?color:'#d0c8b8',proud?.45:.95));left+=sw;i++;}return stones;})()}
  </group>;
  }
  const layers=style==='stepped'?[1,.75,.5]:style==='classic'?[1,.8,.55,.85]:style==='bold'?[1,.9]:[1];
- return <group key={key}>{layers.map((scale,i)=>box('layer'+i,x,yy,sign*(face+d*(i+.5)/layers.length-.001),vertical?ww*scale:ww,vertical?hh:hh*scale,d/layers.length,color,roughness))}
+ return <group key={key}>{layers.map((scale,i)=>box('layer'+i,x,yy,sign*(face+.004+d*(i+.5)/layers.length),vertical?ww*scale:ww,vertical?hh:hh*scale,d/layers.length,color,roughness))}
 
  </group>;
  };
