@@ -1,7 +1,7 @@
 import type { PickTarget } from './Pickable';
 import { WallsSection } from './View3DSettingsSections';
 import { resolveSettingsForFloor } from './view3dTypes';
-import React, { useRef, useState } from 'react';
+import React, { useDeferredValue, useRef, useState } from 'react';
 import { Scene3D, type Scene3DHandle, type CameraPreset, type CaptureOptions } from './Scene3D';
 import { View3DSettingsDialog } from './View3DSettingsDialog';
 import { StudioIcon, type StudioIconName } from '../Toolbar/StudioIcon';
@@ -71,6 +71,8 @@ export const View3DPanel: React.FC<Props> = ({
   const [cameraName, setCameraName] = useState('زاوية مخصصة');
   const [notice, setNotice] = useState('');
   const sceneRef = useRef<Scene3DHandle>(null);
+  // Keep controls responsive while the large Three.js scene catches up to rapid setting changes.
+  const deferredSceneSettings = useDeferredValue(settings);
   const handleCameraPreset = (preset: CameraPreset) => {
     sceneRef.current?.setView(preset);
     setActiveCamera(preset);
@@ -190,7 +192,7 @@ export const View3DPanel: React.FC<Props> = ({
               stairs={stairs}
               stairElements={stairElements}
               floorHeights={floorHeights}
-              settings={settings}
+              settings={showSettings ? deferredSceneSettings : settings}
             />
             <div style={{position:'absolute',top:8,right:8,left:8,zIndex:6,display:'flex',gap:5,flexWrap:'wrap',alignItems:'center'}}>
               <button style={buttonBase} onClick={()=>{setPicking(!picking);setSelected(null);setEditWall(false)}} aria-pressed={picking}>{picking?'إنهاء التحديد':'تحديد عنصر'}</button>

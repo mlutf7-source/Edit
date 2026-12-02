@@ -440,7 +440,7 @@ export const Window3D: React.FC<Props> = ({
         // local Z follows the wall normal and normalSign selects the exterior.
         const z = bendParams
           ? halfTh + FD / 2 + 0.045
-          : -(Math.max(halfTh, FD / 2) + 0.045) * sign;
+          : (FD / 2 + 0.045) * sign;
         const count = Math.min(24, Math.max(1, Math.ceil(glassW / 0.15) - 1));
         const rows = Math.min(16, Math.max(1, Math.ceil(lowerGlassH / 0.20) - 1));
         const bar = 0.022;
@@ -451,7 +451,7 @@ export const Window3D: React.FC<Props> = ({
           })}
           {grille === 'grid' && Array.from({length:rows},(_,i)=>{
             const y=lowerGlassBottomY+lowerGlassH*(i+1)/(rows+1);
-            return <mesh key={`grille-h-${i}`} renderOrder={3}><OwnedGeometry geometry={makeBox(glassW,bar,bar,0,y,z+(bendParams?1:-sign)*bar)}/><meshStandardMaterial color={grilleColor} metalness={0.45} roughness={0.38} clippingPlanes={clippingPlanes}/></mesh>;
+            return <mesh key={`grille-h-${i}`} renderOrder={3}><OwnedGeometry geometry={makeBox(glassW,bar,bar,0,y,z)}/><meshStandardMaterial color={grilleColor} metalness={0.45} roughness={0.38} clippingPlanes={clippingPlanes}/></mesh>;
           })}
         </group>;
       })()}

@@ -95,7 +95,7 @@ const straightSign = wall.normalSign ?? 1;
   // المجموعة المستقيمة تتمركز على خط منتصف الجدار؛ أزح الكورنيش حتى الوجه الخارجي.
   const corniceLocalZ = geo
   ? faceOffset + CORNICE_DEPTH / 2 + 0.002
-  : -(halfTh + faceOffset + CORNICE_DEPTH / 2 + 0.002) * straightSign;
+  : (halfTh + faceOffset + CORNICE_DEPTH / 2 + 0.002) * straightSign;
 
   const clippingPlanes = useSectionPlanes();
   const material = React.useMemo(()=>new THREE.MeshStandardMaterial({color,roughness:0.4,metalness:0.05,clippingPlanes,side:THREE.DoubleSide}),[color,clippingPlanes]);

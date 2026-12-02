@@ -7,23 +7,24 @@ export function ShopDoorCustom({width:w,height:h,thickness,sign,settings:s}:{wid
  const t=Math.max(.001,Math.min(s.shopCorniceWidth??.2,w/4,h/5)), d=Math.max(.001,s.shopCorniceDepth??.08);
  const style=s.shopCorniceStyle??'legacy', show=style!=='none', transom=s.shopTransomVisible!==false;
  
- let band=transom?Math.max(0,s.shopSeparatorHeight??.2):0;
- let vh=transom?Math.max(.01,s.shopTransomHeight??.5):0;
+ let band=transom?Math.max(0,s.shopSeparatorHeight??.4):0;
+ let vh=transom?Math.max(.01,s.shopTransomHeight??.4):0;
  const top=show&&s.shopTopCornice!==false?t:0;
  const scale=Math.min(1,Math.max(0,h-.3-top)/Math.max(.001,band+vh));
  band*=scale; vh*=scale;
  const sh=h-top-band-vh, total=h-top, y=sh+band, arch=s.shopTransomShape==='arch';
  const rise=arch?Math.min(s.shopArchHeight??.2,vh*.8,w/2):0;
  const face=thickness/2;
- const z=-sign*(face+d/2-.001), color=s.shopCorniceColor??s.shopBaseColor;
- const roughness=s.shopCorniceMaterial==='marble'?.3:s.shopCorniceMaterial==='paint'?.65:s.shopCorniceMaterial==='stone'?.85:(s.wallRoughness??.4);
+ const z=sign*(face+d/2-.001), color=s.shopCorniceColor??s.shopBaseColor;
+ const corniceMaterial=s.shopCorniceMaterial??'stone';
+ const roughness=corniceMaterial==='marble'?.3:corniceMaterial==='paint'?.65:corniceMaterial==='stone'?.85:(s.wallRoughness??.4);
  const frame=Math.min(.05,w/12,Math.max(.001,vh/5)), count=s.shopDoorModel==='solid'?1:Math.max(8,Math.min(60,Math.round(s.shopDoorSlatCount)));
  const curve=(x:number)=>vh-rise+rise*Math.sqrt(Math.max(0,1-(2*x/w)**2));
  const outline=React.useMemo(()=>{const a=new THREE.Shape();a.moveTo(-w/2,0);a.lineTo(w/2,0);for(let i=0;i<=32;i++){const x=w/2-w*i/32;a.lineTo(x,vh-rise+rise*Math.sqrt(Math.max(0,1-(2*x/w)**2)));}a.closePath();return a;},[w,vh,rise]);
  const box=(key:string,x:number,yy:number,zz:number,ww:number,hh:number,dd:number,c:string,r=.6)=><mesh key={key} position={[x,yy,zz]}><boxGeometry args={[ww,hh,dd]}/><meshStandardMaterial color={c} roughness={r} clippingPlanes={clippingPlanes}/></mesh>;
  const trim=(key:string,x:number,yy:number,ww:number,hh:number,vertical=false)=>{
  if(style==='legacy') {
- const front=-sign*(face+d);
+ const front=sign*(face+d);
  const lineOffsets=[-.05,0,.05].map(v=>v*Math.min(1,(vertical?ww:hh)/.2));
  return <group key={key}>
  {box('base',x,yy,0,ww,hh,thickness+2*d,color,roughness)}
@@ -33,7 +34,7 @@ export function ShopDoorCustom({width:w,height:h,thickness,sign,settings:s}:{wid
  </group>;
  }
  const layers=style==='stepped'?[1,.75,.5]:style==='classic'?[1,.8,.55,.85]:style==='bold'?[1,.9]:[1];
- return <group key={key}>{layers.map((scale,i)=>box('layer'+i,x,yy,-sign*(face+d*(i+.5)/layers.length-.001),vertical?ww*scale:ww,vertical?hh:hh*scale,d/layers.length,color,roughness))}
+ return <group key={key}>{layers.map((scale,i)=>box('layer'+i,x,yy,sign*(face+d*(i+.5)/layers.length-.001),vertical?ww*scale:ww,vertical?hh:hh*scale,d/layers.length,color,roughness))}
 
  </group>;
  };
@@ -52,6 +53,6 @@ export function ShopDoorCustom({width:w,height:h,thickness,sign,settings:s}:{wid
  </>}
  {show&&s.shopSideCornice!==false&&[-1,1].map(side=>trim('side'+side,side*(w+t)/2,(total+(style==='legacy'&&s.shopTopCornice!==false?t:0))/2,t,total+(style==='legacy'&&s.shopTopCornice!==false?t:0),true))}
  {show&&s.shopTopCornice!==false&&(style==='arched'&&transom&&rise>0?<group>{Array.from({length:32},(_,i)=>{const a=-w/2+w*i/32,b=a+w/32,ya=curve(a),yb=curve(b);return <group key={i} position={[(a+b)/2,y+(ya+yb)/2+t/2,0]} rotation={[0,0,Math.atan2(yb-ya,b-a)]}>{trim('arc',0,0,Math.hypot(b-a,yb-ya)+.002,t)}</group>;})}</group>:trim('top',0,total+t/2,style==='legacy'?w:w+2*t,t))}
- {show&&s.shopTopCornice!==false&&(style==='stepped'||style==='classic'||style==='bold')&&box('cap',0,total+t*.85,z-sign*d*.2,w+2.5*t,t*.35,d*1.4,color,roughness)}
+ {show&&s.shopTopCornice!==false&&(style==='stepped'||style==='classic'||style==='bold')&&box('cap',0,total+t*.85,z+sign*d*.2,w+2.5*t,t*.35,d*1.4,color,roughness)}
  </group>;
 }

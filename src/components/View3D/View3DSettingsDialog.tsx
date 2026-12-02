@@ -46,7 +46,7 @@ export const View3DSettingsDialog: React.FC<Props> = ({
   };
   const reset = () => {
     if (editingTarget === 'global') {
-      onChange({ ...DEFAULT_VIEW3D_SETTINGS, floorOverrides: settings.floorOverrides, wallOverrides: settings.wallOverrides, facadeBlocks: settings.facadeBlocks, architecturalElements: settings.architecturalElements, outdoorElements: settings.outdoorElements, savedCameraViews: settings.savedCameraViews });
+      onChange({ ...DEFAULT_VIEW3D_SETTINGS, floorOverrides: {}, wallOverrides: {}, facadeBlocks: settings.facadeBlocks, architecturalElements: settings.architecturalElements, outdoorElements: settings.outdoorElements, savedCameraViews: settings.savedCameraViews });
     } else {
       onClearFloorOverride?.(editingTarget);
     }
