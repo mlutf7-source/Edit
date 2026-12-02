@@ -1,5 +1,6 @@
 import React from 'react';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Wall, Window as WindowType } from '../../core/types';
 import { useSectionPlanes } from './SectionContext';
 import { getCurvedWallGeometry, type CurvedWallGeometry } from '../../core/curvedWallGeometry';
@@ -19,6 +20,9 @@ interface Props {
   buildingCentroid?: { x: number; y: number };
   /** Distance from the exterior wall face for stacking decorative layers. */
   faceOffset?: number;
+  /** Match the parent wall's PBR response so equal base colors stay consistent. */
+  roughness?: number;
+  metalness?: number;
 }
 
 
@@ -27,6 +31,21 @@ const ARCH_SEGMENTS = 48;
 const BAL_HEIGHT = 0.18;
 const BAL_WIDTH = 0.04;
 const BAL_GAP = 0.04;
+
+function mergeArchBoxes(segments:{x:number;y:number;z:number;rotY:number;tangent:number;length:number;height:number;depth:number}[]):THREE.BufferGeometry|null {
+  const pieces=segments.map(({x,y,z,rotY,tangent,length,height,depth})=>{
+    const geometry=new THREE.BoxGeometry(length,height,depth);
+    const matrix=new THREE.Matrix4().makeTranslation(x,y,z)
+      .multiply(new THREE.Matrix4().makeRotationY(rotY))
+      .multiply(new THREE.Matrix4().makeRotationZ(tangent));
+    geometry.applyMatrix4(matrix);
+    return geometry;
+  });
+  const merged=pieces.length?mergeGeometries(pieces,false):null;
+  pieces.forEach(g=>g.dispose());
+  if(merged) merged.computeBoundingSphere();
+  return merged;
+}
 
 function getOpeningStart(
   el: { position: number; width: number; center?: { x: number; y: number } },
@@ -65,6 +84,8 @@ export const WindowCornice: React.FC<Props> = ({
   sillOrnament = 'balusters',
   buildingCentroid,
   faceOffset = 0,
+  roughness = 0.4,
+  metalness = 0.05,
 }) => {
 
 
@@ -81,7 +102,7 @@ export const WindowCornice: React.FC<Props> = ({
 
   const openingStart = getOpeningStart(win, wall);
   const midDist = openingStart + win.width / 2;
-  const geo = getCurvedWallGeometry(wall);
+  const geo = React.useMemo(()=>getCurvedWallGeometry(wall),[wall]);
 
 // normalSign يحدد جهة امتداد سماكة الجدار إلى الداخل.
 const straightSign = getWallInteriorSign(wall);
@@ -98,10 +119,39 @@ const straightSign = getWallInteriorSign(wall);
   : getStraightWallExteriorOffset(wall, halfTh + faceOffset + CORNICE_DEPTH / 2 + 0.004);
 
   const clippingPlanes = useSectionPlanes();
-  const material = React.useMemo(()=>new THREE.MeshStandardMaterial({color,roughness:0.4,metalness:0.05,clippingPlanes,side:THREE.DoubleSide}),[color,clippingPlanes]);
-  React.useEffect(()=>()=>material.dispose(),[material]);
-  if (!visible) return null;
   const isArch = style === 'arch';
+  const material = React.useMemo(()=>new THREE.MeshStandardMaterial({color,roughness,metalness,clippingPlanes,side:THREE.DoubleSide}),[color,roughness,metalness,clippingPlanes]);
+  React.useEffect(()=>()=>material.dispose(),[material]);
+  const curvedArchGeometry=React.useMemo(()=>{
+    if(!isArch||!geo)return null;
+    const arcAngle=chordFractionToArcAngle(midDist/len,geo);
+    const dir=geo.arcSpan>0?1:-1;
+    const segments=Array.from({length:ARCH_SEGMENTS},(_,i)=>{
+      const t=((i+.5)/ARCH_SEGMENTS)*Math.PI;
+      const lx=(rH+CORNICE_WIDTH/2)*Math.cos(t);
+      const ly=archBase+(rV+CORNICE_WIDTH/2)*Math.sin(t);
+      const angle=arcAngle+dir*(lx/geo.radius);
+      const radius=geo.radius+halfTh+corniceLocalZ;
+      const rotY=Math.atan2(-dir*Math.cos(angle),-dir*Math.sin(angle));
+      const tangent=Math.atan2(rV*Math.cos(t),-rH*Math.sin(t));
+      return {x:geo.center.x+radius*Math.cos(angle),y:sillHeight+ly,z:geo.center.y+radius*Math.sin(angle),rotY,tangent,length:(Math.PI*(rH+rV)/2)*1.02/ARCH_SEGMENTS,height:CORNICE_WIDTH,depth:CORNICE_DEPTH};
+    });
+    return mergeArchBoxes(segments);
+  },[isArch,geo,midDist,len,rH,rV,archBase,CORNICE_WIDTH,CORNICE_DEPTH,halfTh,corniceLocalZ,sillHeight]);
+  const straightArchGeometry=React.useMemo(()=>{
+    if(!isArch||geo)return null;
+    const segments=Array.from({length:ARCH_SEGMENTS},(_,i)=>{
+      const t=((i+.5)/ARCH_SEGMENTS)*Math.PI;
+      const x=(rH+CORNICE_WIDTH/2)*Math.cos(t);
+      const y=archBase+(rV+CORNICE_WIDTH/2)*Math.sin(t);
+      const tangent=Math.atan2(rV*Math.cos(t),-rH*Math.sin(t));
+      return {x,y:sillHeight+y,z:corniceLocalZ,rotY:0,tangent,length:(Math.PI*(rH+rV)/2)*1.02/ARCH_SEGMENTS,height:CORNICE_WIDTH,depth:CORNICE_DEPTH};
+    });
+    return mergeArchBoxes(segments);
+  },[isArch,geo,rH,rV,archBase,CORNICE_WIDTH,CORNICE_DEPTH,sillHeight,corniceLocalZ]);
+  React.useEffect(()=>()=>curvedArchGeometry?.dispose(),[curvedArchGeometry]);
+  React.useEffect(()=>()=>straightArchGeometry?.dispose(),[straightArchGeometry]);
+  if (!visible) return null;
   const sideColumnHeight = isArch ? archBase : H;
   const sideColumnCenterY = isArch ? sillHeight + sideColumnHeight / 2 : sillHeight + H / 2;
   const sillWidth = W + CORNICE_WIDTH * 2;
@@ -116,7 +166,7 @@ const straightSign = getWallInteriorSign(wall);
   const extraLayers = Array.from({length: Math.max(0, Math.min(3, Math.round(layers))-1)}, (_,i) => {
     const layerDepth = CORNICE_DEPTH * (.65 - i * .18);
     const layerOffset = faceOffset + CORNICE_DEPTH + .003 + i * (layerDepth + .003);
-    return <WindowCornice key={`layer-${i}`} wall={wall} window={win} color={color} style={style} buildingCentroid={buildingCentroid} width={CORNICE_WIDTH*(1.35+i*.35)} depth={layerDepth} layers={1} sillOrnament="none" faceOffset={layerOffset}/>;
+    return <WindowCornice key={`layer-${i}`} wall={wall} window={win} color={color} style={style} buildingCentroid={buildingCentroid} width={CORNICE_WIDTH*(1.35+i*.35)} depth={layerDepth} layers={1} sillOrnament="none" faceOffset={layerOffset} roughness={roughness} metalness={metalness}/>;
   });
   if (geo) {
     const SEG = 12;
@@ -160,11 +210,11 @@ const straightSign = getWallInteriorSign(wall);
         {ornament && renderHorizontalBar(sillHeight+H+CORNICE_WIDTH*1.5,sillWidth+CORNICE_WIDTH, CORNICE_WIDTH*.45,CORNICE_DEPTH*1.15,"crown")}
         <mesh position={leftCol.position} rotation={[0, leftCol.rotY, 0]}>
           <boxGeometry args={[CORNICE_WIDTH, sideColumnHeight, CORNICE_DEPTH]} />
-          <meshStandardMaterial color={color} roughness={0.4} metalness={0.05} clippingPlanes={clippingPlanes} side={THREE.DoubleSide} />
+          <primitive object={material} attach="material" />
         </mesh>
         <mesh position={rightCol.position} rotation={[0, rightCol.rotY, 0]}>
           <boxGeometry args={[CORNICE_WIDTH, sideColumnHeight, CORNICE_DEPTH]} />
-          <meshStandardMaterial color={color} roughness={0.4} metalness={0.05} clippingPlanes={clippingPlanes} side={THREE.DoubleSide} />
+          <primitive object={material} attach="material" />
         </mesh>
         {renderHorizontalBar(sillY + CORNICE_WIDTH / 2, sillWidth, CORNICE_WIDTH, CORNICE_DEPTH, 'sill')}
         {renderHorizontalBar(balusterCenterY - BAL_HEIGHT / 2 - CORNICE_WIDTH / 4, sillWidth, CORNICE_WIDTH / 2, CORNICE_DEPTH, 'base')}
@@ -175,30 +225,13 @@ const straightSign = getWallInteriorSign(wall);
           return (
             <mesh key={`bal-${i}`} position={p.position} rotation={[0, p.rotY, 0]}>
               <boxGeometry args={[BAL_WIDTH, BAL_HEIGHT, CORNICE_DEPTH * 0.6]} />
-              <meshStandardMaterial color={color} roughness={0.4} metalness={0.05} clippingPlanes={clippingPlanes} side={THREE.DoubleSide} />
+              <primitive object={material} attach="material" />
             </mesh>
           );
         })}
         {sillOrnament === 'lattice' && renderHorizontalBar(balusterCenterY, balusterAreaWidth, 0.025, CORNICE_DEPTH * 0.75, 'sill-lattice-mid')}
         {!isArch && renderHorizontalBar(sillHeight + H + CORNICE_WIDTH / 2, sillWidth, CORNICE_WIDTH, CORNICE_DEPTH, 'top')}
-        {isArch && Array.from({ length: ARCH_SEGMENTS }).map((_, i) => {
-          const t = ((i + 0.5) / ARCH_SEGMENTS) * Math.PI;
-          const lx = (rH + CORNICE_WIDTH / 2) * Math.cos(t);
-          const ly = archBase + (rV + CORNICE_WIDTH / 2) * Math.sin(t);
-          const p = localToWorld(lx, sillHeight + ly, corniceLocalZ);
-          const dxT = -rH * Math.sin(t);
-          const dyT = rV * Math.cos(t);
-          const tangentAngle = Math.atan2(dyT, dxT);
-          const segLen = (Math.PI * (rH + rV) / 2) * 1.02 / ARCH_SEGMENTS;
-          return (
-            <group key={`arc-${i}`} position={p.position} rotation={[0, p.rotY, 0]}>
-              <mesh rotation={[0, 0, tangentAngle]}>
-                <boxGeometry args={[segLen, CORNICE_WIDTH, CORNICE_DEPTH]} />
-                <meshStandardMaterial color={color} roughness={0.4} metalness={0.05} clippingPlanes={clippingPlanes} side={THREE.DoubleSide} />
-              </mesh>
-            </group>
-          );
-        })}
+        {curvedArchGeometry&&<mesh geometry={curvedArchGeometry} material={material}/>}
       </group>
     );
   }
@@ -247,24 +280,7 @@ const midY = wall.start.y + uy * midDist + ny * halfTh * straightSign;
           <boxGeometry args={[sillWidth, CORNICE_WIDTH, CORNICE_DEPTH]} />
         </mesh>
       )}
-      {isArch && (
-        <group position={[0, sillHeight + archBase, corniceLocalZ]}>
-          {Array.from({ length: ARCH_SEGMENTS }).map((_, i) => {
-            const t = ((i + 0.5) / ARCH_SEGMENTS) * Math.PI;
-            const xMid = (rH + CORNICE_WIDTH / 2) * Math.cos(t);
-            const yMid = (rV + CORNICE_WIDTH / 2) * Math.sin(t);
-            const dxT = -rH * Math.sin(t);
-            const dyT = rV * Math.cos(t);
-            const tangentAngle = Math.atan2(dyT, dxT);
-            const segLen = (Math.PI * (rH + rV) / 2) * 1.02 / ARCH_SEGMENTS;
-            return (
-              <mesh key={`cornice-seg-${i}`} position={[xMid, yMid, 0]} rotation={[0, 0, tangentAngle]} material={material}>
-                <boxGeometry args={[segLen, CORNICE_WIDTH, CORNICE_DEPTH]} />
-              </mesh>
-            );
-          })}
-        </group>
-      )}
+      {straightArchGeometry&&<mesh geometry={straightArchGeometry} material={material}/>}
       </group>
     </group>
   );

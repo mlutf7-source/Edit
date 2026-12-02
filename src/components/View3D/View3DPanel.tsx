@@ -272,6 +272,7 @@ export const View3DPanel: React.FC<Props> = ({
       {showSettings && (
         <View3DSettingsDialog
           walls={walls}
+          shopDoorDimensions={doors.filter(door=>(door.doorType??'regular')==='shop').map(({width,height})=>({width,height}))}
           settings={settings}
           onChange={onChange}
           onUpdateFloorOverride={onUpdateFloorOverride}

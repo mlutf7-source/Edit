@@ -297,6 +297,8 @@ box={box}
             ornament={settings.windowCorniceOrnament}
             sillOrnament={settings.windowSillOrnament}
             buildingCentroid={buildingCentroid}
+            roughness={appearance(wall).matProps.roughness}
+            metalness={appearance(wall).matProps.metalness}
           />
         );
       })}

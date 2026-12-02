@@ -1,5 +1,6 @@
 import React from 'react';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Wall, Window as WindowType, Point } from '../../core/types';
 import { useSectionPlanes } from './SectionContext';
 import { getCurvedWallGeometry, type CurvedWallGeometry } from '../../core/curvedWallGeometry';
@@ -199,6 +200,30 @@ export const Window3D: React.FC<Props> = ({
     : [0, rotationY, 0];
 
   const meshPos = (_px: number, _py: number, _pz: number): [number, number, number] => [0, 0, 0];
+
+  // Protective grille bars share one material and do not need independent
+  // scene objects. Merge their already-bent box geometries into one draw call.
+  const grilleGeometry = React.useMemo(() => {
+    if (grille === 'none' || glassW <= 0.04 || lowerGlassH <= 0.04) return null;
+    const z=bendParams?Math.max(halfTh,FD/2)+.045:getStraightWallExteriorOffset(wall,Math.max(halfTh,FD/2)+.045);
+    const count=Math.min(24,Math.max(1,Math.ceil(glassW/.15)-1));
+    const rows=Math.min(16,Math.max(1,Math.ceil(lowerGlassH/.20)-1));
+    const bar=.022;
+    const pieces:THREE.BufferGeometry[]=[];
+    for(let i=0;i<count;i++){
+      const x=-glassW/2+glassW*(i+1)/(count+1);
+      pieces.push(makeBox(bar,lowerGlassH,bar,x,lowerGlassBottomY+lowerGlassH/2,z));
+    }
+    if(grille==='grid') for(let i=0;i<rows;i++){
+      const y=lowerGlassBottomY+lowerGlassH*(i+1)/(rows+1);
+      pieces.push(makeBox(glassW,bar,bar,0,y,z));
+    }
+    const merged=mergeGeometries(pieces,false);
+    pieces.forEach(g=>g.dispose());
+    if(merged) merged.computeBoundingSphere();
+    return merged;
+  },[grille,glassW,lowerGlassH,lowerGlassBottomY,halfTh,FD,bendParams,wall]);
+  React.useEffect(()=>()=>grilleGeometry?.dispose(),[grilleGeometry]);
 
   const specialGeometries = React.useMemo(() => {
     if (style === 'rect' || style === 'arch' || geo) return null;
@@ -433,27 +458,7 @@ export const Window3D: React.FC<Props> = ({
           </mesh>
         );
       })}
-      {grille !== 'none' && glassW > 0.04 && lowerGlassH > 0.04 && (() => {
-        // The bar clears both the exterior wall face and the frame's outer face.
-        // Straight local +Z follows the wall normal, while normalSign points inward;
-        // curved geometry uses positive radial Z for the exterior.
-        const z = bendParams
-          ? Math.max(halfTh, FD / 2) + 0.045
-          : getStraightWallExteriorOffset(wall, Math.max(halfTh, FD / 2) + 0.045);
-        const count = Math.min(24, Math.max(1, Math.ceil(glassW / 0.15) - 1));
-        const rows = Math.min(16, Math.max(1, Math.ceil(lowerGlassH / 0.20) - 1));
-        const bar = 0.022;
-        return <group>
-          {Array.from({length:count},(_,i)=>{
-            const x = -glassW/2 + glassW*(i+1)/(count+1);
-            return <mesh key={`grille-v-${i}`} renderOrder={3}><OwnedGeometry geometry={makeBox(bar,lowerGlassH,bar,x,lowerGlassBottomY+lowerGlassH/2,z)}/><meshStandardMaterial color={grilleColor} metalness={0.45} roughness={0.38} clippingPlanes={clippingPlanes}/></mesh>;
-          })}
-          {grille === 'grid' && Array.from({length:rows},(_,i)=>{
-            const y=lowerGlassBottomY+lowerGlassH*(i+1)/(rows+1);
-            return <mesh key={`grille-h-${i}`} renderOrder={3}><OwnedGeometry geometry={makeBox(glassW,bar,bar,0,y,z)}/><meshStandardMaterial color={grilleColor} metalness={0.45} roughness={0.38} clippingPlanes={clippingPlanes}/></mesh>;
-          })}
-        </group>;
-      })()}
+      {grilleGeometry && <mesh renderOrder={3}><OwnedGeometry geometry={grilleGeometry}/><meshStandardMaterial color={grilleColor} metalness={0.45} roughness={0.38} clippingPlanes={clippingPlanes}/></mesh>}
     </group>
   );
 };

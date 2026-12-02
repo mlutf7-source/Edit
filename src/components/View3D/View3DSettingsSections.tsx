@@ -22,6 +22,7 @@ import {
 } from './view3dTypes';
 import { getWallActualLength } from '../../core/curvedWallGeometry';
 import { lightTemperatureToHex } from './lightingUtils';
+import { getShopDoorGeometryLimits } from './shopDoorGeometry';
 const sectionLabelStyle: React.CSSProperties = { fontSize: 12, fontWeight: 700, color: '#c5e4f0' };
 const numericInputStyle: React.CSSProperties = {
   width: 96, maxWidth: '100%', padding: '8px 10px', boxSizing: 'border-box',
@@ -47,6 +48,7 @@ const SectionShell: React.FC<{ title: string; defaultOpen?: boolean; children: R
 interface SectionProps {
   settings: View3DSettings;
   update: (patch: Partial<View3DSettings>) => void;
+  shopDoorDimensions?: {width:number;height:number}[];
 }
 
 export const ArchitecturalElementsSection: React.FC<SectionProps & {walls?:import('../../core/types').Wall[];floor?:number}> = ({settings,update,walls=[],floor=0}) => {
@@ -662,7 +664,13 @@ export const SceneLightingSection: React.FC<SectionProps> = ({settings, update})
   </SectionShell>
 );
 
-export const ShopDoorsSection: React.FC<SectionProps> = ({settings,update}) => (
+export const ShopDoorsSection: React.FC<SectionProps> = ({settings,update,shopDoorDimensions=[]}) => {
+  const limits=shopDoorDimensions.map(d=>getShopDoorGeometryLimits(d.width,d.height,settings));
+  const maxTransomHeight=limits.length?Math.max(...limits.map(l=>l.maxTransomHeight)):Math.max(.2,settings.shopTransomHeight??.4);
+  const maxArchRise=limits.length?Math.max(...limits.map(l=>l.maxArchRise)):Math.max(.01,settings.shopArchHeight??.2);
+  const transomValue=Math.min(settings.shopTransomHeight??.4,maxTransomHeight);
+  const archValue=Math.min(settings.shopArchHeight??.2,maxArchRise);
+  return (
 <SectionShell title="أبواب المحلات التجارية">
     {/* ✅ باب المحل */}
     <div style={{ fontSize: 12, fontWeight: 700, color: '#67e8f9', padding: '12px 4px 4px', borderTop: '1px solid #29445a', marginTop: 8 }}>
@@ -693,7 +701,8 @@ export const ShopDoorsSection: React.FC<SectionProps> = ({settings,update}) => (
 <ToggleRow label="إظهار النافذة العلوية" checked={settings.shopTransomVisible ?? true} onChange={v=>update({shopTransomVisible:v})}/>
 {settings.shopTransomVisible !== false && <>
 <ButtonGroup label="شكل النافذة العلوية" selected={settings.shopTransomShape ?? 'rect'} options={[{value:'rect',label:'مستطيلة'},{value:'arch',label:'مقوسة'}]} onChange={v=>update({shopTransomShape:v})}/>
-<SliderRow label="ارتفاع النافذة العلوية" value={settings.shopTransomHeight ?? 0.4} min={0.2} max={1.5} step={.01} display={`${Math.round((settings.shopTransomHeight ?? 0.4)*100)} سم`} onChange={v=>update({shopTransomHeight:v})}/>{settings.shopTransomShape==='arch' && <SliderRow label="ارتفاع القوس" value={settings.shopArchHeight ?? 0.2} min={0.05} max={0.6} step={.01} display={`${Math.round((settings.shopArchHeight ?? 0.2)*100)} سم`} onChange={v=>update({shopArchHeight:v})}/>}<ColorPicker label="لون زجاج النافذة العلوية" value={settings.shopTransomColor ?? settings.windowGlassColor} onChange={v=>update({shopTransomColor:v})}/>
+{shopDoorDimensions.length===0&&<small style={{display:'block',margin:'0 4px 8px',color:'#a8c2d2'}}>أضف باب محل إلى المشروع ليُحسب الحد الهندسي من أبعاده الفعلية.</small>}
+<SliderRow label="ارتفاع النافذة العلوية" value={transomValue} min={Math.min(.2,maxTransomHeight)} max={maxTransomHeight} step={.01} display={`${Math.round(transomValue*100)} سم`} onChange={v=>update({shopTransomHeight:Math.min(v,maxTransomHeight)})}/>{settings.shopTransomShape==='arch' && <SliderRow label="ارتفاع القوس (الحد الهندسي للأبواب)" value={archValue} min={Math.min(.01,maxArchRise)} max={maxArchRise} step={.01} display={`${Math.round(archValue*100)} سم`} onChange={v=>update({shopArchHeight:Math.min(v,maxArchRise)})}/>}<ColorPicker label="لون زجاج النافذة العلوية" value={settings.shopTransomColor ?? settings.windowGlassColor} onChange={v=>update({shopTransomColor:v})}/>
 <SliderRow label="عدد أقسام الزجاج" value={settings.shopTransomDivisions ?? 4} min={1} max={8} step={1} display={`${settings.shopTransomDivisions ?? 4}`} onChange={v=>update({shopTransomDivisions:v})}/>
 </>}
 {settings.shopCorniceStyle !== 'none' && <>
@@ -708,3 +717,4 @@ export const ShopDoorsSection: React.FC<SectionProps> = ({settings,update}) => (
 </>}
 </>
 </SectionShell>);
+};

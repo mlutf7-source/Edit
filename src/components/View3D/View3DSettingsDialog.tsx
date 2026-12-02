@@ -11,6 +11,7 @@ import {
 } from './View3DSettingsSections';
 interface Props {
   walls?: Wall[];
+  shopDoorDimensions?: {width:number;height:number}[];
   settings: View3DSettings;
   onChange: (settings: View3DSettings) => void;
   onUpdateFloorOverride?: (floor: number, patch: Partial<View3DSettings>) => void;
@@ -24,7 +25,7 @@ const palette = {
 };
 const View3DSettingsDialogComponent: React.FC<Props> = ({
   settings, onChange, onUpdateFloorOverride, onClearFloorOverride,
-  maxFloor = 0, onClose, walls = [],
+  maxFloor = 0, onClose, walls = [], shopDoorDimensions = [],
 }) => {
   const [editingTarget, setEditingTarget] = React.useState<'global' | number>('global');
   const [confirmReset, setConfirmReset] = React.useState(false);
@@ -53,7 +54,7 @@ const View3DSettingsDialogComponent: React.FC<Props> = ({
     setConfirmReset(false);
   };
   const resetAvailable = editingTarget === 'global' || !!onClearFloorOverride;
-  const sectionProps = { settings: displayedSettings, update };
+  const sectionProps = { settings: displayedSettings, update, shopDoorDimensions };
   return (
     <div role="presentation" style={overlayStyle}>
       <div role="dialog" aria-modal="true" aria-label="إعدادات المنظور ثلاثي الأبعاد" dir="rtl" style={dialogStyle}>
