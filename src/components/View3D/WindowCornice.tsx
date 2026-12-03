@@ -51,10 +51,13 @@ function createArchBandGeometry(
     const tangentLength=Math.hypot(tx,ty)||1;
     const nx=ty/tangentLength;
     const ny=-tx/tangentLength;
-    const innerX=x-nx*bandWidth/2;
-    const innerY=y-ny*bandWidth/2;
-    const outerX=x+nx*bandWidth/2;
-    const outerY=y+ny*bandWidth/2;
+    // The inner/lower edge sits directly on the window frame's upper arch.
+    // Grow the cornice outward from that shared contour so it cannot cover
+    // the glazing or leave a gap above the frame.
+    const innerX=x;
+    const innerY=y;
+    const outerX=x+nx*bandWidth;
+    const outerY=y+ny*bandWidth;
     const back=centerZ-bandDepth/2;
     const front=centerZ+bandDepth/2;
     for(const p of [mapPoint(innerX,innerY,back),mapPoint(outerX,outerY,back),mapPoint(innerX,innerY,front),mapPoint(outerX,outerY,front)]) positions.push(p.x,p.y,p.z);
