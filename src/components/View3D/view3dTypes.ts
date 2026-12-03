@@ -3,7 +3,7 @@ export type WindowStyleType = 'rect' | 'arch' | 'triangle' | 'slanted-left' | 's
 export type StreetSide = 'north' | 'south' | 'east' | 'west';
 export type GroundTileStyle = 'square' | 'running-bond' | 'stone';
 export type LightingMode = 'day' | 'morning' | 'noon' | 'afternoon' | 'sunset' | 'night';
-export type WallAppearance = Partial<Pick<View3DSettings, "wallColor" | "wallMaterial" | "wallPatternScale" | "wallRoughness" | "wallMetalness" | "wallBumpStrength" | "marbleRelief" | "marbleCourse" | "marbleDepth" | "marbleCornerWidth">>;
+export type WallAppearance = Partial<Pick<View3DSettings, "wallColor" | "wallMaterial" | "wallPatternScale" | "wallRoughness" | "wallMetalness" | "wallBumpStrength" | "marbleRelief" | "marbleReliefColor" | "marbleCourse" | "marbleDepth" | "marbleCornerWidth">>;
 export type MarbleRelief = 'none' | 'bands' | 'alternating' | 'quoins' | 'pilasters';
 export type FacadeBlockKind = 'squares' | 'diamonds' | 'flutes' | 'frame' | 'dentils' | 'crosses' | 'arches' | 'meander' | 'stepped' | 'lattice' | 'pilaster' | 'chevrons';
 export interface FacadeBlock { id:string; kind:FacadeBlockKind; x:number; y:number; width:number; height:number; depth:number; color:string; repeatX?:number; repeatY?:number }
@@ -76,6 +76,8 @@ export interface View3DSettings {
   shopCorniceMaterial?: 'marble' | 'stone' | 'paint';
 
   marbleRelief?: MarbleRelief;
+  /** Color of raised marble details; omitted means use the wall color. */
+  marbleReliefColor?: string;
   marbleCourse?: number;
   marbleDepth?: number;
   marbleCornerWidth?: number;
@@ -188,7 +190,7 @@ export interface View3DSettings {
                                                                     slabColor: string;
                                                                       slabBorderColor: string;
   slabEdgeStyle?: 'stone' | 'smooth' | 'none';
-  balconyRailing?: 'none' | 'metal' | 'glass' | 'solid';
+  balconyRailing?: 'none' | 'metal' | 'glass' | 'solid' | 'marble' | 'mashrabiya' | 'marble-glass';
   balconyRailingHeight?: number;
   balconyRailingColor?: string;
                                                                         slabBorderJointSpacing: number;
