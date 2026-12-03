@@ -181,6 +181,7 @@ export const WallsSection: React.FC<SectionProps> = ({ settings, update }) => (
     />
     <ButtonGroup label="نقش الرخام المجسم" selected={settings.marbleRelief??'none'} options={[{value:'none',label:'بدون بروز'},{value:'bands',label:'أحزمة بارزة'},{value:'alternating',label:'قطع متبادلة'},{value:'quoins',label:'أركان بارزة'},{value:'pilasters',label:'إطارات رأسية'}]} onChange={v=>update({marbleRelief:v as View3DSettings['marbleRelief']})}/>
     {settings.marbleRelief && settings.marbleRelief!=='none' && <>
+      <ColorPicker label="لون نقش الرخام" value={settings.marbleReliefColor??settings.wallColor} onChange={v=>update({marbleReliefColor:v})}/>
       <SliderRow label="ارتفاع الصف" value={settings.marbleCourse??.3} min={.15} max={.6} step={.05} display={`${Math.round((settings.marbleCourse??.3)*100)} سم`} onChange={v=>update({marbleCourse:v})}/>
       <SliderRow label="بروز الرخام" value={settings.marbleDepth??.04} min={.01} max={.15} step={.01} display={`${Math.round((settings.marbleDepth??.04)*100)} سم`} onChange={v=>update({marbleDepth:v})}/>
       <SliderRow label="عرض منطقة الركن" value={settings.marbleCornerWidth??.5} min={.2} max={1.2} step={.05} display={`${Math.round((settings.marbleCornerWidth??.5)*100)} سم`} onChange={v=>update({marbleCornerWidth:v})}/>
@@ -627,7 +628,7 @@ export const SlabsSection: React.FC<SectionProps> = ({settings, update}) => (
     <ColorPicker label="لون السقف" value={settings.slabColor} onChange={v => update({slabColor:v})} />
     <ButtonGroup label="تشطيب حافة السقف" selected={settings.slabEdgeStyle ?? 'stone'} options={[{value:'stone',label:'حجر متناوب'},{value:'smooth',label:'مصمت'},{value:'none',label:'بدون'}]} onChange={v=>update({slabEdgeStyle:v})}/>
     <ColorPicker label="لون الحافة" value={settings.slabBorderColor} onChange={v=>update({slabBorderColor:v})}/>
-    <ButtonGroup label="درابزين البروزات المكشوفة" selected={settings.balconyRailing ?? 'none'} options={[{value:'none',label:'بدون'},{value:'metal',label:'معدني'},{value:'glass',label:'زجاجي'},{value:'solid',label:'مصمت'}]} onChange={v=>update({balconyRailing:v})}/>
+    <ButtonGroup label="درابزين البروزات المكشوفة" selected={settings.balconyRailing ?? 'none'} options={[{value:'none',label:'بدون'},{value:'metal',label:'معدني'},{value:'glass',label:'زجاجي'},{value:'solid',label:'مصمت'},{value:'marble',label:'رخامي'},{value:'mashrabiya',label:'مشربية'},{value:'marble-glass',label:'رخام + ألمنيوم + زجاج'}]} onChange={v=>update({balconyRailing:v as View3DSettings['balconyRailing']})}/>
     {(settings.balconyRailing ?? 'none') !== 'none' && <>
       <SliderRow label="ارتفاع الدرابزين (م)" value={settings.balconyRailingHeight ?? 1.1} min={0.8} max={1.5} step={0.05} display={String(settings.balconyRailingHeight ?? 1.1)} onChange={v=>update({balconyRailingHeight:v})}/>
       <ColorPicker label="لون الدرابزين" value={settings.balconyRailingColor ?? '#526575'} onChange={v=>update({balconyRailingColor:v})}/>

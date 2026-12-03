@@ -16,6 +16,7 @@ export function WallAppearanceSection({walls, settings, onChange, floor}: {walls
     if(patch.wallPatternScale !== undefined) next.wallPatternScale=patch.wallPatternScale;
     if(patch.wallRoughness !== undefined) next.wallRoughness=patch.wallRoughness;
     if(patch.marbleRelief !== undefined) next.marbleRelief=patch.marbleRelief;
+    if(patch.marbleReliefColor !== undefined) next.marbleReliefColor=patch.marbleReliefColor;
     if(patch.marbleCourse !== undefined) next.marbleCourse=patch.marbleCourse;
     if(patch.marbleDepth !== undefined) next.marbleDepth=patch.marbleDepth;
     if(patch.marbleCornerWidth !== undefined) next.marbleCornerWidth=patch.marbleCornerWidth;

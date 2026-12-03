@@ -19,7 +19,7 @@ interface Props {
   bottomColor?: string;
   edgeStyle?: 'stone' | 'smooth' | 'none';
   edgeColor?: string;
-  railing?: 'none' | 'metal' | 'glass' | 'solid';
+  railing?: 'none' | 'metal' | 'glass' | 'solid' | 'marble' | 'mashrabiya' | 'marble-glass';
   railingHeight?: number;
   railingColor?: string;
   showLight?: boolean;
@@ -42,8 +42,8 @@ const DEFAULT_BOTTOM_COLOR = '#F8F8F5';
 // ✅ الإضاءة
 const LIGHT_DEPTH = 0.02;
 
-const MetalBalusters: React.FC<{ length: number; height: number; color: string }> = ({ length, height, color }) => {
-  const count = Math.max(1, Math.ceil(length / 0.12));
+const MetalBalusters: React.FC<{ length: number; height: number; color: string; spacing?: number }> = ({ length, height, color, spacing = 0.12 }) => {
+  const count = Math.max(1, Math.ceil(length / spacing));
   const mesh = React.useMemo(() => {
     const item = new THREE.InstancedMesh(
       new THREE.BoxGeometry(0.025, height, 0.025),
@@ -65,6 +65,38 @@ const MetalBalusters: React.FC<{ length: number; height: number; color: string }
   }, [mesh, count, length, height]);
   React.useEffect(() => () => { mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); }, [mesh]);
   return <primitive object={mesh} />;
+};
+
+/** A real, instanced crossed-bar panel for the exposed balcony edge. */
+const MashrabiyaPanel: React.FC<{ length:number; height:number; color:string }> = ({length,height,color}) => {
+  const mesh=React.useMemo(()=>{
+    const inset=Math.min(.035,length*.15),left=-length/2+inset,right=length/2-inset,bottom=.055,top=Math.max(bottom,height-.055),spacing=.16;
+    const segments:Array<[[number,number],[number,number]]>=[];
+    for(const slope of [-1,1]){
+      const minB=Math.min(bottom-slope*left,bottom-slope*right),maxB=Math.max(top-slope*left,top-slope*right);
+      for(let b=minB;b<=maxB;b+=spacing){
+        const hits:Array<[number,number]>=[];
+        const add=(x:number,y:number)=>{if(x>=left-.001&&x<=right+.001&&y>=bottom-.001&&y<=top+.001&&!hits.some(p=>Math.hypot(p[0]-x,p[1]-y)<.001))hits.push([x,y]);};
+        add(left,slope*left+b);add(right,slope*right+b);
+        if(slope!==0){add((bottom-b)/slope,bottom);add((top-b)/slope,top);}
+        if(hits.length<2)continue;
+        let pair:[number,number]=[0,1],best=-1;
+        for(let i=0;i<hits.length;i++)for(let j=i+1;j<hits.length;j++){const d=Math.hypot(hits[i][0]-hits[j][0],hits[i][1]-hits[j][1]);if(d>best){best=d;pair=[i,j];}}
+        if(best>.04)segments.push([hits[pair[0]],hits[pair[1]]]);
+      }
+    }
+    const geometry=new THREE.BoxGeometry(1,.022,.04),material=new THREE.MeshStandardMaterial({color,roughness:.62,metalness:.12});
+    const bars=new THREE.InstancedMesh(geometry,material,segments.length),transform=new THREE.Object3D();
+    segments.forEach(([[x1,y1],[x2,y2]],i)=>{transform.position.set((x1+x2)/2,(y1+y2)/2,0);transform.rotation.set(0,0,Math.atan2(y2-y1,x2-x1));transform.scale.set(Math.hypot(x2-x1,y2-y1),1,1);transform.updateMatrix();bars.setMatrixAt(i,transform.matrix);});
+    bars.instanceMatrix.needsUpdate=true;bars.computeBoundingSphere();bars.castShadow=true;bars.receiveShadow=true;
+    return bars;
+  },[length,height,color]);
+  React.useEffect(()=>()=>{mesh.geometry.dispose();(mesh.material as THREE.Material).dispose();},[mesh]);
+  return <>
+    <primitive object={mesh}/>
+    <mesh position={[0,.025,0]}><boxGeometry args={[length,.05,.06]}/><meshStandardMaterial color={color} roughness={.62}/></mesh>
+    {[-1,1].map(side=><mesh key={side} position={[side*(length/2-.025),height/2,0]}><boxGeometry args={[.05,height,.06]}/><meshStandardMaterial color={color} roughness={.62}/></mesh>)}
+  </>;
 };
 
 function buildStonePattern(len: number, startProud: boolean) {
@@ -308,8 +340,18 @@ export const Slab3D: React.FC<Props> = ({
                 const len=b-a, h=Math.max(0.8,Math.min(1.5,railingHeight));
                 if(len<0.02)return null;
                 return <group key={`rail-${i}-${k}`} position={[edge.midX+dx*(a+b)/2-edge.outX*0.04,thickness,edge.midZ+dz*(a+b)/2-edge.outZ*0.04]} rotation={[0,edge.angle,0]}>
-                  {railing !== 'metal' && <mesh position={[0,h/2,0]}><boxGeometry args={[len,h,railing==='glass'?0.018:0.08]}/><meshStandardMaterial color={railingColor} transparent={railing==='glass'} opacity={railing==='glass'?0.45:1} depthWrite={railing!=='glass'}/></mesh>}
+                  {railing === 'solid' && <mesh position={[0,h/2,0]}><boxGeometry args={[len,h,0.08]}/><meshStandardMaterial color={railingColor} roughness={.72}/></mesh>}
+                  {railing === 'marble' && <mesh position={[0,h/2,0]}><boxGeometry args={[len,h,0.12]}/><meshStandardMaterial color={railingColor} roughness={.86} metalness={0}/></mesh>}
+                  {railing === 'glass' && <mesh position={[0,h/2,0]} renderOrder={2}><boxGeometry args={[len,h,0.018]}/><meshStandardMaterial color={railingColor} transparent opacity={0.38} roughness={.12} metalness={.08} depthWrite={false}/></mesh>}
                   {railing === 'metal' && <MetalBalusters length={len} height={h} color={railingColor}/>}
+                  {railing === 'mashrabiya' && <MashrabiyaPanel length={len} height={h} color={railingColor}/>}
+                  {railing === 'marble-glass' && <>
+                    {(() => {const base=Math.min(.48,h*.48),glassH=Math.max(.2,h-base-.04),innerLen=Math.max(.02,len-.08);return <>
+                      <mesh position={[0,base/2,0]}><boxGeometry args={[len,base,0.12]}/><meshStandardMaterial color={railingColor} roughness={.86} metalness={0}/></mesh>
+                      <mesh position={[0,base+glassH/2,0]} renderOrder={2}><boxGeometry args={[innerLen,glassH,.018]}/><meshStandardMaterial color={railingColor} transparent opacity={.32} roughness={.12} metalness={.08} depthWrite={false}/></mesh>
+                      <group position={[0,base,0]}><MetalBalusters length={innerLen} height={glassH} color={railingColor} spacing={.85}/></group>
+                    </>;})()}
+                  </>}
                   <mesh position={[0,h,0]}><boxGeometry args={[len,0.04,0.05]}/><meshStandardMaterial color={railingColor}/></mesh>
                 </group>;
               });

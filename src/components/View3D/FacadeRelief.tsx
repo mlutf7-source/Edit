@@ -15,6 +15,7 @@ export function FacadeRelief({paths,settings,height,floor,selected,onPick,onBloc
    let target:PickTarget|undefined;
    const patch=p.wallId?settings.wallOverrides?.[p.wallId]:undefined;
    const color=patch?.wallColor??settings.wallColor;
+   const reliefColor=patch?.marbleReliefColor??settings.marbleReliefColor??color;
    const lengths=[0]; for(let i=1;i<p.points.length;i++)lengths.push(lengths[i-1]+Math.hypot(p.points[i].x-p.points[i-1].x,p.points[i].y-p.points[i-1].y));
    const total=lengths[lengths.length-1];
    const point=(s:number,y:number,d:number)=>{let i=1;while(i<lengths.length-1&&lengths[i]<s)i++;const t=(s-lengths[i-1])/(lengths[i]-lengths[i-1]||1);const a=p.points[i-1],b=p.points[i],n=p.normals[i-1],m=p.normals[i];return [a.x+(b.x-a.x)*t+(n.x+(m.x-n.x)*t)*d,y,a.y+(b.y-a.y)*t+(n.y+(m.y-n.y)*t)*d];};
@@ -40,9 +41,9 @@ export function FacadeRelief({paths,settings,height,floor,selected,onPick,onBloc
     const mode=patch?.marbleRelief??settings.marbleRelief;
     for(let row=0;row<Math.min(100,Math.ceil(height/course));row++){
      const y=row*course+.008,h=course-.016;
-     if(mode==='bands'&&row%2===0)panel(0,y,total,h,depth,color);
-     if(mode==='alternating')for(let x=(row%2)*course-course*2;x<total;x+=course*2)panel(x+.008,y,course-.016,h,depth,color);
-     if(mode==='quoins'||mode==='pilasters'){const w=Math.min(total/2,cw*(mode==='quoins'&&row%2? .6:1));if(p.corner)panel(0,y,total,h,depth,color);else {panel(0,y,w,h,depth,color);panel(total-w,y,w,h,depth,color);}}
+     if(mode==='bands'&&row%2===0)panel(0,y,total,h,depth,reliefColor);
+     if(mode==='alternating')for(let x=(row%2)*course-course*2;x<total;x+=course*2)panel(x+.008,y,course-.016,h,depth,reliefColor);
+     if(mode==='quoins'||mode==='pilasters'){const w=Math.min(total/2,cw*(mode==='quoins'&&row%2? .6:1));if(p.corner)panel(0,y,total,h,depth,reliefColor);else {panel(0,y,w,h,depth,reliefColor);panel(total-w,y,w,h,depth,reliefColor);}}
     }
    }
    for(const original of (p.wallId?settings.facadeBlocks?.[p.wallId]??[]:[])){
