@@ -7,9 +7,8 @@ function buildShopArchBand(w: number, height: number, rise: number, innerOffset:
  const rx = w / 2;
  const baseY = height - rise;
  const samples = 96;
- const endPad = Math.min(0.08, 0.018 / Math.max(rise, 0.018));
  const points = (offset: number) => Array.from({ length: samples + 1 }, (_, i) => {
-  const t = Math.PI + endPad - (Math.PI + 2 * endPad) * i / samples;
+  const t = Math.PI - Math.PI * i / samples;
   const x = rx * Math.cos(t);
   const y = baseY + rise * Math.sin(t);
   const tx = -rx * Math.sin(t);
@@ -50,10 +49,14 @@ export function ShopDoorCustom({width:w,height:h,thickness,sign,settings:s}:{wid
  const slatHeight=sh/count;
  const curve=(x:number)=>vh-rise+rise*Math.sqrt(Math.max(0,1-(2*x/w)**2));
  const outline=React.useMemo(()=>{const a=new THREE.Shape();a.moveTo(-w/2,0);a.lineTo(w/2,0);for(let i=0;i<=64;i++){const x=w/2-w*i/64;a.lineTo(x,vh-rise+rise*Math.sqrt(Math.max(0,1-(2*x/w)**2)));}a.closePath();return a;},[w,vh,rise]);
- const glassOutline=React.useMemo(()=>{const a=new THREE.Shape(),left=-w/2+frame,right=w/2-frame,steps=64,topInset=arch?0:frame;a.moveTo(left,frame);a.lineTo(right,frame);for(let i=0;i<=steps;i++){const x=right-(right-left)*i/steps;a.lineTo(x,curve(x)-topInset);}a.closePath();return a;},[w,vh,rise,frame,arch]);
+ const glassSeal=.006;
+ const glassOutline=React.useMemo(()=>{const a=new THREE.Shape(),left=-w/2+frame-glassSeal,right=w/2-frame+glassSeal,steps=96,topInset=arch?-glassSeal:frame-glassSeal,bottom=frame-glassSeal;a.moveTo(left,bottom);a.lineTo(right,bottom);for(let i=0;i<=steps;i++){const x=right-(right-left)*i/steps;a.lineTo(x,curve(x)-topInset);}a.closePath();return a;},[w,vh,rise,frame,arch,glassSeal]);
  const archHeadFrame=React.useMemo(()=>buildShopArchBand(w,vh,rise,0,frame),[w,vh,rise,frame]);
  const archedCornice=React.useMemo(()=>buildShopArchBand(w,vh,rise,frame,frame+t),[w,vh,rise,frame,t]);
  const archedCorniceCap=React.useMemo(()=>buildShopArchBand(w,vh,rise,frame+t,frame+t+t*.35),[w,vh,rise,frame,t]);
+ const archCorniceOn=show&&transom&&arch&&rise>0&&s.shopTopCornice!==false;
+ const archCorniceCapOn=archCorniceOn&&(style==='stepped'||style==='classic'||style==='bold');
+ const sideCorniceWidth=archCorniceOn?frame+t+(archCorniceCapOn?t*.35:0):t;
  const box=(key:string,x:number,yy:number,zz:number,ww:number,hh:number,dd:number,c:string,r=.6)=><mesh key={key} position={[x,yy,zz]}><boxGeometry args={[ww,hh,dd]}/><meshStandardMaterial color={c} roughness={r} clippingPlanes={clippingPlanes}/></mesh>;
  const trim=(key:string,x:number,yy:number,ww:number,hh:number,vertical=false)=>{
  if(style==='legacy') {
@@ -90,13 +93,13 @@ export function ShopDoorCustom({width:w,height:h,thickness,sign,settings:s}:{wid
  {band>0&&!(show&&s.shopSeparatorCornice!==false&&style==='legacy')&&box('separator-fill',0,sh+band/2,sign*thickness/2,w,band,thickness,s.shopBaseColor)}
  <mesh position={[0,y,transomGlassZ]} renderOrder={2}><shapeGeometry args={[glassOutline]}/><meshStandardMaterial color={s.shopTransomColor??s.windowGlassColor} transparent opacity={s.windowGlassOpacity} roughness={s.windowGlassRoughness??.12} metalness={s.windowGlassReflection??.45} envMapIntensity={0.5+(s.windowGlassReflection??.45)} side={THREE.DoubleSide} depthWrite={false} clippingPlanes={clippingPlanes}/></mesh>
  {box('bottom-frame',0,y+frame/2,transomFrameCenterZ,w,frame,.06,s.windowFrameColor)}
- {Array.from({length:Math.max(1,Math.min(8,Math.round(s.shopTransomDivisions??4)))+1},(_,i)=>{const n=Math.max(1,Math.min(8,Math.round(s.shopTransomDivisions??4)));const x=-w/2+frame/2+(w-frame)*i/n;const ht=curve(x)+(arch?.008:0);const edge=i===0||i===n;const inner=style==='legacy'&&!arch&&!edge;return box('frame'+i,x,y+ht/2,transomFrameCenterZ,inner?Math.min(.04,frame):frame,inner?Math.max(.001,ht-2*frame):ht,inner?.054:.06,s.windowFrameColor);})}
+ {Array.from({length:Math.max(1,Math.min(8,Math.round(s.shopTransomDivisions??4)))+1},(_,i)=>{const n=Math.max(1,Math.min(8,Math.round(s.shopTransomDivisions??4)));const x=-w/2+frame/2+(w-frame)*i/n;const edge=i===0||i===n;const inner=style==='legacy'&&!arch&&!edge;const barBottom=frame-glassSeal;const barTop=arch?curve(x)+.008:vh-frame+glassSeal;const barHeight=Math.max(.001,barTop-barBottom);return box('frame'+i,x,y+barBottom+barHeight/2,transomFrameCenterZ,inner?Math.min(.04,frame):frame,barHeight,inner?.054:.06,s.windowFrameColor);})}
  {arch ? <mesh position={[0,y,transomFrameCenterZ-.03]}><extrudeGeometry args={[archHeadFrame,{depth:.06,bevelEnabled:false,curveSegments:96}]}/><meshStandardMaterial color={s.windowFrameColor} clippingPlanes={clippingPlanes} side={THREE.DoubleSide}/></mesh> : <mesh position={[0,y+vh-frame/2,transomFrameCenterZ]}><boxGeometry args={[w,frame,.06]}/><meshStandardMaterial color={s.windowFrameColor} clippingPlanes={clippingPlanes}/></mesh>}
 
  {arch&&<mesh position={[0,y,sign>0?0:-thickness]}><extrudeGeometry args={[(()=>{const a=new THREE.Shape();a.moveTo(-w/2,vh);a.lineTo(w/2,vh);for(let i=0;i<=64;i++){const x=w/2-w*i/64;a.lineTo(x,curve(x));}a.closePath();return a;})(),{depth:thickness,bevelEnabled:false,curveSegments:64}]}/><meshStandardMaterial color={s.shopBaseColor} clippingPlanes={clippingPlanes}/></mesh>}
  {band>0&&show&&s.shopSeparatorCornice!==false&&trim('separator',0,sh+band/2,style==='legacy'||s.shopSideCornice===false?w:w,band)}
  </>}
- {show&&s.shopSideCornice!==false&&[-1,1].map(side=>trim('side'+side,side*(w+t)/2,total/2,t,total,true))}
+ {show&&s.shopSideCornice!==false&&[-1,1].map(side=>trim('side'+side,side*(w+sideCorniceWidth)/2,total/2,sideCorniceWidth,total,true))}
  {show&&s.shopTopCornice!==false&&(arch&&transom&&rise>0?<mesh position={[0,y,sign>0?-thickness/2-d:thickness/2]}><extrudeGeometry args={[archedCornice,{depth:d,bevelEnabled:false,curveSegments:96}]}/><meshStandardMaterial color={color} roughness={roughness} clippingPlanes={clippingPlanes} side={THREE.DoubleSide}/></mesh>:trim('top',0,total+t/2,(s.shopSideCornice!==false?w+2*t:w),t))}
  {show&&s.shopTopCornice!==false&&(style==='stepped'||style==='classic'||style==='bold')&&arch&&transom&&rise>0?<mesh position={[0,y,sign>0?-thickness/2-d*1.4:thickness/2]}><extrudeGeometry args={[archedCorniceCap,{depth:d*1.4,bevelEnabled:false,curveSegments:96}]}/><meshStandardMaterial color={color} roughness={roughness} clippingPlanes={clippingPlanes} side={THREE.DoubleSide}/></mesh>:show&&s.shopTopCornice!==false&&(style==='stepped'||style==='classic'||style==='bold')&&!arch&&box('cap',0,total+t*1.175,-sign*(d*1.4/2-.001),w+2.5*t,t*.35,d*1.4,color,roughness)}
  </group>;
