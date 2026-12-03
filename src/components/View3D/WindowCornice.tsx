@@ -42,8 +42,10 @@ function createArchBandGeometry(
   const segments=Math.max(96,Math.min(192,Math.ceil(Math.PI*Math.max(radiusH,radiusV)/0.025)));
   const positions:number[]=[];
   const indices:number[]=[];
+  const endPadAngle=Math.min(0.12,0.025/Math.max(radiusV,0.025));
   for(let i=0;i<=segments;i++){
-    const t=Math.PI*i/segments;
+    // Slightly run each end into its vertical column to eliminate hairline seams.
+    const t=Math.PI+endPadAngle-(Math.PI+2*endPadAngle)*i/segments;
     const x=radiusH*Math.cos(t);
     const y=baseY+radiusV*Math.sin(t);
     const tx=-radiusH*Math.sin(t);

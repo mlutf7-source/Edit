@@ -14,7 +14,7 @@ interface Props {
             const CORNICE_DEPTH = 0.15;
             const CORNICE_WIDTH = 0.10;
             const ARCH_RATIO = 0.22;
-            const ARCH_SEGMENTS = 48;
+
             function getOpeningStart(
               el: { position: number; width: number; center?: { x: number; y: number } },
                 wall: Wall,
@@ -30,7 +30,32 @@ interface Props {
                                       (el.center.y - wall.start.y) * uy;
                                         return centerAlong - el.width / 2;
                                         }
-                                        export const MainDoorCornice: React.FC<Props> = ({
+                                        function createMainDoorArchGeometry(width: number, verticalRadius: number, bandWidth: number, depth: number): THREE.ExtrudeGeometry {
+  const rx = width / 2;
+  const ry = verticalRadius;
+  const segments = 128;
+  const endPadAngle = Math.min(0.12, 0.025 / Math.max(ry, 0.025));
+  const points = (offset: number) => Array.from({ length: segments + 1 }, (_, i) => {
+    const t = Math.PI + endPadAngle - (Math.PI + 2 * endPadAngle) * i / segments;
+    const x = rx * Math.cos(t);
+    const y = ry * Math.sin(t);
+    const tx = -rx * Math.sin(t);
+    const ty = ry * Math.cos(t);
+    const length = Math.hypot(tx, ty) || 1;
+    return new THREE.Vector2(x + ty / length * offset, y - tx / length * offset);
+  });
+  const inner = points(0);
+  const outer = points(bandWidth);
+  const shape = new THREE.Shape();
+  outer.forEach((point, i) => i === 0 ? shape.moveTo(point.x, point.y) : shape.lineTo(point.x, point.y));
+  for (let i = inner.length - 1; i >= 0; i--) shape.lineTo(inner[i].x, inner[i].y);
+  shape.closePath();
+  const geometry = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: segments });
+  geometry.translate(0, 0, -depth / 2);
+  return geometry;
+}
+
+export const MainDoorCornice: React.FC<Props> = ({
                                           wall,
                                             door,
                                               color = '#EFE9DC',
@@ -69,10 +94,15 @@ interface Props {
                                                                                                                                           [color, clippingPlanes],
                                                                                                                                             );
                                                                                                                                               React.useEffect(() => () => material.dispose(), [material]);
-  if (!visible) return null;
   const sideColumnHeight = archBase;
                                                                                                                                                 const sideColumnCenterY = sideColumnHeight / 2;
                                                                                                                                                   const sillWidth = W + CORNICE_WIDTH * 2;
+  const archCorniceGeometry = React.useMemo(
+    () => createMainDoorArchGeometry(W, rV, CORNICE_WIDTH, CORNICE_DEPTH),
+    [W, rV],
+  );
+  React.useEffect(() => () => archCorniceGeometry.dispose(), [archCorniceGeometry]);
+  if (!visible) return null;
                                                                                                                                                     return (
                                                                                                                                                         <group position={[midX, elevation, midY]} rotation={[0, rotationY, 0]}>
                                                                                                                                                               {/* العمود الأيسر */}
@@ -96,29 +126,8 @@ interface Props {
                                                                                                                                                                                                                                                                                           >
                                                                                                                                                                                                                                                                                                   <boxGeometry args={[sillWidth, CORNICE_WIDTH, CORNICE_DEPTH]} />
                                                                                                                                                                                                                                                                                                         </mesh>
-                                                                                                                                                                                                                                                                                                              {/* القوس العلوي */}
-                                                                                                                                                                                                                                                                                                                    <group position={[0, archBase, corniceLocalZ]}>
-                                                                                                                                                                                                                                                                                                                            {Array.from({ length: ARCH_SEGMENTS }).map((_, i) => {
-                                                                                                                                                                                                                                                                                                                                      const t = ((i + 0.5) / ARCH_SEGMENTS) * Math.PI;
-                                                                                                                                                                                                                                                                                                                                                const xMid = (rH + CORNICE_WIDTH / 2) * Math.cos(t);
-                                                                                                                                                                                                                                                                                                                                                          const yMid = (rV + CORNICE_WIDTH / 2) * Math.sin(t);
-                                                                                                                                                                                                                                                                                                                                                                    const dxT = -rH * Math.sin(t);
-                                                                                                                                                                                                                                                                                                                                                                              const dyT = rV * Math.cos(t);
-                                                                                                                                                                                                                                                                                                                                                                                        const tangentAngle = Math.atan2(dyT, dxT);
-                                                                                                                                                                                                                                                                                                                                                                                                  const segLen =
-                                                                                                                                                                                                                                                                                                                                                                                                              (Math.PI * (rH + rV) / 2) * 1.02 / ARCH_SEGMENTS;
-                                                                                                                                                                                                                                                                                                                                                                                                                        return (
-                                                                                                                                                                                                                                                                                                                                                                                                                                    <mesh
-                                                                                                                                                                                                                                                                                                                                                                                                                                                  key={`cornice-seg-${i}`}
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                position={[xMid, yMid, 0]}
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                              rotation={[0, 0, tangentAngle]}
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            material={material}
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        >
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      <boxGeometry args={[segLen, CORNICE_WIDTH, CORNICE_DEPTH]} />
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  </mesh>
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            );
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    })}
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          </group>
+                                                                                                                                                                                                                                                                                                              {/* القوس العلوي: شريط هندسي متصل، مع امتداد مخفي داخل العمودين الجانبيين */}
+        <mesh geometry={archCorniceGeometry} position={[0, archBase, corniceLocalZ]} material={material} />
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               </group>
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 );
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 };

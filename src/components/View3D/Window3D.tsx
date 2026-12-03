@@ -153,6 +153,8 @@ export const Window3D: React.FC<Props> = ({
   // between separately transformed frame and glazing meshes.
   const glassSeal = 0.006;
   const archColumnStartY = archBaseY;
+  const archGlassRadiusH = Math.max(0.01, archRadiusH - FT + glassSeal);
+  const archGlassRadiusV = Math.max(0.01, archRadiusV - FT + glassSeal);
 
   // ✅ bendParams: يستخدم arcSpan للاتجاه (وليس anticlockwise)
   const bendParams = React.useMemo(() => {
@@ -176,8 +178,8 @@ export const Window3D: React.FC<Props> = ({
     if (style !== 'arch') return null;
     const outerRX = archRadiusH;
     const outerRY = archRadiusV;
-    const innerRX = Math.max(0.01, archRadiusH - FT + glassSeal);
-    const innerRY = Math.max(0.01, archRadiusV - FT + glassSeal);
+    const innerRX = archGlassRadiusH;
+    const innerRY = archGlassRadiusV;
     const shape = new THREE.Shape();
     shape.moveTo(-outerRX, archBaseY);
     for (let i = 0; i <= 96; i++) {
@@ -220,7 +222,7 @@ export const Window3D: React.FC<Props> = ({
     geometry.computeVertexNormals();
     geometry.computeBoundingSphere();
     return geometry;
-  }, [style, archRadiusH, archRadiusV, archBaseY, FT, FD, glassSeal, interiorLocalSign, bendParams]);
+  }, [style, archRadiusH, archRadiusV, archGlassRadiusH, archGlassRadiusV, archBaseY, FT, FD, glassSeal, interiorLocalSign, bendParams]);
 
   const makeBox = (w: number, h: number, d: number, px: number, py: number, pz: number, rotZ = 0) => {
     // ✅ رفع min segments إلى 2 لضمان أن العناصر الصغيرة (أعمدة الدرابزين) تنحني بسلاسة
@@ -443,7 +445,7 @@ export const Window3D: React.FC<Props> = ({
       {/* ✅ الزجاج المقوس — polygonOffset لمنع الوميض */}
       {style === 'arch' && (
         <mesh position={[0, 0, 0]}>
-          <OwnedGeometry geometry={makeCircle(archRadiusH - FT + glassSeal, 96, 0, Math.PI, archBaseY, glassCenterZ, (archRadiusV - FT + glassSeal) / (archRadiusH - FT + glassSeal))} />
+          <OwnedGeometry geometry={makeCircle(archGlassRadiusH, 96, 0, Math.PI, archBaseY, glassCenterZ, archGlassRadiusV / archGlassRadiusH)} />
           <meshStandardMaterial
             color={glassColor}
             transparent
@@ -487,11 +489,11 @@ export const Window3D: React.FC<Props> = ({
       {style === 'arch' &&
         Array.from({ length: Math.max(0, sashCols - 1) }).map((_, i) => {
           const x = -glassW / 2 + (glassW / sashCols) * (i + 1);
-          const rH = Math.max(0.01, archRadiusH - FT);
-          const rV = Math.max(0.01, archRadiusV - FT);
-          const ratio = Math.max(0, Math.min(1, 1 - (x * x) / (rH * rH)));
-          const yAtTop = rV * Math.sqrt(ratio);
-          const columnTopY = archBaseY + yAtTop;
+          const ratio = Math.max(0, Math.min(1, 1 - (x * x) / (archGlassRadiusH * archGlassRadiusH)));
+          const yAtTop = archGlassRadiusV * Math.sqrt(ratio);
+          // Extend each vertical sash bar 8 mm into the curved frame so their
+          // ends remain connected at every arch position.
+          const columnTopY = archBaseY + yAtTop + 0.008;
           const columnHeight = columnTopY - archColumnStartY;
           if (columnHeight < 0.02) return null;
           const centerY = archColumnStartY + columnHeight / 2;
