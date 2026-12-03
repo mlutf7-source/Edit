@@ -1,6 +1,5 @@
 import React from 'react';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Wall, Window as WindowType } from '../../core/types';
 import { useSectionPlanes } from './SectionContext';
 import { getCurvedWallGeometry, type CurvedWallGeometry } from '../../core/curvedWallGeometry';
@@ -27,24 +26,52 @@ interface Props {
 
 
 const ARCH_STRETCH = 0.35;
-const ARCH_SEGMENTS = 48;
 const BAL_HEIGHT = 0.18;
 const BAL_WIDTH = 0.04;
 const BAL_GAP = 0.04;
 
-function mergeArchBoxes(segments:{x:number;y:number;z:number;rotY:number;tangent:number;length:number;height:number;depth:number}[]):THREE.BufferGeometry|null {
-  const pieces=segments.map(({x,y,z,rotY,tangent,length,height,depth})=>{
-    const geometry=new THREE.BoxGeometry(length,height,depth);
-    const matrix=new THREE.Matrix4().makeTranslation(x,y,z)
-      .multiply(new THREE.Matrix4().makeRotationY(rotY))
-      .multiply(new THREE.Matrix4().makeRotationZ(tangent));
-    geometry.applyMatrix4(matrix);
-    return geometry;
-  });
-  const merged=pieces.length?mergeGeometries(pieces,false):null;
-  pieces.forEach(g=>g.dispose());
-  if(merged) merged.computeBoundingSphere();
-  return merged;
+function createArchBandGeometry(
+  radiusH:number,
+  radiusV:number,
+  baseY:number,
+  bandWidth:number,
+  centerZ:number,
+  bandDepth:number,
+  mapPoint:(x:number,y:number,z:number)=>THREE.Vector3,
+):THREE.BufferGeometry {
+  const segments=Math.max(96,Math.min(192,Math.ceil(Math.PI*Math.max(radiusH,radiusV)/0.025)));
+  const positions:number[]=[];
+  const indices:number[]=[];
+  for(let i=0;i<=segments;i++){
+    const t=Math.PI*i/segments;
+    const x=radiusH*Math.cos(t);
+    const y=baseY+radiusV*Math.sin(t);
+    const tx=-radiusH*Math.sin(t);
+    const ty=radiusV*Math.cos(t);
+    const tangentLength=Math.hypot(tx,ty)||1;
+    const nx=ty/tangentLength;
+    const ny=-tx/tangentLength;
+    const innerX=x-nx*bandWidth/2;
+    const innerY=y-ny*bandWidth/2;
+    const outerX=x+nx*bandWidth/2;
+    const outerY=y+ny*bandWidth/2;
+    const back=centerZ-bandDepth/2;
+    const front=centerZ+bandDepth/2;
+    for(const p of [mapPoint(innerX,innerY,back),mapPoint(outerX,outerY,back),mapPoint(innerX,innerY,front),mapPoint(outerX,outerY,front)]) positions.push(p.x,p.y,p.z);
+  }
+  for(let i=0;i<segments;i++){
+    const a=i*4,b=(i+1)*4;
+    indices.push(a,b,a+1,b,b+1,a+1, a+2,a+3,b+2,b+2,a+3,b+3, a,a+2,b,b,b+2,b+2, a+1,b+1,a+3,b+1,b+3,a+3);
+  }
+  indices.push(0,1,2,1,3,2);
+  const end=segments*4;
+  indices.push(end,end+2,end+1,end+1,end+2,end+3);
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  geometry.computeBoundingSphere();
+  return geometry;
 }
 
 function getOpeningStart(
@@ -113,10 +140,11 @@ const straightSign = getWallInteriorSign(wall);
   const rV = rH * ARCH_STRETCH;
   const archBase = H - rV;
 
-  // موضع المجموعة عند منتصف سماكة الجدار؛ تجاوز نصف السماكة حتى الوجه الخارجي.
+  // WindowCornice is placed from the exterior face with only a minimal
+  // clearance to prevent coplanar depth fighting with the wall.
   const corniceLocalZ = geo
-  ? faceOffset + CORNICE_DEPTH / 2 + 0.002
-  : getStraightWallExteriorOffset(wall, halfTh + faceOffset + CORNICE_DEPTH / 2 + 0.004);
+  ? faceOffset + CORNICE_DEPTH / 2 + 0.001
+  : getStraightWallExteriorOffset(wall, halfTh + faceOffset + CORNICE_DEPTH / 2 + 0.001);
 
   const clippingPlanes = useSectionPlanes();
   const isArch = style === 'arch';
@@ -126,28 +154,15 @@ const straightSign = getWallInteriorSign(wall);
     if(!isArch||!geo)return null;
     const arcAngle=chordFractionToArcAngle(midDist/len,geo);
     const dir=geo.arcSpan>0?1:-1;
-    const segments=Array.from({length:ARCH_SEGMENTS},(_,i)=>{
-      const t=((i+.5)/ARCH_SEGMENTS)*Math.PI;
-      const lx=(rH+CORNICE_WIDTH/2)*Math.cos(t);
-      const ly=archBase+(rV+CORNICE_WIDTH/2)*Math.sin(t);
-      const angle=arcAngle+dir*(lx/geo.radius);
-      const radius=geo.radius+halfTh+corniceLocalZ;
-      const rotY=Math.atan2(-dir*Math.cos(angle),-dir*Math.sin(angle));
-      const tangent=Math.atan2(rV*Math.cos(t),-rH*Math.sin(t));
-      return {x:geo.center.x+radius*Math.cos(angle),y:sillHeight+ly,z:geo.center.y+radius*Math.sin(angle),rotY,tangent,length:(Math.PI*(rH+rV)/2)*1.02/ARCH_SEGMENTS,height:CORNICE_WIDTH,depth:CORNICE_DEPTH};
+    return createArchBandGeometry(rH,rV,archBase,CORNICE_WIDTH,corniceLocalZ,CORNICE_DEPTH,(x,y,z)=>{
+      const angle=arcAngle+dir*(x/geo.radius);
+      const radius=geo.radius+halfTh+z;
+      return new THREE.Vector3(geo.center.x+radius*Math.cos(angle),sillHeight+y,geo.center.y+radius*Math.sin(angle));
     });
-    return mergeArchBoxes(segments);
   },[isArch,geo,midDist,len,rH,rV,archBase,CORNICE_WIDTH,CORNICE_DEPTH,halfTh,corniceLocalZ,sillHeight]);
   const straightArchGeometry=React.useMemo(()=>{
     if(!isArch||geo)return null;
-    const segments=Array.from({length:ARCH_SEGMENTS},(_,i)=>{
-      const t=((i+.5)/ARCH_SEGMENTS)*Math.PI;
-      const x=(rH+CORNICE_WIDTH/2)*Math.cos(t);
-      const y=archBase+(rV+CORNICE_WIDTH/2)*Math.sin(t);
-      const tangent=Math.atan2(rV*Math.cos(t),-rH*Math.sin(t));
-      return {x,y:sillHeight+y,z:corniceLocalZ,rotY:0,tangent,length:(Math.PI*(rH+rV)/2)*1.02/ARCH_SEGMENTS,height:CORNICE_WIDTH,depth:CORNICE_DEPTH};
-    });
-    return mergeArchBoxes(segments);
+    return createArchBandGeometry(rH,rV,archBase,CORNICE_WIDTH,corniceLocalZ,CORNICE_DEPTH,(x,y,z)=>new THREE.Vector3(x,sillHeight+y,z));
   },[isArch,geo,rH,rV,archBase,CORNICE_WIDTH,CORNICE_DEPTH,sillHeight,corniceLocalZ]);
   React.useEffect(()=>()=>curvedArchGeometry?.dispose(),[curvedArchGeometry]);
   React.useEffect(()=>()=>straightArchGeometry?.dispose(),[straightArchGeometry]);

@@ -105,8 +105,11 @@ export const Window3D: React.FC<Props> = ({
   const FT = Math.min(Math.max(0.03, frameWidth), W / 4, H / 4);
   const FD = Math.max(0.03, Math.min(0.25, frameDepth));
   const BT = Math.min(Math.max(0.015, mullionWidth), FT);
-
   const geo = getCurvedWallGeometry(wall);
+  const interiorLocalSign = geo ? -1 : sign;
+  const frameCenterZ = interiorLocalSign * FD / 2;
+  const glassRecess = Math.min(0.012, FD * 0.35);
+  const glassCenterZ = interiorLocalSign * glassRecess;
   let midX: number;
   let midY: number;
   let rotationY: number;
@@ -116,13 +119,14 @@ export const Window3D: React.FC<Props> = ({
     const arcAngle = chordFractionToArcAngle(midDist / len, geo);
     const nx_c = Math.cos(arcAngle);
     const ny_c = Math.sin(arcAngle);
-    midX = geo.center.x + nx_c * geo.radius;
-    midY = geo.center.y + ny_c * geo.radius;
+    midX = geo.center.x + nx_c * geo.outerRadius;
+    midY = geo.center.y + ny_c * geo.outerRadius;
     const dir = geo.arcSpan > 0 ? 1 : -1;
     rotationY = Math.atan2(-ny_c * dir, nx_c * dir);
   } else {
-    midX = wall.start.x + ux * midDist + nx * halfTh * sign;
-    midY = wall.start.y + uy * midDist + ny * halfTh * sign;
+    // The wall path is its exterior face; keep the frame's outside edge on it.
+    midX = wall.start.x + ux * midDist;
+    midY = wall.start.y + uy * midDist;
     rotationY = Math.atan2(-uy, ux);
   }
 
@@ -161,7 +165,7 @@ export const Window3D: React.FC<Props> = ({
     return {
       arcAngleCenter,
       anglePerUnit,
-      radius: geo.radius,
+      radius: geo.outerRadius,
       centerX: geo.center.x,
       centerZ: geo.center.y,
     };
@@ -208,7 +212,7 @@ export const Window3D: React.FC<Props> = ({
   // scene objects. Merge their already-bent box geometries into one draw call.
   const grilleGeometry = React.useMemo(() => {
     if (grille === 'none' || glassW <= 0.04 || lowerGlassH <= 0.04) return null;
-    const z=bendParams?Math.max(halfTh,FD/2)+.045:getStraightWallExteriorOffset(wall,Math.max(halfTh,FD/2)+.045);
+    const z = bendParams ? 0.045 : -sign * 0.045;
     const count=Math.min(24,Math.max(1,Math.ceil(glassW/.15)-1));
     const rows=Math.min(16,Math.max(1,Math.ceil(lowerGlassH/.20)-1));
     const bar=.022;
@@ -273,21 +277,21 @@ export const Window3D: React.FC<Props> = ({
   if (specialGeometries) {
     return (
       <group position={groupPos} rotation={groupRot}>
-        <mesh position={[0, sillHeight, -halfTh]}>
+        <mesh position={[0, sillHeight, sign > 0 ? 0 : -wall.thickness]}>
           <OwnedGeometry geometry={specialGeometries.backfill} />
           <meshStandardMaterial color={windowBackgroundColor} roughness={0.8} side={THREE.DoubleSide} clippingPlanes={clippingPlanes} />
         </mesh>
-        <mesh position={[0, sillHeight, -sign * 0.008]}>
+        <mesh position={[0, sillHeight, 0]}>
           <OwnedGeometry geometry={specialGeometries.frame} />
           <meshStandardMaterial color={frameColor} metalness={0.5} roughness={0.3} side={THREE.DoubleSide} clippingPlanes={clippingPlanes} />
         </mesh>
-        <mesh position={[0, sillHeight, -sign * 0.004]}>
+        <mesh position={[0, sillHeight, glassCenterZ]}>
           <OwnedGeometry geometry={specialGeometries.glass} />
           <meshPhysicalMaterial color={glassColor} transparent opacity={glassOpacity} roughness={glassRoughness} metalness={glassReflection} side={THREE.DoubleSide} depthWrite={false} clippingPlanes={clippingPlanes} emissive={interiorLightColor} emissiveIntensity={interiorGlow} />
         </mesh>
         {Array.from({ length: Math.max(0, sashCols - 1) }, (_, i) => {
           const x = -W / 2 + W * (i + 1) / sashCols;
-          return <mesh key={`shape-mullion-${i}`} position={[x, sillHeight + H / 2, 0.018]}><boxGeometry args={[BT, H * 0.72, FD * 0.12]} /><meshStandardMaterial color={frameColor} metalness={0.5} roughness={0.3} clippingPlanes={clippingPlanes} /></mesh>;
+          return <mesh key={`shape-mullion-${i}`} position={[x, sillHeight + H / 2, frameCenterZ]}><boxGeometry args={[BT, H * 0.72, FD * 0.12]} /><meshStandardMaterial color={frameColor} metalness={0.5} roughness={0.3} clippingPlanes={clippingPlanes} /></mesh>;
         })}
       </group>
     );
@@ -316,20 +320,20 @@ export const Window3D: React.FC<Props> = ({
   return (
     <group position={groupPos} rotation={groupRot}>
       <mesh position={meshPos(0, sillHeight + FT / 2, 0)}>
-        <OwnedGeometry geometry={makeBox(W, FT, FD, 0, sillHeight + FT / 2, 0)} />
+        <OwnedGeometry geometry={makeBox(W, FT, FD, 0, sillHeight + FT / 2, frameCenterZ)} />
         <meshStandardMaterial color={frameColor} metalness={0.55} roughness={0.32} clippingPlanes={clippingPlanes} />
       </mesh>
       <mesh position={meshPos(-W / 2 + FT / 2, sideFrameCenterY, 0)}>
-        <OwnedGeometry geometry={makeBox(FT, sideFrameHeight, FD, -W / 2 + FT / 2, sideFrameCenterY, 0)} />
+        <OwnedGeometry geometry={makeBox(FT, sideFrameHeight, FD, -W / 2 + FT / 2, sideFrameCenterY, frameCenterZ)} />
         <meshStandardMaterial color={frameColor} metalness={0.55} roughness={0.32} clippingPlanes={clippingPlanes} />
       </mesh>
       <mesh position={meshPos(W / 2 - FT / 2, sideFrameCenterY, 0)}>
-        <OwnedGeometry geometry={makeBox(FT, sideFrameHeight, FD, W / 2 - FT / 2, sideFrameCenterY, 0)} />
+        <OwnedGeometry geometry={makeBox(FT, sideFrameHeight, FD, W / 2 - FT / 2, sideFrameCenterY, frameCenterZ)} />
         <meshStandardMaterial color={frameColor} metalness={0.55} roughness={0.32} clippingPlanes={clippingPlanes} />
       </mesh>
       {style === 'rect' && (
         <mesh position={meshPos(0, sillHeight + H - FT / 2, 0)}>
-          <OwnedGeometry geometry={makeBox(W, FT, FD, 0, sillHeight + H - FT / 2, 0)} />
+          <OwnedGeometry geometry={makeBox(W, FT, FD, 0, sillHeight + H - FT / 2, frameCenterZ)} />
           <meshStandardMaterial color={frameColor} metalness={0.55} roughness={0.32} clippingPlanes={clippingPlanes} />
         </mesh>
       )}
@@ -343,20 +347,20 @@ export const Window3D: React.FC<Props> = ({
         const segLen = (Math.PI * (archRadiusH + archRadiusV) / 2) * 1.3 / ARCH_SEGMENTS;
         return (
           <mesh key={`frame-seg-${i}`} position={meshPos(xMid, archBaseY + yMid, 0)}>
-            <OwnedGeometry geometry={makeBox(segLen, FT, FD, xMid, archBaseY + yMid, 0, tangentAngle)} />
+            <OwnedGeometry geometry={makeBox(segLen, FT, FD, xMid, archBaseY + yMid, frameCenterZ, tangentAngle)} />
             <meshStandardMaterial color={frameColor} metalness={0.55} roughness={0.32} clippingPlanes={clippingPlanes} />
           </mesh>
         );
       })}
       {style === 'arch' && (
         <mesh position={meshPos(0, transomCenterY, 0)}>
-          <OwnedGeometry geometry={makeBox(W - FT * 2, TRANSOM_HEIGHT, FD, 0, transomCenterY, 0)} />
+          <OwnedGeometry geometry={makeBox(W - FT * 2, TRANSOM_HEIGHT, FD, 0, transomCenterY, frameCenterZ)} />
           <meshStandardMaterial color={frameColor} metalness={0.55} roughness={0.32} clippingPlanes={clippingPlanes} />
         </mesh>
       )}
       {/* ✅ الزجاج السفلي — polygonOffset لمنع الوميض (z-fighting) مع الإطار */}
-      <mesh position={meshPos(0, lowerGlassBottomY + lowerGlassH / 2, 0.001)}>
-        <OwnedGeometry geometry={makeBox(glassW + glassSeal * 2, lowerGlassH + glassSeal * 2, 0.01, 0, lowerGlassBottomY + lowerGlassH / 2, 0.001)} />
+      <mesh position={meshPos(0, lowerGlassBottomY + lowerGlassH / 2, glassCenterZ)}>
+        <OwnedGeometry geometry={makeBox(glassW + glassSeal * 2, lowerGlassH + glassSeal * 2, 0.01, 0, lowerGlassBottomY + lowerGlassH / 2, glassCenterZ)} />
         <meshStandardMaterial
           color={glassColor}
           transparent
@@ -375,8 +379,8 @@ export const Window3D: React.FC<Props> = ({
       </mesh>
       {/* ✅ الزجاج الأوسط — polygonOffset لمنع الوميض */}
       {style === 'arch' && midGlassH > 0 && (
-        <mesh position={meshPos(0, midGlassBottomY + midGlassH / 2, 0.002)}>
-          <OwnedGeometry geometry={makeBox(glassW + glassSeal * 2, midGlassH + glassSeal * 2, 0.01, 0, midGlassBottomY + midGlassH / 2, 0.002)} />
+        <mesh position={meshPos(0, midGlassBottomY + midGlassH / 2, glassCenterZ)}>
+          <OwnedGeometry geometry={makeBox(glassW + glassSeal * 2, midGlassH + glassSeal * 2, 0.01, 0, midGlassBottomY + midGlassH / 2, glassCenterZ)} />
           <meshStandardMaterial
             color={glassColor}
             transparent
@@ -397,7 +401,7 @@ export const Window3D: React.FC<Props> = ({
       {/* ✅ الزجاج المقوس — polygonOffset لمنع الوميض */}
       {style === 'arch' && (
         <mesh position={[0, 0, 0]}>
-          <OwnedGeometry geometry={makeCircle(archRadiusH - FT + glassSeal, 48, 0, Math.PI, archBaseY, 0.002)} />
+          <OwnedGeometry geometry={makeCircle(archRadiusH - FT + glassSeal, 48, 0, Math.PI, archBaseY, glassCenterZ)} />
           <meshStandardMaterial
             color={glassColor}
             transparent
@@ -421,7 +425,7 @@ export const Window3D: React.FC<Props> = ({
         const x = -glassW / 2 + (glassW / sashCols) * (i + 1);
         return (
           <mesh key={`rc-${i}`} position={meshPos(x, lowerColumnStartY + lowerColumnHeight / 2, 0)}>
-            <OwnedGeometry geometry={makeBox(BT, lowerColumnHeight, FD * 0.9, x, lowerColumnStartY + lowerColumnHeight / 2, 0)} />
+            <OwnedGeometry geometry={makeBox(BT, lowerColumnHeight, FD * 0.9, x, lowerColumnStartY + lowerColumnHeight / 2, frameCenterZ)} />
             <meshStandardMaterial color={frameColor} metalness={0.55} roughness={0.32} clippingPlanes={clippingPlanes} side={THREE.DoubleSide} />
           </mesh>
         );
@@ -432,7 +436,7 @@ export const Window3D: React.FC<Props> = ({
           const x = -glassW / 2 + (glassW / sashCols) * (i + 1);
           return (
             <mesh key={`mc-${i}`} position={meshPos(x, midColumnStartY + midColumnHeight / 2, 0)}>
-              <OwnedGeometry geometry={makeBox(BT, midColumnHeight, FD * 0.9, x, midColumnStartY + midColumnHeight / 2, 0)} />
+              <OwnedGeometry geometry={makeBox(BT, midColumnHeight, FD * 0.9, x, midColumnStartY + midColumnHeight / 2, frameCenterZ)} />
               <meshStandardMaterial color={frameColor} metalness={0.55} roughness={0.32} clippingPlanes={clippingPlanes} side={THREE.DoubleSide} />
             </mesh>
           );
@@ -451,7 +455,7 @@ export const Window3D: React.FC<Props> = ({
           const centerY = archColumnStartY + columnHeight / 2;
           return (
             <mesh key={`ac-${i}`} position={meshPos(x, centerY, 0)}>
-              <OwnedGeometry geometry={makeBox(BT, columnHeight, FD * 0.9, x, centerY, 0)} />
+              <OwnedGeometry geometry={makeBox(BT, columnHeight, FD * 0.9, x, centerY, frameCenterZ)} />
               <meshStandardMaterial color={frameColor} metalness={0.55} roughness={0.32} clippingPlanes={clippingPlanes} side={THREE.DoubleSide} />
             </mesh>
           );
@@ -461,7 +465,7 @@ export const Window3D: React.FC<Props> = ({
         const y = lowerGlassBottomY + (lowerGlassH / sashRows) * (i + 1);
         return (
           <mesh key={`rr-${i}`} position={meshPos(0, y, 0)}>
-            <OwnedGeometry geometry={makeBox(glassW, BT, FD * 0.88, 0, y, 0)} />
+            <OwnedGeometry geometry={makeBox(glassW, BT, FD * 0.88, 0, y, frameCenterZ)} />
             <meshStandardMaterial color={frameColor} metalness={0.55} roughness={0.32} clippingPlanes={clippingPlanes} side={THREE.DoubleSide} />
           </mesh>
         );
