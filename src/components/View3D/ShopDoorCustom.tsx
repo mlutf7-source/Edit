@@ -22,6 +22,7 @@ export function ShopDoorCustom({width:w,height:h,thickness,sign,settings:s}:{wid
  const frame=limits.transomFrame;
  const rise=arch?Math.min(Math.max(0,s.shopArchHeight??.2),limits.maxArchRise):0;
  const count=s.shopDoorModel==='solid'?1:Math.max(8,Math.min(60,Math.round(s.shopDoorSlatCount)));
+ const slatHeight=sh/count;
  const curve=(x:number)=>vh-rise+rise*Math.sqrt(Math.max(0,1-(2*x/w)**2));
  const outline=React.useMemo(()=>{const a=new THREE.Shape();a.moveTo(-w/2,0);a.lineTo(w/2,0);for(let i=0;i<=64;i++){const x=w/2-w*i/64;a.lineTo(x,vh-rise+rise*Math.sqrt(Math.max(0,1-(2*x/w)**2)));}a.closePath();return a;},[w,vh,rise]);
  const glassOutline=React.useMemo(()=>{const a=new THREE.Shape(),left=-w/2+frame,right=w/2-frame,steps=64,topInset=arch?0:frame;a.moveTo(left,frame);a.lineTo(right,frame);for(let i=0;i<=steps;i++){const x=right-(right-left)*i/steps;a.lineTo(x,curve(x)-topInset);}a.closePath();return a;},[w,vh,rise,frame,arch]);
@@ -71,7 +72,9 @@ export function ShopDoorCustom({width:w,height:h,thickness,sign,settings:s}:{wid
  </group>;
  };
  return <group>
- {Array.from({length:count},(_,i)=>box('slat'+i,0,sh*(i+.5)/count,0,w,sh/count*(count===1?1:.92),.05,s.shopDoorColor))}
+ {/* A continuous opaque backing prevents interior visibility through shutter joints. */}
+ {box('shutter-backing',0,sh/2,sign*.0315,w,sh,.014,s.shopDoorColor,.78)}
+ {Array.from({length:count},(_,i)=>box('slat'+i,0,slatHeight*(i+.5),0,w,slatHeight,.05,s.shopDoorColor))}
  {style==='legacy'&&box('shutter-bottom',0,sh/count*.4,-sign*.056,w+.02,.06,.06,'#7a7a7a',.4)}
  {transom&&vh>0&&<>
  {/* The flat separator is backing construction inside the wall; decorative cornice is drawn separately below. */}

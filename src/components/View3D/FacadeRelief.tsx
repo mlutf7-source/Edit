@@ -37,8 +37,8 @@ export function FacadeRelief({paths,settings,height,floor,selected,onPick,onBloc
     for(const a of parts)emit(a.left,a.bottom,a.right-a.left,a.top-a.bottom,d,c);
    };
    const course=Math.max(.15,patch?.marbleCourse??settings.marbleCourse??.3),depth=Math.max(.01,patch?.marbleDepth??settings.marbleDepth??.04),cw=patch?.marbleCornerWidth??settings.marbleCornerWidth??.5;
-   if((patch?.wallMaterial??settings.wallMaterial)==='marble'){
-    const mode=patch?.marbleRelief??settings.marbleRelief;
+   const mode=patch?.marbleRelief??settings.marbleRelief;
+   if(mode&&mode!=='none'){
     for(let row=0;row<Math.min(100,Math.ceil(height/course));row++){
      const y=row*course+.008,h=course-.016;
      if(mode==='bands'&&row%2===0)panel(0,y,total,h,depth,reliefColor);

@@ -147,6 +147,9 @@ export const Window3D: React.FC<Props> = ({
   const midColumnStartY = transomTopY;
   const midColumnHeight = archBaseY - midColumnStartY;
   const glassW = W - FT * 2;
+  // A small hidden overlap under the aluminium frame prevents raster cracks
+  // between separately transformed frame and glazing meshes.
+  const glassSeal = 0.006;
   const archColumnStartY = archBaseY;
 
   // ✅ bendParams: يستخدم arcSpan للاتجاه (وليس anticlockwise)
@@ -239,6 +242,11 @@ export const Window3D: React.FC<Props> = ({
       const dx = cx - x, dy = cy - y, d = Math.hypot(dx, dy) || 1;
       return [x + dx * inset / d, y + dy * inset / d] as [number, number];
     });
+    const sealedGlassPoints = outerPoints.map(([x, y]) => {
+      const dx = cx - x, dy = cy - y, d = Math.hypot(dx, dy) || 1;
+      const glassInset = Math.max(0, inset - glassSeal);
+      return [x + dx * glassInset / d, y + dy * glassInset / d] as [number, number];
+    });
     const makePath = (points: [number, number][], reverse = false) => {
       const list = reverse ? [...points].reverse() : points;
       const path = new THREE.Path();
@@ -253,14 +261,14 @@ export const Window3D: React.FC<Props> = ({
     frameShape.closePath();
     frameShape.holes.push(makePath(innerPoints, true));
     const glassShape = new THREE.Shape();
-    glassShape.moveTo(innerPoints[0][0], innerPoints[0][1]);
-    for (let i = 1; i < innerPoints.length; i++) glassShape.lineTo(innerPoints[i][0], innerPoints[i][1]);
+    glassShape.moveTo(sealedGlassPoints[0][0], sealedGlassPoints[0][1]);
+    for (let i = 1; i < sealedGlassPoints.length; i++) glassShape.lineTo(sealedGlassPoints[i][0], sealedGlassPoints[i][1]);
     glassShape.closePath();
     const fillShape = new THREE.Shape();
     fillShape.moveTo(-W/2, 0); fillShape.lineTo(W/2, 0); fillShape.lineTo(W/2, H); fillShape.lineTo(-W/2, H); fillShape.closePath();
     fillShape.holes.push(makePath(innerPoints, true));
     return { frame: new THREE.ShapeGeometry(frameShape), glass: new THREE.ShapeGeometry(glassShape), backfill: new THREE.ExtrudeGeometry(fillShape,{depth:wall.thickness,bevelEnabled:false}) };
-  }, [style, geo, W, H, FT, wall.thickness]);
+  }, [style, geo, W, H, FT, wall.thickness, glassSeal]);
 
   if (specialGeometries) {
     return (
@@ -273,7 +281,7 @@ export const Window3D: React.FC<Props> = ({
           <OwnedGeometry geometry={specialGeometries.frame} />
           <meshStandardMaterial color={frameColor} metalness={0.5} roughness={0.3} side={THREE.DoubleSide} clippingPlanes={clippingPlanes} />
         </mesh>
-        <mesh position={[0, sillHeight, -sign * 0.012]}>
+        <mesh position={[0, sillHeight, -sign * 0.004]}>
           <OwnedGeometry geometry={specialGeometries.glass} />
           <meshPhysicalMaterial color={glassColor} transparent opacity={glassOpacity} roughness={glassRoughness} metalness={glassReflection} side={THREE.DoubleSide} depthWrite={false} clippingPlanes={clippingPlanes} emissive={interiorLightColor} emissiveIntensity={interiorGlow} />
         </mesh>
@@ -348,7 +356,7 @@ export const Window3D: React.FC<Props> = ({
       )}
       {/* ✅ الزجاج السفلي — polygonOffset لمنع الوميض (z-fighting) مع الإطار */}
       <mesh position={meshPos(0, lowerGlassBottomY + lowerGlassH / 2, 0.001)}>
-        <OwnedGeometry geometry={makeBox(glassW, lowerGlassH, 0.01, 0, lowerGlassBottomY + lowerGlassH / 2, 0.001)} />
+        <OwnedGeometry geometry={makeBox(glassW + glassSeal * 2, lowerGlassH + glassSeal * 2, 0.01, 0, lowerGlassBottomY + lowerGlassH / 2, 0.001)} />
         <meshStandardMaterial
           color={glassColor}
           transparent
@@ -368,7 +376,7 @@ export const Window3D: React.FC<Props> = ({
       {/* ✅ الزجاج الأوسط — polygonOffset لمنع الوميض */}
       {style === 'arch' && midGlassH > 0 && (
         <mesh position={meshPos(0, midGlassBottomY + midGlassH / 2, 0.002)}>
-          <OwnedGeometry geometry={makeBox(glassW, midGlassH, 0.01, 0, midGlassBottomY + midGlassH / 2, 0.002)} />
+          <OwnedGeometry geometry={makeBox(glassW + glassSeal * 2, midGlassH + glassSeal * 2, 0.01, 0, midGlassBottomY + midGlassH / 2, 0.002)} />
           <meshStandardMaterial
             color={glassColor}
             transparent
@@ -389,7 +397,7 @@ export const Window3D: React.FC<Props> = ({
       {/* ✅ الزجاج المقوس — polygonOffset لمنع الوميض */}
       {style === 'arch' && (
         <mesh position={[0, 0, 0]}>
-          <OwnedGeometry geometry={makeCircle(archRadiusH - FT, 48, 0, Math.PI, archBaseY, 0.002)} />
+          <OwnedGeometry geometry={makeCircle(archRadiusH - FT + glassSeal, 48, 0, Math.PI, archBaseY, 0.002)} />
           <meshStandardMaterial
             color={glassColor}
             transparent
