@@ -5,7 +5,7 @@ import type { Wall, Window as WindowType, Point } from '../../core/types';
 import { useSectionPlanes } from './SectionContext';
 import { getCurvedWallGeometry, type CurvedWallGeometry } from '../../core/curvedWallGeometry';
 import type { WindowStyleType } from './view3dTypes';
-import { getStraightWallExteriorOffset, getWallInteriorSign } from './wallExterior';
+import { getWallInteriorSign } from './wallExterior';
 
 interface Props {
   wall: Wall;
@@ -50,7 +50,6 @@ function OwnedGeometry({geometry}:{geometry:THREE.BufferGeometry}) {
 }
 const ARCH_STRETCH = 0.35;
 const TRANSOM_DROP = 0.12;
-const ARCH_SEGMENTS = 48;
 
 /**
  * ✅ تحويل دقيق: نسبة الوتر (0..1) → زاوية على القوس
@@ -95,7 +94,6 @@ export const Window3D: React.FC<Props> = ({
   const nx = -uy;
   const ny = ux;
   const sign = getWallInteriorSign(wall);
-  const halfTh = wall.thickness / 2;
 
   const openingStart = getOpeningStart(win, wall);
   const midDist = openingStart + win.width / 2;
@@ -171,6 +169,59 @@ export const Window3D: React.FC<Props> = ({
     };
   }, [geo, midDist, len]);
 
+  // Build the arched aluminium as one continuous ring. The inner edge uses
+  // the exact same ellipse as the glazing so the glass seats under the frame
+  // instead of leaving a segmented or uneven gap at the crown.
+  const archFrameGeometry = React.useMemo(() => {
+    if (style !== 'arch') return null;
+    const outerRX = archRadiusH;
+    const outerRY = archRadiusV;
+    const innerRX = Math.max(0.01, archRadiusH - FT + glassSeal);
+    const innerRY = Math.max(0.01, archRadiusV - FT + glassSeal);
+    const shape = new THREE.Shape();
+    shape.moveTo(-outerRX, archBaseY);
+    for (let i = 0; i <= 96; i++) {
+      const t = Math.PI - Math.PI * i / 96;
+      shape.lineTo(outerRX * Math.cos(t), archBaseY + outerRY * Math.sin(t));
+    }
+    shape.lineTo(innerRX, archBaseY);
+    for (let i = 0; i <= 96; i++) {
+      const t = Math.PI * i / 96;
+      shape.lineTo(innerRX * Math.cos(t), archBaseY + innerRY * Math.sin(t));
+    }
+    shape.closePath();
+    const geometry = new THREE.ExtrudeGeometry(shape, {
+      depth: FD,
+      bevelEnabled: false,
+      curveSegments: 96,
+    });
+    geometry.translate(0, 0, interiorLocalSign > 0 ? 0 : -FD);
+    if (bendParams) {
+      const positions = geometry.attributes.position;
+      for (let i = 0; i < positions.count; i++) {
+        const x = positions.getX(i);
+        const y = positions.getY(i);
+        const z = positions.getZ(i);
+        const angle = bendParams.arcAngleCenter + x * bendParams.anglePerUnit;
+        const radius = bendParams.radius + z;
+        positions.setXYZ(i, Math.cos(angle) * radius, y, Math.sin(angle) * radius);
+      }
+      positions.needsUpdate = true;
+      if (bendParams.anglePerUnit > 0 && geometry.index) {
+        const index = geometry.index;
+        for (let i = 0; i < index.count; i += 3) {
+          const second = index.getX(i + 1);
+          index.setX(i + 1, index.getX(i + 2));
+          index.setX(i + 2, second);
+        }
+        index.needsUpdate = true;
+      }
+    }
+    geometry.computeVertexNormals();
+    geometry.computeBoundingSphere();
+    return geometry;
+  }, [style, archRadiusH, archRadiusV, archBaseY, FT, FD, glassSeal, interiorLocalSign, bendParams]);
+
   const makeBox = (w: number, h: number, d: number, px: number, py: number, pz: number, rotZ = 0) => {
     // ✅ رفع min segments إلى 2 لضمان أن العناصر الصغيرة (أعمدة الدرابزين) تنحني بسلاسة
     const segments = bendParams ? Math.max(2, Math.min(128, Math.ceil(w / 0.02))) : 1;
@@ -229,7 +280,7 @@ export const Window3D: React.FC<Props> = ({
     pieces.forEach(g=>g.dispose());
     if(merged) merged.computeBoundingSphere();
     return merged;
-  },[grille,glassW,lowerGlassH,lowerGlassBottomY,halfTh,FD,bendParams,wall]);
+  },[grille,glassW,lowerGlassH,lowerGlassBottomY,FD,bendParams,wall]);
   React.useEffect(()=>()=>grilleGeometry?.dispose(),[grilleGeometry]);
 
   const specialGeometries = React.useMemo(() => {
@@ -297,9 +348,9 @@ export const Window3D: React.FC<Props> = ({
     );
   }
 
-  const makeCircle = (radius: number, segments: number, thetaStart: number, thetaLength: number, py: number, pz: number) => {
+  const makeCircle = (radius: number, segments: number, thetaStart: number, thetaLength: number, py: number, pz: number, stretchY = ARCH_STRETCH) => {
     const geoCircle = new THREE.CircleGeometry(radius, segments, thetaStart, thetaLength);
-    geoCircle.scale(1, ARCH_STRETCH, 1);
+    geoCircle.scale(1, stretchY, 1);
     geoCircle.translate(0, py, pz);
     if (bendParams) {
       const pos = geoCircle.attributes.position;
@@ -337,21 +388,12 @@ export const Window3D: React.FC<Props> = ({
           <meshStandardMaterial color={frameColor} metalness={0.55} roughness={0.32} clippingPlanes={clippingPlanes} />
         </mesh>
       )}
-      {style === 'arch' && Array.from({ length: ARCH_SEGMENTS }).map((_, i) => {
-        const t = ((i + 0.5) / ARCH_SEGMENTS) * Math.PI;
-        const xMid = (archRadiusH - FT / 2) * Math.cos(t);
-        const yMid = (archRadiusV - FT / 2) * Math.sin(t);
-        const dxT = -archRadiusH * Math.sin(t);
-        const dyT = archRadiusV * Math.cos(t);
-        const tangentAngle = Math.atan2(dyT, dxT);
-        const segLen = (Math.PI * (archRadiusH + archRadiusV) / 2) * 1.3 / ARCH_SEGMENTS;
-        return (
-          <mesh key={`frame-seg-${i}`} position={meshPos(xMid, archBaseY + yMid, 0)}>
-            <OwnedGeometry geometry={makeBox(segLen, FT, FD, xMid, archBaseY + yMid, frameCenterZ, tangentAngle)} />
-            <meshStandardMaterial color={frameColor} metalness={0.55} roughness={0.32} clippingPlanes={clippingPlanes} />
-          </mesh>
-        );
-      })}
+      {style === 'arch' && archFrameGeometry && (
+        <mesh>
+          <OwnedGeometry geometry={archFrameGeometry} />
+          <meshStandardMaterial color={frameColor} metalness={0.55} roughness={0.32} clippingPlanes={clippingPlanes} side={THREE.DoubleSide} />
+        </mesh>
+      )}
       {style === 'arch' && (
         <mesh position={meshPos(0, transomCenterY, 0)}>
           <OwnedGeometry geometry={makeBox(W - FT * 2, TRANSOM_HEIGHT, FD, 0, transomCenterY, frameCenterZ)} />
@@ -401,7 +443,7 @@ export const Window3D: React.FC<Props> = ({
       {/* ✅ الزجاج المقوس — polygonOffset لمنع الوميض */}
       {style === 'arch' && (
         <mesh position={[0, 0, 0]}>
-          <OwnedGeometry geometry={makeCircle(archRadiusH - FT + glassSeal, 48, 0, Math.PI, archBaseY, glassCenterZ)} />
+          <OwnedGeometry geometry={makeCircle(archRadiusH - FT + glassSeal, 96, 0, Math.PI, archBaseY, glassCenterZ, (archRadiusV - FT + glassSeal) / (archRadiusH - FT + glassSeal))} />
           <meshStandardMaterial
             color={glassColor}
             transparent
