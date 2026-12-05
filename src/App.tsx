@@ -7,21 +7,26 @@ import { TopToolbar } from './components/Toolbar/TopToolbar';
 import {StudioIcon} from './components/Toolbar/StudioIcon';
 import { QuantitiesPanel } from './components/Calculator/QuantitiesPanel';
 import { exportToPDF } from './core/pdfExport';
-// ✅ تم تعليق استيرادات Capacitor مؤقتاً لكي يعمل التطبيق في المتصفح
-// import { App as CapApp } from '@capacitor/app';
-// import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
-// import { Share } from '@capacitor/share';
+// 🔧 [تعديل مطلوب] إزالة mocks الخاصة بـ Capacitor لتفعيل زر الرجوع الحقيقي في الهاتف
+// (كانت Capacitor معطّلة سابقًا لكي يعمل التطبيق في المتصفح — الآن نستخدم dynamic imports)
 import './App.css';
 import { StairSettingsDialog } from './components/Stair/StairSettingsDialog';
 import { RoundedCornerDialog } from './components/Canvas/RoundedCornerDialog';
 import { View3DPanel } from './components/View3D/View3DPanel';
-// ✅ بدائل وهمية (Mock) لمنع انهيار التطبيق في المتصفح
-const CapApp = { addListener: async (_event: string, _callback: () => void | Promise<void>) => ({ remove: async () => {} }), exitApp: async () => {} };
-const Filesystem = { writeFile: async (_options: { path: string; data: string; directory: string; encoding: string }) => ({ uri: '' }) };
-const Directory = { Cache: 'CACHE' };
-const Encoding = { UTF8: 'utf8' };
-const Share = { share: async (_options: { title: string; text: string; url: string; dialogTitle: string }) => {} };
+
 const handleError = (msg: string) => studioNotify(msg);
+
+// 🔧 [تعديل مطلوب] دالة خروج آمنة تعمل في المتصفح والهاتف
+const exitAppSafely = async () => {
+  try {
+    const { Capacitor } = await import('@capacitor/core');
+    if (!Capacitor.isNativePlatform()) return;
+    const { App: CapApp } = await import('@capacitor/app');
+    await CapApp.exitApp();
+  } catch (e) {
+    console.warn('[ExitApp] failed:', e);
+  }
+};
 
 export default function App() {
   const state = useAppState();
@@ -166,113 +171,127 @@ export default function App() {
       return false;
     }
   };
-
   const save = async (): Promise<boolean> => {
-    const name = await askNameAsync('أدخل اسم المشروع:',
-      state.currentProjectName || state.projectManager.getNextProjectName());
-    return name ? saveLocally(name) : false;
-  };
+  const name = await askNameAsync('أدخل اسم المشروع:',
+    state.currentProjectName || state.projectManager.getNextProjectName());
+  return name ? saveLocally(name) : false;
+};
 
-  const handleSaveClick = async () => {
-    const saved = await save();
-    if (saved) studioNotify('تم الحفظ بنجاح!');
-    setIsSidebarOpen(false);
-  };
+const handleSaveClick = async () => {
+  const saved = await save();
+  if (saved) studioNotify('تم الحفظ بنجاح!');
+  setIsSidebarOpen(false);
+};
 
-  useEffect(() => {
-    let listenerHandle: { remove: () => Promise<void> } | null = null;
-    const setup = async () => {
-      try {
-        listenerHandle = await CapApp.addListener('backButton', async () => {
-          if (isSidebarOpen) { setIsSidebarOpen(false); return; }
-          if (state.isDirty) {
-            setExitProjectName(state.currentProjectName || state.projectManager.getNextProjectName());
-            setExitPromptVisible(true);
-          } else {
-            await CapApp.exitApp();
-          }
-        });
-      } catch (e) {
-        console.log("Capacitor not available in web");
-      }
-    };
-    setup();
-    return () => {
-      if (listenerHandle) listenerHandle.remove();
-    };
-  }, [isSidebarOpen, state.isDirty]);
+// 🔧 [تعديل مطلوب] مستمع زر الرجوع — يستخدم Capacitor الحقيقي عبر dynamic import
+// ويستخدم ref لتفادي إعادة تسجيل المستمع عند تغيّر الحالة
+const backHandlerRef = useRef<() => void>(() => {});
+backHandlerRef.current = () => {
+  if (isSidebarOpen) { setIsSidebarOpen(false); return; }
+  if (state.isDirty) {
+    setExitProjectName(state.currentProjectName || state.projectManager.getNextProjectName());
+    setExitPromptVisible(true);
+  } else {
+    void exitAppSafely();
+  }
+};
 
-  const handleExitWithSave = async () => {
-    if (!saveLocally(exitProjectName)) return;
-    setExitPromptVisible(false);
-    await CapApp.exitApp();
-  };
+useEffect(() => {
+  let unregister: (() => void) | null = null;
+  let cancelled = false;
 
-  const handleExitWithoutSave = async () => {
-    setExitPromptVisible(false);
-    await CapApp.exitApp();
-  };
-
-  const handleCancelExit = () => {
-    setExitPromptVisible(false);
-  };
-
-  const load = async (id: string) => {
-    if (state.isDirty) {
-      const proceed = await askConfirm('فتح مشروع', 'توجد تعديلات غير محفوظة. هل تريد حفظها قبل فتح المشروع؟');
-      if (!proceed) return;
-      const name = await askName('حفظ التعديلات', state.currentProjectName || 'مشروع جديد');
-      if (!name?.trim()) return;
-      state.handleSaveProject(name.trim());
+  void (async () => {
+    try {
+      const { Capacitor } = await import('@capacitor/core');
+      if (!Capacitor.isNativePlatform()) return;
+      const { App: CapApp } = await import('@capacitor/app');
+      if (cancelled) return;
+      const handle = await CapApp.addListener('backButton', () => {
+        backHandlerRef.current();
+      });
+      unregister = () => { void handle.remove(); };
+    } catch (e) {
+      console.warn('[BackButton] Capacitor not available:', e);
     }
-    state.handleLoadProject(id);
-    state.setAllLayersLocked(true);
+  })();
+
+  return () => {
+    cancelled = true;
+    unregister?.();
+  };
+}, []);
+
+const handleExitWithSave = async () => {
+  if (!saveLocally(exitProjectName)) return;
+  setExitPromptVisible(false);
+  // 🔧 [تعديل مطلوب] مهلة قصيرة لضمان اكتمال كتابة ملف المشروع في الهاتف قبل الخروج
+  await new Promise(r => setTimeout(r, 300));
+  await exitAppSafely();
+};
+
+const handleExitWithoutSave = async () => {
+  setExitPromptVisible(false);
+  await exitAppSafely();
+};
+
+const handleCancelExit = () => {
+  setExitPromptVisible(false);
+};
+
+const load = async (id: string) => {
+  if (state.isDirty) {
+    const proceed = await askConfirm('فتح مشروع', 'توجد تعديلات غير محفوظة. هل تريد حفظها قبل فتح المشروع؟');
+    if (!proceed) return;
+    const name = await askName('حفظ التعديلات', state.currentProjectName || 'مشروع جديد');
+    if (!name?.trim()) return;
+    state.handleSaveProject(name.trim());
+  }
+  state.handleLoadProject(id);
+  state.setAllLayersLocked(true);
+  setIsSidebarOpen(false);
+  requestFit();
+};
+
+const del = async (id: string) => {
+  if (await askConfirm('حذف المشروع', 'هل تريد حذف المشروع المحدد نهائياً؟', true)) {
+    state.handleDeleteProject(id);
     setIsSidebarOpen(false);
-    requestFit();
-  };
+  }
+};
 
-  const del = async (id: string) => {
-    if (await askConfirm('حذف المشروع', 'هل تريد حذف المشروع المحدد نهائياً؟', true)) {
-      state.handleDeleteProject(id);
-      setIsSidebarOpen(false);
-    }
-  };
+const newProject = async () => {
+  if (state.isDirty) {
+    const proceed = await askConfirm('مشروع جديد', 'توجد تعديلات غير محفوظة. هل تريد حفظها قبل إنشاء مشروع جديد؟');
+    if (!proceed) return;
+    const name = await askName('حفظ التعديلات', state.currentProjectName || 'مشروع جديد');
+    if (!name?.trim()) return;
+    state.handleSaveProject(name.trim());
+  }
+  state.handleNewProject();
+  setIsSidebarOpen(false);
+  requestFit();
+};
 
-  const newProject = async () => {
-    if (state.isDirty) {
-      const proceed = await askConfirm('مشروع جديد', 'توجد تعديلات غير محفوظة. هل تريد حفظها قبل إنشاء مشروع جديد؟');
-      if (!proceed) return;
-      const name = await askName('حفظ التعديلات', state.currentProjectName || 'مشروع جديد');
-      if (!name?.trim()) return;
-      state.handleSaveProject(name.trim());
-    }
-    state.handleNewProject();
-    setIsSidebarOpen(false);
-    requestFit();
-  };
+const toggleClip = () => {
+  state.setClipFrame(state.clipFrame ? null : {
+    id: 'clip-main',
+    x: state.walls[0] ? (state.walls[0].start.x + state.walls[0].end.x) / 2 : 5,
+    y: state.walls[0] ? (state.walls[0].start.y + state.walls[0].end.y) / 2 : 5,
+    width: 6,
+    height: 6 * 1.414,
+    rotation: 0,
+  });
+  setIsSidebarOpen(false);
+};
 
-  const toggleClip = () => {
-    state.setClipFrame(state.clipFrame ? null : {
-      id: 'clip-main',
-      x: state.walls[0] ? (state.walls[0].start.x + state.walls[0].end.x) / 2 : 5,
-      y: state.walls[0] ? (state.walls[0].start.y + state.walls[0].end.y) / 2 : 5,
-      width: 6,
-      height: 6 * 1.414,
-      rotation: 0,
-    });
-    setIsSidebarOpen(false);
-  };
-
-  const pdf = async () => {
-    if (!state.clipFrame) return handleError('يرجى تفعيل الكليشة أولاً');
-    const stage = document.querySelector('[data-floor-plan-stage="true"]') as HTMLElement;
-    if (!stage) return handleError('تعذر العثور على منطقة الرسم');
-    await exportToPDF(stage, state.clipFrame, state.view);
-    setIsSidebarOpen(false);
-  };
-
- 
-const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+const pdf = async () => {
+  if (!state.clipFrame) return handleError('يرجى تفعيل الكليشة أولاً');
+  const stage = document.querySelector('[data-floor-plan-stage="true"]') as HTMLElement;
+  if (!stage) return handleError('تعذر العثور على منطقة الرسم');
+  await exportToPDF(stage, state.clipFrame, state.view);
+  setIsSidebarOpen(false);
+};
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
   const input = e.currentTarget;
   const file = input.files?.[0];
 
@@ -688,9 +707,7 @@ const sidebar = isSidebarOpen && (
     </section>
   </div>
 );
-
-
-  return (
+    return (
     <div className="app edit-studio-app" style={{height:'100dvh',overflow:'hidden',display:'flex',flexDirection:'column',minWidth:0,position:'relative'}}>
 
       <header className="header edit-studio-app-header" dir="ltr">
@@ -1121,4 +1138,4 @@ const btnStyles = {
     cursor: 'pointer',
     fontSize: 14,
   },
-};
+};  
