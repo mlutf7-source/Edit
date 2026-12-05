@@ -858,10 +858,40 @@ const handleLoadProject = useCallback((id: string) => {
                                                               } else {
                                                                 setView3dSettings({ ...LEGACY_VIEW3D_SETTINGS });
                                                                 }                              
-                                                                                              savedSnapshotRef.current = JSON.stringify(data);
-                                                                                                  setIsDirty(false);
-                                                                                                      const project = projectManager.projects.find(p => p.id === id);
-                                                                                                          if (project) setCurrentProjectName(project.name);
+                                                                                              // ⏳ انتظر حتى يستقر React على الحالة الجديدة
+isRestoringRef.current = true;
+
+requestAnimationFrame(() => {
+  const loadedSnapshot: Snapshot = {
+    dimensionFontSize: data.dimensionFontSize ?? 40,
+    globalTextSize: data.globalTextSize ?? data.texts?.[0]?.fontSize ?? 0.5,
+    globalFontFamily: data.globalFontFamily ?? data.texts?.[0]?.fontFamily ?? '"Traditional Arabic", "Noto Naskh Arabic", serif',
+    walls: loadedWalls,
+    roundedCorners: (data as any).roundedCorners ?? [],
+    columns: data.columns || [],
+    windows: data.windows || [],
+    doors: data.doors || [],
+    openings: (data as any).openings || [],
+    dimensions: data.dimensions || [],
+    regions: data.regions || [],
+    texts: data.texts || [],
+    stairs: data.stairs || [],
+    northArrows: data.northArrows || [],
+    axes: (data as any).axes || [],
+    stairElements: (data as any).stairElements || [],
+    planImage: null,
+    clipFrame: (data as any).clipFrame ?? null,
+  };
+  currentSnapshotRef.current = loadedSnapshot;
+  savedSnapshotRef.current = JSON.stringify(loadedSnapshot);
+  setHistory([]);
+  setFuture([]);
+  setIsDirty(false);
+  isRestoringRef.current = false;
+
+  const project = projectManager.projects.find(p => p.id === id);
+  if (project) setCurrentProjectName(project.name);
+});
                                                                                                             }
                                                                                                             }, [elements, regionsManager, textManager, stairManager, projectManager]);
                                                                                                             const handleDeleteProject = useCallback((id: string) => { projectManager.deleteProject(id); setCurrentProjectName(''); }, [projectManager]);
