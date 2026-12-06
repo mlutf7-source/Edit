@@ -863,7 +863,7 @@ if (drawing.isDrawing && drawing.tempEnd) {
     if (!movingPt) return null;
     let best: { pt: Point; dist: number } | null = null;
     for (const w of filteredWalls) {
-      if (w.kind && w.kind !== 'wall') continue;
+      
       if (w.id === sel.id) continue; // تخطّي الجدار نفسه
       for (const ep of [w.start, w.end]) {
         const d = Math.hypot(movingPt.x - ep.x, movingPt.y - ep.y);
