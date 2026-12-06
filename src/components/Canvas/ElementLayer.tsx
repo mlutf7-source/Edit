@@ -4,7 +4,7 @@ import { worldToScreen, PX_PER_METER, getAngle, distance } from '../../core/geom
 import { getCurvedWallGeometry } from '../../core/curvedWallGeometry';
 import type { ColorTheme } from '../../core/colorTheme';
 import { getCurvedElementGeometry } from '../../core/curvedElementGeometry';
-
+const SHOW_OPENING_BORDERS = false;
 interface Props {
   columns: Column[];
   windows: Window[];
@@ -203,17 +203,20 @@ doors.forEach(hideWallEdgesAtElement);
     });
 
     // ─── الفتحات ───
-    openings.forEach(op => {
-      const wall = walls.find(w => w.id === op.wallId);
-      if (!wall) return;
+openings.forEach(op => {
+  const wall = walls.find(w => w.id === op.wallId);
+  if (!wall) return;
 
-      const isSelected = selectedElement?.id === op.id && selectedElement?.type === 'opening';
-      const geo = getCurvedWallGeometry(wall);
+  const isSelected = selectedElement?.id === op.id && selectedElement?.type === 'opening';
+  const geo = getCurvedWallGeometry(wall);
 
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = isSelected ? theme.selection : theme.wallBorder;
-      ctx.lineWidth = isSelected ? Math.max(1.5, 1 * view.zoom * scale) : Math.max(0.5, 1 * view.zoom * scale);
-      ctx.setLineDash([4, 4]);
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = isSelected ? theme.selection : theme.wallBorder;
+  ctx.lineWidth = isSelected ? Math.max(1.5, 1 * view.zoom * scale) : Math.max(0.5, 1 * view.zoom * scale);
+  ctx.setLineDash([4, 4]);
+
+  // ✅ تحديد ما إذا كان يجب رسم الحدود
+  const shouldStroke = isSelected || SHOW_OPENING_BORDERS;
 
       if (geo) {
         const elementGeo = getCurvedElementGeometry(wall, op)!;
@@ -239,14 +242,14 @@ const screenCenter = worldToScreen(
         const pxInner = innerR * PX_PER_METER * view.zoom;
         const pxOuter = outerR * PX_PER_METER * view.zoom;
 
-        ctx.beginPath();
-        ctx.arc(screenCenter.x, screenCenter.y, pxOuter, a1, a2, geo.anticlockwise);
-        ctx.arc(screenCenter.x, screenCenter.y, pxInner, a2, a1, !geo.anticlockwise);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      } else {
-        const wallAngle = getAngle(wall.start, wall.end);
+          ctx.beginPath();
+  ctx.arc(screenCenter.x, screenCenter.y, pxOuter, a1, a2, geo.anticlockwise);
+  ctx.arc(screenCenter.x, screenCenter.y, pxInner, a2, a1, !geo.anticlockwise);
+  ctx.closePath();
+  ctx.fill();
+  if (shouldStroke) ctx.stroke();  // ✅ الحدود فقط عند التحديد
+} else {
+  const wallAngle = getAngle(wall.start, wall.end);
         const normal = { x: -Math.sin(wallAngle), y: Math.cos(wallAngle) };
         const halfThick = (op.thickness || wall.thickness) / 2;
         const halfWallTh = wall.thickness / 2;
@@ -277,17 +280,17 @@ const screenCenter = worldToScreen(
         ];
         const screenCorners = corners.map(c => worldToScreen(c.x, c.y, width, height, view.zoom, view.offsetX, view.offsetY));
 
-        ctx.beginPath();
-        ctx.moveTo(screenCorners[0].x, screenCorners[0].y);
-        ctx.lineTo(screenCorners[1].x, screenCorners[1].y);
-        ctx.lineTo(screenCorners[2].x, screenCorners[2].y);
-        ctx.lineTo(screenCorners[3].x, screenCorners[3].y);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      }
-      ctx.setLineDash([]);
-    });
+            ctx.beginPath();
+    ctx.moveTo(screenCorners[0].x, screenCorners[0].y);
+    ctx.lineTo(screenCorners[1].x, screenCorners[1].y);
+    ctx.lineTo(screenCorners[2].x, screenCorners[2].y);
+    ctx.lineTo(screenCorners[3].x, screenCorners[3].y);
+    ctx.closePath();
+    ctx.fill();
+    if (shouldStroke) ctx.stroke();  // ✅ الحدود فقط عند التحديد
+  }
+  ctx.setLineDash([]);
+});
 
     // ─── النوافذ ───
     windows.forEach(win => {
