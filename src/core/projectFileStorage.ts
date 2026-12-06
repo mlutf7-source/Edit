@@ -2,9 +2,16 @@
 import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 
-// ✅ مسار مرئي دائمًا في Documents الرئيسي
 const PROJECTS_FOLDER = 'FinalplanProjects';
-const BASE_DIRECTORY = Directory.ExternalStorage;
+
+// دالة مساعدة: هل التطبيق يعمل على هاتف (Native)؟
+function isNativePlatform(): boolean {
+  try {
+    return Capacitor.isNativePlatform();
+  } catch {
+    return false;
+  }
+}
 
 export interface StoredProject {
   id: string;
@@ -14,31 +21,35 @@ export interface StoredProject {
   data: unknown;
 }
 
-function isNative(): boolean {
-  try { return Capacitor.isNativePlatform(); } catch { return false; }
+// دالة داخلية لتحديد المجلد المناسب حسب البيئة
+function getBaseDirectory(): Directory {
+  if (isNativePlatform()) {
+    // على الهاتف: نستخدم ExternalStorage (يتطلب إذن MANAGE_EXTERNAL_STORAGE)
+    return Directory.ExternalStorage;
+  } else {
+    // في المتصفح: نستخدم Documents (يعتمد على IndexedDB)
+    return Directory.Documents;
+  }
 }
 
-export function isNativePlatform(): boolean { return isNative(); }
-
 async function ensureFolder(): Promise<void> {
-  if (!isNative()) return;
+  if (!isNativePlatform()) return;
   try {
     await Filesystem.mkdir({
       path: PROJECTS_FOLDER,
-      directory: BASE_DIRECTORY,
+      directory: getBaseDirectory(),
       recursive: true,
     });
-  } catch { /* موجود */ }
+  } catch { /* المجلد موجود */ }
 }
 
 export async function saveProjectFile(project: StoredProject): Promise<void> {
-  if (!isNative()) return;
   try {
     await ensureFolder();
     await Filesystem.writeFile({
       path: `${PROJECTS_FOLDER}/project-${project.id}.json`,
       data: JSON.stringify(project),
-      directory: BASE_DIRECTORY,
+      directory: getBaseDirectory(),
       encoding: Encoding.UTF8,
       recursive: true,
     });
@@ -48,22 +59,20 @@ export async function saveProjectFile(project: StoredProject): Promise<void> {
 }
 
 export async function deleteProjectFile(id: string): Promise<void> {
-  if (!isNative()) return;
   try {
     await Filesystem.deleteFile({
       path: `${PROJECTS_FOLDER}/project-${id}.json`,
-      directory: BASE_DIRECTORY,
+      directory: getBaseDirectory(),
     });
   } catch { /* غير موجود */ }
 }
 
 export async function loadAllProjectFiles(): Promise<StoredProject[]> {
-  if (!isNative()) return [];
   try {
     await ensureFolder();
     const result = await Filesystem.readdir({
       path: PROJECTS_FOLDER,
-      directory: BASE_DIRECTORY,
+      directory: getBaseDirectory(),
     });
     const projects: StoredProject[] = [];
     for (const file of result.files) {
@@ -71,7 +80,7 @@ export async function loadAllProjectFiles(): Promise<StoredProject[]> {
       try {
         const read = await Filesystem.readFile({
           path: `${PROJECTS_FOLDER}/${file.name}`,
-          directory: BASE_DIRECTORY,
+          directory: getBaseDirectory(),
           encoding: Encoding.UTF8,
         });
         if (typeof read.data === 'string') {
@@ -89,15 +98,25 @@ export async function loadAllProjectFiles(): Promise<StoredProject[]> {
 
 // ✅ قراءة ملف JSON من مسار محدد (يُستخدم في الاستيراد)
 export async function readProjectFileAtPath(relativePath: string): Promise<string | null> {
-  if (!isNative()) return null;
   try {
     const read = await Filesystem.readFile({
       path: relativePath,
-      directory: BASE_DIRECTORY,
+      directory: getBaseDirectory(),
       encoding: Encoding.UTF8,
     });
     return typeof read.data === 'string' ? read.data : null;
   } catch {
     return null;
+  }
+}
+
+// ✅ دالة لطلب أذونات التخزين على الهاتف (للإصدارات 10 وما دون)
+export async function requestStoragePermissions(): Promise<void> {
+  if (!isNativePlatform()) return;
+  try {
+    const permissions = await Filesystem.requestPermissions();
+    console.log('Storage permissions:', permissions);
+  } catch (e) {
+    console.warn('Failed to request permissions:', e);
   }
 }
