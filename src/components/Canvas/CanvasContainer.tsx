@@ -1087,11 +1087,12 @@ useEffect(() => {
       {loupeTarget && loupeWorldPt && loupeTempWall && (
         <div style={{ position: 'absolute', top: 4, left: 8, zIndex: 200, pointerEvents: 'none' }}>
           <DrawingLoupe
-            worldPt={loupeWorldPt}
-            walls={filteredWalls}
-            tempWall={loupeTempWall}
-            excludeWallId={edit.selectedWallId}
-          />
+  worldPt={loupeWorldPt}
+  walls={filteredWalls}
+  tempWall={loupeTempWall}
+  // ✅ استثناء الجدار المحدد فقط أثناء التعديل (ليس أثناء الرسم)
+  excludeWallId={edit.isEditing ? edit.selectedWallId : null}
+/>
         </div>
       )}
       {!props.frozen && edit.selectedWallId && edit.selectedWall && (
