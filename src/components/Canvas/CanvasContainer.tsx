@@ -826,26 +826,34 @@ React.useEffect(() => {
 const loupeTarget = React.useMemo(() => {
   const THRESHOLD = 1.0; // متر — المسافة التي تُظهر العدسة عند الاقتراب من جدار آخر
   // --- حالة الرسم ---
-  if (drawing.isDrawing && drawing.tempEnd) {
-    const t = drawing.tempEnd;
-    let best: { pt: Point; dist: number } | null = null;
-    for (const w of filteredWalls) {
-      if (w.kind && w.kind !== 'wall') continue;
-      for (const ep of [w.start, w.end]) {
-        const d = Math.hypot(t.x - ep.x, t.y - ep.y);
-        if (d < THRESHOLD && (!best || d < best.dist)) {
-          best = { pt: ep, dist: d };
-        }
-      }
-      // أيضاً: المسافة من خط الجدار نفسه (وليس فقط الأطراف)
-      const cp = closestPointOnSegment(t, w.start, w.end);
-      const dLine = Math.hypot(t.x - cp.x, t.y - cp.y);
-      if (dLine < THRESHOLD && (!best || dLine < best.dist)) {
-        best = { pt: cp, dist: dLine };
+if (drawing.isDrawing && drawing.tempEnd) {
+  const t = drawing.tempEnd;
+  // ✅ للخطوط المساعدة وحدود الأرض: اقبل جميع أنواع الجدران كأهداف
+  // ✅ للجدران العادية: اقبل الجدران العادية فقط (السلوك الحالي)
+  const isHelperOrBoundary =
+    props.drawingType === 'helper-line' ||
+    props.drawingType === 'land-boundary';
+
+  let best: { pt: Point; dist: number } | null = null;
+  for (const w of filteredWalls) {
+    // في وضع رسم الخطوط المساعدة/حدود الأرض: لا نستثني أي نوع
+    // في وضع رسم الجدران: نستثني كل ما ليس جداراً عادياً
+    if (!isHelperOrBoundary && w.kind && w.kind !== 'wall') continue;
+    for (const ep of [w.start, w.end]) {
+      const d = Math.hypot(t.x - ep.x, t.y - ep.y);
+      if (d < THRESHOLD && (!best || d < best.dist)) {
+        best = { pt: ep, dist: d };
       }
     }
-    return best;
+    // أيضاً: المسافة من خط الجدار نفسه (وليس فقط الأطراف)
+    const cp = closestPointOnSegment(t, w.start, w.end);
+    const dLine = Math.hypot(t.x - cp.x, t.y - cp.y);
+    if (dLine < THRESHOLD && (!best || dLine < best.dist)) {
+      best = { pt: cp, dist: dLine };
+    }
   }
+  return best;
+}
   // --- حالة تعديل جدار (سحب طرف أو تحريك) ---
   if (edit.isEditing && edit.editType !== 'none' && edit.selectedWall) {
     const sel = edit.selectedWall;
@@ -871,7 +879,7 @@ const loupeTarget = React.useMemo(() => {
     return best;
   }
   return null;
-}, [drawing.isDrawing, drawing.tempEnd, filteredWalls, edit.isEditing, edit.editType, edit.selectedWall]);
+}, [drawing.isDrawing, drawing.tempEnd, filteredWalls, edit.isEditing, edit.editType, edit.selectedWall, props.drawingType]);
 const loupeWorldPt = drawing.isDrawing
   ? drawing.tempEnd
   : (edit.isEditing && edit.selectedWall
