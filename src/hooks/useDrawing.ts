@@ -211,17 +211,18 @@ for (const w of wallSnapCandidates) {
 let start: Point;
 
 if (bestEndpoint) {
-  // التقط الطرف بدقة متناهية (0 سم إزاحة)
+  // ✅ الطرف (centerline) — للاستمرارية L-junction — لم يتغير
   start = { ...bestEndpoint };
 } else {
-  // ✅ 2. إذا لم يكن قريباً من طرف، نستخدم الالتقاط المعتاد (زوايا، حواف...)
-  const snap = findSnapToFace(pt, wallSnapCandidates, undefined, SNAP);
-  start = snap?.point ?? pt;
-  
-  // ✅ 3. إذا لم يلتقط أي شيء، نبحث عن أقرب حافة (طوله)
-  if (!snap) {
-    const edgePoint = findClosestPointOnWallEdges(pt, wallSnapCandidates, 0.25);
-    if (edgePoint) start = edgePoint;
+  // ✅ 1) الحافة أولاً — محسوبة مباشرة من wallRectangle بدقة 100% (بلا انزياح)
+  //     نستخدم 15 سم كهامش مريح للإصبع
+  const edgePoint = findClosestPointOnWallEdges(pt, wallSnapCandidates, 0.15);
+  if (edgePoint) {
+    start = edgePoint;
+  } else {
+    // ✅ 2) احتياطي: الالتصاق العام (منحنيات، زوايا، إلخ)
+    const snap = findSnapToFace(pt, wallSnapCandidates, undefined, SNAP);
+    start = snap?.point ?? pt;
   }
 }
 
