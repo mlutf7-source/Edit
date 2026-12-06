@@ -60,12 +60,12 @@ export const StudioDrawingRail: React.FC<Props> = p => {
       active: drawing('exterior'),
     },
     {
-      id: 'interior',
-      label: 'جدار داخلي',
-      icon: 'wall',
-      action: () => p.onStartDrawing('interior'),
-      active: drawing('interior'),
-    },
+  id: 'interior',
+  label: 'جدار داخلي',
+  icon: 'wall-interior',
+  action: () => p.onStartDrawing('interior'),
+  active: drawing('interior'),
+},
     {
       id: 'curved',
       label: 'جدار منحني',
