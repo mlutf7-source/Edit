@@ -68,7 +68,6 @@ function getSnapCandidatesForType(walls: Wall[], type: DrawingType): Wall[] {
 }
 
 function findPrevWall(walls: Wall[], currentType: DrawingType): Wall | null {
-function findPrevWall(walls: Wall[], currentType: DrawingType): Wall | null {
   const currentKind = getKind(currentType);
   for (let i = walls.length - 1; i >= 0; i--) {
     const w = walls[i];
