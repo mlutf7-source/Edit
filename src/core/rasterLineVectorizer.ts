@@ -101,44 +101,173 @@ function pathLength(path:number[],width:number):number {
   return length;
 }
 
-/** Removes isolated, repeated short strokes typical of hatch fills while retaining connected contours and roads. */
+/**
+ * ✅ كشف التهشير عبر التباعد المنتظم (Arithmetic Progression)
+ * - يعمل حتى لو التهشير ملامس للجدران (متصل)
+ * - يكتشف الخطوط المتوازية ذات التباعد المتساوي (نمط التهشير المعماري)
+ */
 function suppressHatchPaths(paths:number[][],width:number,height:number):number[][]{
-  const maxDimension=Math.max(width,height),shortLimit=maxDimension*.12,clusterRadius=Math.max(72,maxDimension*.1);
-  const endpointUse=new Map<number,number>();
-  for(const path of paths){
-    endpointUse.set(path[0],(endpointUse.get(path[0])??0)+1);
-    endpointUse.set(path[path.length-1],(endpointUse.get(path[path.length-1])??0)+1);
-  }
-  const metrics=paths.map(path=>{
-    const first=path[0],last=path[path.length-1];
-    let centerX=0,centerY=0;
-    for(const index of path){centerX+=index%width;centerY+=Math.floor(index/width);}
-    centerX/=path.length;centerY/=path.length;
+  const maxDimension=Math.max(width,height);
+  const ANGLE_BUCKET=Math.PI/18;   // 10 درجات
+  const MIN_HATCH_LINES=4;         // 4 خطوط متوازية على الأقل
+  const MIN_LEN_RATIO=0.02;        // 2% من البعد (خطوط قصيرة جداً قد تكون تفاصيل)
+  const MAX_LEN_RATIO=0.40;        // 40% (خطوط أطول = عناصر هيكلية)
+  const MIN_SPACING=2;
+  const MAX_SPACING=30;
+  const SPACING_TOL=0.35;          // 35% تفاوت في التباعد
+
+  const metrics = paths.map(path => {
+    const first=path[0], last=path[path.length-1];
+    const fx=first%width, fy=Math.floor(first/width);
+    const lx=last%width,  ly=Math.floor(last/width);
     const length=pathLength(path,width);
-    const connected=first===last||(endpointUse.get(first)??0)>1||(endpointUse.get(last)??0)>1;
-    return{path,length,angle:Math.atan2(Math.floor(last/width)-Math.floor(first/width),(last%width)-(first%width)),centerX,centerY,short:length<=shortLimit,connected};
+    const rawAngle=Math.atan2(ly-fy,lx-fx);
+    // تطبيع الزاوية إلى [0, π) — التهشير لا يفرّق بين الاتجاهين
+    const angle=((rawAngle%Math.PI)+Math.PI)%Math.PI;
+    const cx=(fx+lx)/2, cy=(fy+ly)/2;
+    // الإزاحة العمودية عن نقطة الأصل
+    const nx=-Math.sin(angle), ny=Math.cos(angle);
+    const perpOffset=cx*nx+cy*ny;
+    return { path, length, angle, cx, cy, perpOffset };
   });
-  const grid=new Map<string,typeof metrics>();
-  for(const metric of metrics){
-    if(!metric.short||metric.connected)continue;
-    const key=`${Math.floor(metric.centerX/clusterRadius)},${Math.floor(metric.centerY/clusterRadius)}`;
-    const bucket=grid.get(key)??[];bucket.push(metric);grid.set(key,bucket);
+
+  // فلترة أولية: فقط الخطوط بطول مناسب
+  const isPotentialHatch=(m:typeof metrics[0])=>{
+    const ratio=m.length/maxDimension;
+    return ratio>=MIN_LEN_RATIO && ratio<=MAX_LEN_RATIO;
+  };
+
+  // تجميع بحسب الزاوية
+  const angleGroups=new Map<number,typeof metrics>();
+  for(const m of metrics){
+    if(!isPotentialHatch(m))continue;
+    const key=Math.round(m.angle/ANGLE_BUCKET);
+    const arr=angleGroups.get(key)??[];
+    arr.push(m);
+    angleGroups.set(key,arr);
   }
-  return metrics.filter(candidate=>{
-    if(!candidate.short||candidate.connected)return true;
-    let repeated=0;
-    const cellX=Math.floor(candidate.centerX/clusterRadius),cellY=Math.floor(candidate.centerY/clusterRadius);
-    for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(const other of grid.get(`${cellX+dx},${cellY+dy}`)??[]){
-      if(other===candidate)continue;
-      const angleDifference=Math.abs(Math.atan2(Math.sin(2*(candidate.angle-other.angle)),Math.cos(2*(candidate.angle-other.angle)))/2);
-      if(angleDifference>.22)continue;
-      const lengthRatio=candidate.length?other.length/candidate.length:0;
-      if(lengthRatio<.45||lengthRatio>2.2)continue;
-      if(Math.hypot(candidate.centerX-other.centerX,candidate.centerY-other.centerY)>clusterRadius)continue;
-      if(++repeated>=6)return false;
+
+  const toRemove=new Set<typeof metrics[0]>();
+
+  for(const group of angleGroups.values()){
+    if(group.length<MIN_HATCH_LINES)continue;
+    // ترتيب حسب الإزاحة العمودية
+    group.sort((a,b)=>a.perpOffset-b.perpOffset);
+
+    // البحث عن متتاليات حسابية (تباعد منتظم)
+    for(let start=0;start<group.length-MIN_HATCH_LINES+1;start++){
+      const cluster:typeof group=[group[start]];
+      let lastOffset=group[start].perpOffset;
+      let lastSpacing:number|null=null;
+      let i=start+1;
+      while(i<group.length){
+        const spacing=group[i].perpOffset-lastOffset;
+        if(spacing<MIN_SPACING){ i++; continue; }
+        if(spacing>MAX_SPACING){ break; }
+
+        if(lastSpacing===null){
+          cluster.push(group[i]);
+          lastSpacing=spacing;
+          lastOffset=group[i].perpOffset;
+          i++;
+        }else if(Math.abs(spacing-lastSpacing)/lastSpacing<=SPACING_TOL){
+          cluster.push(group[i]);
+          lastOffset=group[i].perpOffset;
+          i++;
+        }else{
+          break;
+        }
+      }
+      if(cluster.length>=MIN_HATCH_LINES){
+        for(const m of cluster)toRemove.add(m);
+        start+=cluster.length-1;
+      }
     }
-    return true;
-  }).map(metric=>metric.path);
+  }
+
+  return metrics.filter(m=>!toRemove.has(m)).map(m=>m.path);
+}
+
+/**
+ * ✅ دمج المسارات المتوافقة (Collinear Merge)
+ * - يصلح مشكلة تقطيع الخط المستقيم عند تقاطعه مع آخر
+ * - يعمل بثلاث مراحل: نفس الاتجاه + مرور بنقطة مشتركة + تباعد صغير
+ */
+function mergeCollinearPaths(paths:Point[][],angleTol:number=0.08,gapTol:number=15):Point[][]{
+  if(paths.length<2)return paths;
+  const used=new Uint8Array(paths.length);
+  const result:Point[][]=[];
+
+  const pathDir=(p:Point[])=>{
+    const a=p[0], b=p[p.length-1];
+    const len=Math.hypot(b.x-a.x,b.y-a.y)||1;
+    return { dx:(b.x-a.x)/len, dy:(b.y-a.y)/len, angle:Math.atan2(b.y-a.y,b.x-a.x) };
+  };
+
+  const angleDiff=(a1:number,a2:number)=>{
+    const d=Math.abs(a1-a2);
+    return Math.min(d,Math.PI-d);
+  };
+
+  const farFromLine=(p:Point, a:Point, dir:{dx:number;dy:number}, tol:number)=>{
+    // المسافة العمودية للنقطة عن الخط المار بـ a باتجاه dir
+    const nx=-dir.dy, ny=dir.dx;
+    return Math.abs((p.x-a.x)*nx+(p.y-a.y)*ny)<=tol;
+  };
+
+  for(let i=0;i<paths.length;i++){
+    if(used[i])continue;
+    used[i]=1;
+    let merged=[...paths[i]];
+    let dir=pathDir(merged);
+    let changed=true;
+
+    while(changed){
+      changed=false;
+      for(let j=0;j<paths.length;j++){
+        if(used[j]||j===i)continue;
+        const other=paths[j];
+        if(other.length<2)continue;
+        const otherDir=pathDir(other);
+        // 1) نفس الاتجاه
+        if(angleDiff(dir.angle,otherDir.angle)>angleTol)continue;
+
+        const head=merged[0], tail=merged[merged.length-1];
+        const otherHead=other[0], otherTail=other[other.length-1];
+        const dHH=Math.hypot(head.x-otherHead.x,head.y-otherHead.y);
+        const dHT=Math.hypot(head.x-otherTail.x,head.y-otherTail.y);
+        const dTH=Math.hypot(tail.x-otherHead.x,tail.y-otherHead.y);
+        const dTT=Math.hypot(tail.x-otherTail.x,tail.y-otherTail.y);
+
+        const min=Math.min(dHH,dHT,dTH,dTT);
+        // 2) المسافة بين الأطراف صغيرة
+        if(min>gapTol)continue;
+
+        // 3) النقطة الأبعد للنقطة الأخرى على نفس الخط
+        const chooseOther = dTH===min||dTT===min;
+        const nearPt=chooseOther?otherHead:otherTail;
+        // 4) هل النقطة البعيدة تقع على استقامة واحدة؟
+        if(!farFromLine(nearPt,head,dir,Math.max(6,gapTol*0.6)))continue;
+
+        // دمج: مدّد merged من الطرف الأقرب في اتجاه المدد
+        if(dTH===min){ // tail ↔ otherHead
+          merged=[...merged,...other.slice(1)];
+        }else if(dTT===min){ // tail ↔ otherTail (اقلب)
+          merged=[...merged,...[...other].reverse().slice(1)];
+        }else if(dHH===min){ // head ↔ otherHead (اقلب وألحق في البداية)
+          merged=[...[...other].reverse().slice(0,-1),...merged];
+        }else{ // head ↔ otherTail
+          merged=[...other.slice(0,-1),...merged];
+        }
+
+        dir=pathDir(merged);
+        used[j]=1;
+        changed=true;
+      }
+    }
+    result.push(merged);
+  }
+  return result;
 }
 
 function simplify(points:Point[],epsilon:number):Point[]{
@@ -278,14 +407,21 @@ export async function extractRasterLinePaths(url:string,options:RasterLineExtrac
       const length=pathLength(path,width);
       if(length<Math.max(16,Math.max(width,height)*.014))continue;
       const points=path.map(index=>({x:(index%width)*sourceScaleX,y:Math.floor(index/width)*sourceScaleY}));
-      const simplified=simplify(points,Math.max(sourceScaleX,sourceScaleY)*1.8);
-      const straight=fitStraightPath(points,Math.max(sourceScaleX,sourceScaleY)*2.4);
+      // ✅ تقليل الانحراف: من 1.8 إلى 1.0، ومن 2.4 إلى 1.2
+      const simplified=simplify(points,Math.max(sourceScaleX,sourceScaleY)*1.0);
+      const straight=fitStraightPath(points,Math.max(sourceScaleX,sourceScaleY)*1.2);
       if(straight)output.push(straight);
       else if(simplified.length>=2)output.push(simplified);
       if(output.length>=4000)break;
     }
     if(output.length>=4000)break;
   }
+  // ✅ دمج الخطوط المتوافقة (يصلح مشكلة التقطيع)
+  const merged=mergeCollinearPaths(
+    output,
+    Math.max(sourceScaleX,sourceScaleY)*0.08,
+    Math.max(8,Math.max(sourceWidth,sourceHeight)*0.012)
+  );
   const endpointTolerance=Math.max(sourceWidth,sourceHeight)*.006;
-  return {sourceWidth,sourceHeight,paths:snapConnectedPathEndpoints(output,Math.max(4,endpointTolerance))};
-}
+  return {sourceWidth,sourceHeight,paths:snapConnectedPathEndpoints(merged,Math.max(4,endpointTolerance))};
+            }
