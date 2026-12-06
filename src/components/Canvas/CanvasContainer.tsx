@@ -9,6 +9,7 @@ import { StairProperties } from '../Properties/StairProperties';
 import { AxisProperties } from '../Properties/AxisProperties';
 import { useCanvasSetup } from '../../hooks/useCanvasSetup';
 import { useCanvasEvents } from '../../hooks/useCanvasEvents';
+import { getThickness } from '../../hooks/useDrawing';
 import { rebuildStairPolygon } from '../../core/stairGeometry';
 import { StairElementProperties } from '../Properties/StairElementProperties';
 import { RoundedCornerProperties } from '../Properties/RoundedCornerProperties';
@@ -897,7 +898,8 @@ const loupeTempWall: {
     ? {
         start: drawing.tempStart,
         end: drawing.tempEnd,
-        thickness: 0.3,
+        // ✅ السماكة الفعلية من نفس دالة useDrawing التي تحدد جدار الحفظ
+        thickness: props.drawingType ? getThickness(props.drawingType) : 0.3,
         normalSign: 1,
         curveRadius: drawing.curveRadius || undefined,
         curveSide: 1,
