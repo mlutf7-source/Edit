@@ -59,6 +59,15 @@ function findClosestPointOnWallEdges(pt: Point, walls: Wall[], maxDist: number):
   }
   return bestPoint;
 }
+// ✅ دالة جديدة: تحدد مرشّحي الالتصاق حسب نوع الرسم
+function getSnapCandidatesForType(walls: Wall[], type: DrawingType): Wall[] {
+  // ✅ جميع أنواع الرسم تلتصق بكل شيء (جدران + حدود + خطوط مساعدة + أسوار)
+  // ملاحظة: type تُستقبل للتوافق المستقبلي — لو أردت لاحقًا تمييز السلوك حسب النوع، عُدّلها هنا.
+  void type;
+  return walls;
+}
+
+function findPrevWall(walls: Wall[], currentType: DrawingType): Wall | null {
 function findPrevWall(walls: Wall[], currentType: DrawingType): Wall | null {
   const currentKind = getKind(currentType);
   for (let i = walls.length - 1; i >= 0; i--) {
@@ -180,7 +189,8 @@ export function useDrawing(
       setD(newState);
       return;
     }
-const wallSnapCandidates = walls.filter(w => !w.kind || w.kind === 'wall');
+// ✅ مرشحو الالتصاق حسب نوع الرسم الجاري
+const wallSnapCandidates = getSnapCandidatesForType(walls, type);
 
 // ✅ 1. أولوية قصوى: البحث المباشر عن أطراف الجدران (start/end)
 let bestEndpoint: Point | null = null;
@@ -245,9 +255,9 @@ const tol = (orthogonalMode && cur.type !== 'curved-wall') ? Math.PI / 4 : 0.1;
       end = pt;
     }
 
-    const wallSnapCandidates = walls.filter(w => !w.kind || w.kind === 'wall');
-    const faceSnap = findSnapToFace(end, wallSnapCandidates, undefined, SNAP);
-
+    // ✅ مرشحو الالتصاق حسب نوع الرسم الجاري (cur.type قد يكون null، نمرر '' كاحتياط)
+const wallSnapCandidates = getSnapCandidatesForType(walls, cur.type ?? null);
+const faceSnap = findSnapToFace(end, wallSnapCandidates, undefined, SNAP);
     if (faceSnap) {
       if (isAngleSnapped) {
         if (isHorizontal) end = { x: faceSnap.point.x, y: anchor.y };
