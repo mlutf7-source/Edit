@@ -7,16 +7,15 @@ import { TopToolbar } from './components/Toolbar/TopToolbar';
 import {StudioIcon} from './components/Toolbar/StudioIcon';
 import { QuantitiesPanel } from './components/Calculator/QuantitiesPanel';
 import { exportToPDF } from './core/pdfExport';
-// 🔧 [تعديل مطلوب] إزالة mocks الخاصة بـ Capacitor لتفعيل زر الرجوع الحقيقي في الهاتف
-// (كانت Capacitor معطّلة سابقًا لكي يعمل التطبيق في المتصفح — الآن نستخدم dynamic imports)
 import './App.css';
 import { StairSettingsDialog } from './components/Stair/StairSettingsDialog';
 import { RoundedCornerDialog } from './components/Canvas/RoundedCornerDialog';
 import { View3DPanel } from './components/View3D/View3DPanel';
+import { ProjectFolderPicker } from './components/Common/ProjectFolderPicker';
 
 const handleError = (msg: string) => studioNotify(msg);
 
-// 🔧 [تعديل مطلوب] دالة خروج آمنة تعمل في المتصفح والهاتف
+// 🔧 خروج آمن يعمل في المتصفح والهاتف
 const exitAppSafely = async () => {
   try {
     const { Capacitor } = await import('@capacitor/core');
@@ -38,6 +37,8 @@ export default function App() {
   const [showGrid, setShowGrid] = useState(true);
   const [exitPromptVisible, setExitPromptVisible] = useState(false);
   const [exitProjectName, setExitProjectName] = useState('');
+  // 🔧 اختيار ملف مشروع من داخل التطبيق
+  const [showProjectPicker, setShowProjectPicker] = useState(false);
   const [showView3D, setShowView3D] = useState(false);
   const canvasRef = useRef<HTMLDivElement>(null);
   const headerActionsRef = useRef<HTMLElement>(null);
@@ -97,6 +98,43 @@ export default function App() {
     return () => window.removeEventListener('pdf-export-grid', handler);
   }, []);
 
+  // 🔧 طلب إذن التخزين عند التشغيل الأول (Android 11+)
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const { Capacitor } = await import('@capacitor/core');
+        if (!Capacitor.isNativePlatform()) return;
+        const { Filesystem } = await import('@capacitor/filesystem');
+        try {
+          await Filesystem.writeFile({
+            path: 'FinalplanProjects/.probe',
+            data: 'ok',
+            directory: 'EXTERNAL_STORAGE' as any,
+            encoding: 'utf8' as any,
+            recursive: true,
+          });
+          await Filesystem.deleteFile({
+            path: 'FinalplanProjects/.probe',
+            directory: 'EXTERNAL_STORAGE' as any,
+          });
+        } catch {
+          if (cancelled) return;
+          try {
+            const mod: any = await import('capacitor-native-settings');
+            await mod.NativeSettings.openAndroid({
+              option: mod.AndroidSettings.ApplicationDetails,
+            });
+            studioNotify('يرجى تفعيل "الوصول إلى كل الملفات" لهذا التطبيق');
+          } catch {
+            studioNotify('يرجى تفعيل إذن التخزين من إعدادات التطبيق');
+          }
+        }
+      } catch { /* تجاهل */ }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
   const [fitRequest, setFitRequest] = useState(0);
   const requestFit = () => setFitRequest(n => n + 1);
   const addTextDirect = async () => {
@@ -107,21 +145,29 @@ export default function App() {
     state.handleAddText({x: -Number(stage.dataset.offsetX || 0), y: -Number(stage.dataset.offsetY || 0)}, values[0]);
   };
   // All project decisions use an in-app dialog instead of browser prompts.
-  type StudioDecision = 'confirm' | 'input';
+  type StudioDecision = 'confirm' | 'input' | 'three-way';
   const [studioDialog, setStudioDialog] = useState<{
     kind: StudioDecision; title: string; message: string; value: string;
     confirmLabel: string; destructive: boolean;
+    cancelLabel?: string; tertiaryLabel?: string; tertiaryDestructive?: boolean;
   } | null>(null);
   const studioDialogResolver = useRef<((value: string | boolean | null) => void) | null>(null);
 
   const requestStudioDialog = (options: {
     kind: StudioDecision; title: string; message: string;
     value?: string; confirmLabel?: string; destructive?: boolean;
+    cancelLabel?: string; tertiaryLabel?: string; tertiaryDestructive?: boolean;
   }): Promise<string | boolean | null> => new Promise(resolve => {
     studioDialogResolver.current = resolve;
-    setStudioDialog({ ...options, value: options.value ?? '',
+    setStudioDialog({
+      ...options,
+      value: options.value ?? '',
       confirmLabel: options.confirmLabel ?? 'تأكيد',
-      destructive: options.destructive ?? false });
+      destructive: options.destructive ?? false,
+      cancelLabel: options.cancelLabel,
+      tertiaryLabel: options.tertiaryLabel,
+      tertiaryDestructive: options.tertiaryDestructive,
+    });
   });
 
   const closeStudioDialog = (result: string | boolean | null) => {
@@ -136,6 +182,18 @@ export default function App() {
   const askConfirm = (title: string, message: string, destructive = false) =>
     requestStudioDialog({ kind: 'confirm', title, message,
       confirmLabel: destructive ? 'حذف' : 'متابعة', destructive }) as Promise<boolean>;
+
+  // 🔧 حوار بثلاثة خيارات (حفظ / إلغاء / خروج بدون حفظ)
+  const askThreeWay = (title: string, message: string): Promise<'save' | 'cancel' | 'discard'> =>
+    requestStudioDialog({
+      kind: 'three-way',
+      title,
+      message,
+      confirmLabel: 'حفظ',
+      cancelLabel: 'إلغاء',
+      tertiaryLabel: 'خروج بدون حفظ',
+      tertiaryDestructive: true,
+    }) as Promise<'save' | 'cancel' | 'discard'>;
 
   const askNameAsync = (title: string, initial: string): Promise<string | null> => {
     return new Promise((resolve) => {
@@ -183,8 +241,7 @@ const handleSaveClick = async () => {
   setIsSidebarOpen(false);
 };
 
-// 🔧 [تعديل مطلوب] مستمع زر الرجوع — يستخدم Capacitor الحقيقي عبر dynamic import
-// ويستخدم ref لتفادي إعادة تسجيل المستمع عند تغيّر الحالة
+// 🔧 مستمع زر الرجوع — يستخدم Capacitor الحقيقي عبر dynamic import
 const backHandlerRef = useRef<() => void>(() => {});
 backHandlerRef.current = () => {
   if (isSidebarOpen) { setIsSidebarOpen(false); return; }
@@ -224,7 +281,6 @@ useEffect(() => {
 const handleExitWithSave = async () => {
   if (!saveLocally(exitProjectName)) return;
   setExitPromptVisible(false);
-  // 🔧 [تعديل مطلوب] مهلة قصيرة لضمان اكتمال كتابة ملف المشروع في الهاتف قبل الخروج
   await new Promise(r => setTimeout(r, 300));
   await exitAppSafely();
 };
@@ -238,13 +294,19 @@ const handleCancelExit = () => {
   setExitPromptVisible(false);
 };
 
+// 🔧 فتح مشروع — يعرض خيارات ثلاثة عند وجود تغييرات
 const load = async (id: string) => {
   if (state.isDirty) {
-    const proceed = await askConfirm('فتح مشروع', 'توجد تعديلات غير محفوظة. هل تريد حفظها قبل فتح المشروع؟');
-    if (!proceed) return;
-    const name = await askName('حفظ التعديلات', state.currentProjectName || 'مشروع جديد');
-    if (!name?.trim()) return;
-    state.handleSaveProject(name.trim());
+    const choice = await askThreeWay(
+      'فتح مشروع',
+      'توجد تعديلات غير محفوظة. ماذا تريد أن تفعل؟'
+    );
+    if (choice === 'cancel') return;
+    if (choice === 'save') {
+      const name = await askName('حفظ التعديلات', state.currentProjectName || 'مشروع جديد');
+      if (!name?.trim()) return;
+      state.handleSaveProject(name.trim());
+    }
   }
   state.handleLoadProject(id);
   state.setAllLayersLocked(true);
@@ -259,13 +321,19 @@ const del = async (id: string) => {
   }
 };
 
+// 🔧 مشروع جديد — يعرض خيارات ثلاثة عند وجود تغييرات
 const newProject = async () => {
   if (state.isDirty) {
-    const proceed = await askConfirm('مشروع جديد', 'توجد تعديلات غير محفوظة. هل تريد حفظها قبل إنشاء مشروع جديد؟');
-    if (!proceed) return;
-    const name = await askName('حفظ التعديلات', state.currentProjectName || 'مشروع جديد');
-    if (!name?.trim()) return;
-    state.handleSaveProject(name.trim());
+    const choice = await askThreeWay(
+      'مشروع جديد',
+      'توجد تعديلات غير محفوظة. ماذا تريد أن تفعل؟'
+    );
+    if (choice === 'cancel') return;
+    if (choice === 'save') {
+      const name = await askName('حفظ التعديلات', state.currentProjectName || 'مشروع جديد');
+      if (!name?.trim()) return;
+      state.handleSaveProject(name.trim());
+    }
   }
   state.handleNewProject();
   setIsSidebarOpen(false);
@@ -294,51 +362,33 @@ const pdf = async () => {
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
   const input = e.currentTarget;
   const file = input.files?.[0];
-
-  // السماح باختيار الملف نفسه مرة أخرى
   input.value = '';
-
   if (!file) return;
-
   if (!file.type.startsWith('image/')) {
     handleError('يرجى اختيار ملف صورة صالح');
     return;
   }
-
   const reader = new FileReader();
-
-  reader.onerror = () => {
-    handleError('تعذر قراءة ملف الصورة');
-  };
-
+  reader.onerror = () => { handleError('تعذر قراءة ملف الصورة'); };
   reader.onload = () => {
     if (typeof reader.result !== 'string') {
       handleError('تعذر فتح الصورة');
       return;
     }
-
     const dataUrl = reader.result;
     const img = new Image();
-
-    img.onerror = () => {
-      handleError('الصورة غير صالحة أو غير مدعومة');
-    };
-
+    img.onerror = () => { handleError('الصورة غير صالحة أو غير مدعومة'); };
     img.onload = () => {
       if (!img.naturalWidth || !img.naturalHeight) {
         handleError('تعذر معرفة أبعاد الصورة');
         return;
       }
-
       const baseWidth = 10;
-      const baseHeight =
-        baseWidth * img.naturalHeight / img.naturalWidth;
-
+      const baseHeight = baseWidth * img.naturalHeight / img.naturalWidth;
       state.setPlanImage({
         id: crypto.randomUUID(),
         url: dataUrl,
-        x: 0,
-        y: 0,
+        x: 0, y: 0,
         width: baseWidth,
         height: baseHeight,
         opacity: 0.5,
@@ -347,17 +397,12 @@ const pdf = async () => {
         rotation: 0,
         scaleCalibrated: false,
       });
-
-      // إغلاق نافذة إدارة المشاريع بعد الاستيراد
       setIsSidebarOpen(false);
     };
-
     img.src = dataUrl;
   };
-
   reader.readAsDataURL(file);
 };
-
 
   const handleLockImage = () => {
     if (state.planImage) state.setPlanImage({ ...state.planImage, locked: !state.planImage.locked });
@@ -365,53 +410,91 @@ const pdf = async () => {
 
   const handleDeleteImage = () => { state.setPlanImage(null); };
 
-  const importProject = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  // 🔧 منطق استيراد موحّد
+  const applyImportedProject = (jsonText: string) => {
+    try {
+      const data = JSON.parse(jsonText);
+      state.handleLoadProject(String(data.name || 'مشروع مستورد'));
+      state.setWalls(data.walls || []);
+      state.setDimensions(data.dimensions || []);
+      state.elements.setAllElements(
+        data.columns || [],
+        data.windows || [],
+        data.doors || [],
+        data.northArrows || [],
+        data.openings || []
+      );
+      state.textManager.setAllTexts(data.texts || []);
+      state.setDimensionFontSize(data.dimensionFontSize ?? 40);
+      state.setGlobalTextSize(data.globalTextSize ?? data.texts?.[0]?.fontSize ?? 0.5);
+      state.setGlobalFontFamily(data.globalFontFamily ?? data.texts?.[0]?.fontFamily ?? '"Traditional Arabic", "Noto Naskh Arabic", serif');
+      state.regionsManager.setRegions(data.regions || []);
+      state.stairManager.setAllStairs(data.stairs || []);
+      state.stairElementManager.setAllElements(data.stairElements || []);
+      state.setRoundedCorners((data as any).roundedCorners || []);
+      if (data.planImage) state.setPlanImage(data.planImage);
+      if (data.axes) state.setAxes(data.axes);
+      if (data.view3dSettings && typeof data.view3dSettings === 'object') {
+        state.handleUpdate3DSettings(data.view3dSettings);
+      }
+      requestFit();
+      studioNotify('تم استيراد المشروع بنجاح!');
+    } catch {
+      studioNotify('ملف غير صالح!');
+    }
+  };
+
+  // 🔧 فحص isDirty قبل الاستيراد
+  const guardBeforeImport = async (): Promise<boolean> => {
+    if (!state.isDirty) return true;
+    const choice = await askThreeWay(
+      'استيراد مشروع',
+      'توجد تعديلات غير محفوظة. ماذا تريد أن تفعل قبل الاستيراد؟'
+    );
+    if (choice === 'cancel') return false;
+    if (choice === 'save') {
+      const name = await askName('حفظ التعديلات', state.currentProjectName || 'مشروع جديد');
+      if (!name?.trim()) return false;
+      state.handleSaveProject(name.trim());
+    }
+    return true;
+  };
+
+  const openProjectPicker = () => { setShowProjectPicker(true); };
+
+  const importFromProjectsFolder = async (relativePath: string) => {
+    if (!(await guardBeforeImport())) return;
+    const { readProjectFileAtPath } = await import('./core/projectFileStorage');
+    const txt = await readProjectFileAtPath(relativePath);
+    if (!txt) {
+      studioNotify('تعذر قراءة الملف');
+      return;
+    }
+    setShowProjectPicker(false);
+    applyImportedProject(txt);
+  };
+
+  const importFromElsewhere = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.currentTarget;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) { setShowProjectPicker(false); return; }
+    if (!(await guardBeforeImport())) { setShowProjectPicker(false); return; }
     const reader = new FileReader();
     reader.onload = () => {
-      try {
-        const data = JSON.parse(reader.result as string);
-        state.handleLoadProject(String(data.name || 'مشروع مستورد'));
-        state.setWalls(data.walls || []);
-        state.setDimensions(data.dimensions || []);
-        state.elements.setAllElements(
-          data.columns || [],
-          data.windows || [],
-          data.doors || [],
-          data.northArrows || [],
-          data.openings || []
-        );
-        state.textManager.setAllTexts(data.texts || []);
-        state.setDimensionFontSize(data.dimensionFontSize ?? 40);
-        state.setGlobalTextSize(data.globalTextSize ?? data.texts?.[0]?.fontSize ?? 0.5);
-        state.setGlobalFontFamily(data.globalFontFamily ?? data.texts?.[0]?.fontFamily ?? '"Traditional Arabic", "Noto Naskh Arabic", serif');
-        state.regionsManager.setRegions(data.regions || []);
-        state.stairManager.setAllStairs(data.stairs || []);
-        state.stairElementManager.setAllElements(data.stairElements || []);
-        state.setRoundedCorners((data as any).roundedCorners || []);
-        if (data.planImage) state.setPlanImage(data.planImage);
-        if (data.axes) state.setAxes(data.axes);
-        if (data.view3dSettings && typeof data.view3dSettings === 'object') {
-          state.handleUpdate3DSettings(data.view3dSettings);
-        }
-        requestFit();
-        studioNotify('تم استيراد المشروع بنجاح!');      
-      } catch {
-        studioNotify('ملف غير صالح!');
-      }
+      setShowProjectPicker(false);
+      if (typeof reader.result === 'string') applyImportedProject(reader.result);
     };
     reader.readAsText(file);
   };
+
     const canvas = (
     <CanvasContainer
       fitRequest={fitRequest}
-      
       onUndo={state.handleUndo}
       onRedo={state.handleRedo}
       canUndo={state.history.length > 0}
       canRedo={state.future.length > 0}
-      
       walls={state.walls}
       onWallsChange={state.handleWallsChange}
       onBeginWallDragHistory={state.beginWallDragHistory}
@@ -525,9 +608,8 @@ const pdf = async () => {
     doors: state.elements.doors,
     regions: state.regionsManager.regions,
     stairs: state.stairManager.stairs,
-stairElements: state.stairElementManager.stairElements,
-results: state.results,
-
+    stairElements: state.stairElementManager.stairElements,
+    results: state.results,
     canShowQuantities: !!state.projectManager.currentProjectId,
     floorHeights: state.floorHeights,
     activeFloor: state.activeFloor,
@@ -585,8 +667,6 @@ results: state.results,
     />
   );
 
-  
-
 const sidebar = isSidebarOpen && (
   <div
     className="studio-project-modal-backdrop"
@@ -602,14 +682,7 @@ const sidebar = isSidebarOpen && (
     >
       <header className="studio-project-modal-header">
         <h3>📁 إدارة المشاريع</h3>
-
-        <button
-          type="button"
-          aria-label="إغلاق"
-          onClick={() => setIsSidebarOpen(false)}
-        >
-          ✕
-        </button>
+        <button type="button" aria-label="إغلاق" onClick={() => setIsSidebarOpen(false)}>✕</button>
       </header>
 
       <div className="studio-project-modal-body">
@@ -617,32 +690,22 @@ const sidebar = isSidebarOpen && (
           <button type="button" onClick={newProject}>
             ➕ مشروع جديد
           </button>
-
           <button type="button" onClick={handleSaveClick}>
             💾 حفظ في الهاتف
           </button>
-
-          <label className="studio-project-file-label">
-            📂 استيراد مشروع من الهاتف
-            <input
-              type="file"
-              accept=".json,application/json"
-              onChange={importProject}
-            />
-          </label>
+          {/* 🔧 زر الاستيراد — يفتح نافذة اختيار من مجلد المشاريع */}
+          <button type="button" onClick={openProjectPicker}>
+            📂 استيراد مشروع
+          </button>
 
           <select
             aria-label="اختر مشروعاً"
             defaultValue=""
-            onChange={e =>
-              e.target.value && load(e.target.value)
-            }
+            onChange={e => e.target.value && load(e.target.value)}
           >
             <option value="">📂 اختر مشروعاً محفوظاً</option>
             {state.projectManager.projects.map(p => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
+              <option key={p.id} value={p.id}>{p.name}</option>
             ))}
           </select>
 
@@ -650,9 +713,7 @@ const sidebar = isSidebarOpen && (
             <button
               type="button"
               className="studio-project-danger"
-              onClick={() =>
-                del(state.projectManager.currentProjectId!)
-              }
+              onClick={() => del(state.projectManager.currentProjectId!)}
             >
               🗑️ حذف المشروع المحدد
             </button>
@@ -661,7 +722,6 @@ const sidebar = isSidebarOpen && (
 
         <div className="studio-project-image-section">
           <h4>الصورة المستوردة</h4>
-
           <label className="studio-project-file-label">
             🖼️ استيراد صورة من الهاتف
             <input
@@ -670,25 +730,13 @@ const sidebar = isSidebarOpen && (
               onChange={handleImageUpload}
             />
           </label>
-
           {state.planImage && (
             <div className="studio-project-image-actions">
               <p>حدد الصورة في مساحة الرسم، عاير ضلعاً معروفاً، ثم استخدم «استخراج كل الخطوط» لمعاينة تحويل الخطوط المرسومة إلى عناصر قابلة للتحرير.</p>
-
-              <button
-                type="button"
-                onClick={handleLockImage}
-              >
-                {state.planImage.locked
-                  ? '🔓 فك قفل الصورة'
-                  : '🔒 قفل الصورة'}
+              <button type="button" onClick={handleLockImage}>
+                {state.planImage.locked ? '🔓 فك قفل الصورة' : '🔒 قفل الصورة'}
               </button>
-
-              <button
-                type="button"
-                className="studio-project-danger"
-                onClick={handleDeleteImage}
-              >
+              <button type="button" className="studio-project-danger" onClick={handleDeleteImage}>
                 🗑️ حذف الصورة
               </button>
             </div>
@@ -697,17 +745,12 @@ const sidebar = isSidebarOpen && (
       </div>
 
       <footer className="studio-project-modal-footer">
-        <button
-          type="button"
-          onClick={() => setIsSidebarOpen(false)}
-        >
-          إغلاق
-        </button>
+        <button type="button" onClick={() => setIsSidebarOpen(false)}>إغلاق</button>
       </footer>
     </section>
   </div>
 );
-    return (
+          return (
     <div className="app edit-studio-app" style={{height:'100dvh',overflow:'hidden',display:'flex',flexDirection:'column',minWidth:0,position:'relative'}}>
 
       <header className="header edit-studio-app-header" dir="ltr">
@@ -850,7 +893,7 @@ const sidebar = isSidebarOpen && (
   }}
   onMouseDown={e => {
     if (e.target === e.currentTarget) {
-      closeStudioDialog(null);
+      closeStudioDialog(studioDialog.kind === 'three-way' ? 'cancel' : null);
     }
   }}
 >
@@ -880,7 +923,7 @@ const sidebar = isSidebarOpen && (
           
             <div className="studio-ui-modal-header">
               <strong>{studioDialog.title}</strong>
-              <button type="button" aria-label="إغلاق النافذة" onClick={() => closeStudioDialog(null)}>×</button>
+              <button type="button" aria-label="إغلاق النافذة" onClick={() => closeStudioDialog(studioDialog.kind === 'three-way' ? 'cancel' : null)}>×</button>
             </div>
             {studioDialog.message && <p className="studio-ui-modal-description">{studioDialog.message}</p>}
             {studioDialog.kind === 'input' && (
@@ -894,12 +937,32 @@ const sidebar = isSidebarOpen && (
                 }} />
             )}
             <div className="studio-ui-modal-actions">
-              <button type="button" className={studioDialog.destructive ? 'is-danger' : 'is-primary'}
-                disabled={studioDialog.kind === 'input' && !studioDialog.value.trim()}
-                onClick={() => closeStudioDialog(studioDialog.kind === 'input' ? studioDialog.value.trim() : true)}>
-                {studioDialog.confirmLabel}
-              </button>
-              <button type="button" onClick={() => closeStudioDialog(null)}>إلغاء</button>
+              {studioDialog.kind === 'three-way' ? (
+                <>
+                  <button type="button" className="is-primary"
+                    onClick={() => closeStudioDialog('save')}>
+                    {studioDialog.confirmLabel || 'حفظ'}
+                  </button>
+                  <button type="button"
+                    onClick={() => closeStudioDialog('cancel')}>
+                    {studioDialog.cancelLabel || 'إلغاء'}
+                  </button>
+                  <button type="button"
+                    className={studioDialog.tertiaryDestructive ? 'is-danger' : ''}
+                    onClick={() => closeStudioDialog('discard')}>
+                    {studioDialog.tertiaryLabel || 'خروج بدون حفظ'}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button type="button" className={studioDialog.destructive ? 'is-danger' : 'is-primary'}
+                    disabled={studioDialog.kind === 'input' && !studioDialog.value.trim()}
+                    onClick={() => closeStudioDialog(studioDialog.kind === 'input' ? studioDialog.value.trim() : true)}>
+                    {studioDialog.confirmLabel}
+                  </button>
+                  <button type="button" onClick={() => closeStudioDialog(null)}>إلغاء</button>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -1057,6 +1120,26 @@ const sidebar = isSidebarOpen && (
         </div>
       )}
 
+      {/* 🔧 نافذة اختيار ملف من مجلد المشاريع */}
+      <ProjectFolderPicker
+        open={showProjectPicker}
+        onClose={() => setShowProjectPicker(false)}
+        onPickProject={importFromProjectsFolder}
+        onPickElsewhere={() => {
+          setShowProjectPicker(false);
+          const input = document.createElement('input');
+          input.type = 'file';
+          input.accept = '.json,application/json';
+          input.style.display = 'none';
+          document.body.appendChild(input);
+          input.onchange = (ev) => {
+            void importFromElsewhere(ev as unknown as React.ChangeEvent<HTMLInputElement>);
+            document.body.removeChild(input);
+          };
+          input.click();
+        }}
+      />
+
       {state.showStairDialog && (
         <StairSettingsDialog
           onClose={state.handleCloseStairDialog}
@@ -1138,4 +1221,4 @@ const btnStyles = {
     cursor: 'pointer',
     fontSize: 14,
   },
-};  
+};
