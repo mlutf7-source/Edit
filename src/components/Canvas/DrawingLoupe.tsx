@@ -27,9 +27,18 @@ function drawWallInLoupe(
   ctx: CanvasRenderingContext2D,
   wall: Wall,
   fillStyle: string,
+  minThickness?: number,  // ✅ جديد: سماكة مرئية دنيا
 ) {
-  if (wall.curveRadius && wall.curveRadius > 0) {
-    const geo = getCurvedWallGeometry(wall);
+  // ✅ إن كانت السماكة رقيقة جداً (خط مساعد/حدود)، نرفعها للعرض فقط
+  const effectiveThickness = minThickness && wall.thickness < minThickness
+    ? minThickness
+    : wall.thickness;
+  const displayWall: Wall = effectiveThickness === wall.thickness
+    ? wall
+    : { ...wall, thickness: effectiveThickness };
+  
+  if (displayWall.curveRadius && displayWall.curveRadius > 0) {
+  const geo = getCurvedWallGeometry(displayWall);
     if (geo) {
       ctx.fillStyle = fillStyle;
       ctx.beginPath();
@@ -56,7 +65,7 @@ function drawWallInLoupe(
   }
 
   // ✅ الجدار المستقيم (باستخدام wallRectangle الأصلي — بدون تغيير)
-  const corners = wallRectangle(wall).corners;
+  const corners = wallRectangle(displayWall).corners;
   ctx.fillStyle = fillStyle;
   ctx.beginPath();
   ctx.moveTo(corners[0].x, corners[0].y);
@@ -89,11 +98,16 @@ export const DrawingLoupe: React.FC<Props> = ({ worldPt, walls, tempWall, exclud
       LOUPE_SIZE / 2 - worldPt.y * s,
     );
 
-    // ✅ الجدران الموجودة (مع دعم المنحنيات)
-    for (const w of walls) {
-      if (w.kind && w.kind !== 'wall') continue;
-      if (excludeWallId && w.id === excludeWallId) continue;
-      drawWallInLoupe(ctx, w, COLORS.wall);
+ // ✅ الجدران الموجودة — كل الأنواع تُرسم بألوانها المميزة
+const MIN_VISUAL_THICKNESS = 0.10; // ✅ 10سم مرئية (لإظهار الخطوط الرقيقة)
+for (const w of walls) {
+  if (excludeWallId && w.id === excludeWallId) continue;
+  // ✅ لون حسب نوع الجدار
+  let color: string = COLORS.wall;
+  if (w.kind === 'helper-line') color = COLORS.helperLine;
+  else if (w.kind === 'land-boundary') color = COLORS.landBoundary;
+  else if (w.kind === 'fence') color = '#444';
+  drawWallInLoupe(ctx, w, color, MIN_VISUAL_THICKNESS);
     }
 
     // ✅ الجدار المؤقت (مع دعم المنحنيات)
@@ -111,7 +125,7 @@ export const DrawingLoupe: React.FC<Props> = ({ worldPt, walls, tempWall, exclud
         curveRadius: tempWall.curveRadius,
         curveSide: tempWall.curveSide,
       };
-      drawWallInLoupe(ctx, fakeWall, 'rgba(0, 80, 158, 0.35)');
+      drawWallInLoupe(ctx, fakeWall, 'rgba(0, 80, 158, 0.35)', MIN_VISUAL_THICKNESS);
     }
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
