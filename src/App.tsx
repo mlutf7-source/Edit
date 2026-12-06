@@ -98,42 +98,49 @@ export default function App() {
     return () => window.removeEventListener('pdf-export-grid', handler);
   }, []);
 
-  // 🔧 طلب إذن التخزين عند التشغيل الأول (Android 11+)
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
+// ✅ طلب أذونات التخزين عند التشغيل الأول (Android 10 وأقل)
+useEffect(() => {
+  let cancelled = false;
+  void (async () => {
+    try {
+      const { Capacitor } = await import('@capacitor/core');
+      if (!Capacitor.isNativePlatform()) return;
+      const { Filesystem } = await import('@capacitor/filesystem');
+      // طلب الأذونات
       try {
-        const { Capacitor } = await import('@capacitor/core');
-        if (!Capacitor.isNativePlatform()) return;
-        const { Filesystem } = await import('@capacitor/filesystem');
+        await Filesystem.requestPermissions();
+      } catch (e) {
+        console.warn('Permission request failed:', e);
+      }
+      // اختبار الكتابة
+      try {
+        await Filesystem.writeFile({
+          path: 'FinalplanProjects/.probe',
+          data: 'ok',
+          directory: 'EXTERNAL_STORAGE' as any,
+          encoding: 'utf8' as any,
+          recursive: true,
+        });
+        await Filesystem.deleteFile({
+          path: 'FinalplanProjects/.probe',
+          directory: 'EXTERNAL_STORAGE' as any,
+        });
+      } catch {
+        if (cancelled) return;
         try {
-          await Filesystem.writeFile({
-            path: 'FinalplanProjects/.probe',
-            data: 'ok',
-            directory: 'EXTERNAL_STORAGE' as any,
-            encoding: 'utf8' as any,
-            recursive: true,
+          const mod: any = await import('capacitor-native-settings');
+          await mod.NativeSettings.openAndroid({
+            option: mod.AndroidSettings.ApplicationDetails,
           });
-          await Filesystem.deleteFile({
-            path: 'FinalplanProjects/.probe',
-            directory: 'EXTERNAL_STORAGE' as any,
-          });
+          studioNotify('يرجى تفعيل "الوصول إلى كل الملفات" لهذا التطبيق');
         } catch {
-          if (cancelled) return;
-          try {
-            const mod: any = await import('capacitor-native-settings');
-            await mod.NativeSettings.openAndroid({
-              option: mod.AndroidSettings.ApplicationDetails,
-            });
-            studioNotify('يرجى تفعيل "الوصول إلى كل الملفات" لهذا التطبيق');
-          } catch {
-            studioNotify('يرجى تفعيل إذن التخزين من إعدادات التطبيق');
-          }
+          studioNotify('يرجى تفعيل إذن التخزين من إعدادات التطبيق');
         }
-      } catch { /* تجاهل */ }
-    })();
-    return () => { cancelled = true; };
-  }, []);
+      }
+    } catch { /* تجاهل */ }
+  })();
+  return () => { cancelled = true; };
+}, []);
 
   const [fitRequest, setFitRequest] = useState(0);
   const requestFit = () => setFitRequest(n => n + 1);
