@@ -18,7 +18,7 @@ interface DrawState {
   curveRadius?: number;
 }
 
-function getThickness(type: DrawingType): number {
+export function getThickness(type: DrawingType): number {
   switch (type) {
     case 'exterior': return 0.3;
     case 'interior': return 0.2;
