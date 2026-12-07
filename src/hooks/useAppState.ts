@@ -552,6 +552,7 @@ const handlePlaceColumn = useCallback((pt: Point) => {
                                                                 height: DEFAULT_WINDOW.height,
                                                                     center,
                                                                         floor: activeFloor,
+                                                    elevation: DEFAULT_WINDOW.elevation,
                                                                           });
                                                                           }, [walls, elements, commit, activeFloor]);
                                                                           const handlePlaceOpening = useCallback((pt: Point) => {
