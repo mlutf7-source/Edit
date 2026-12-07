@@ -420,15 +420,32 @@ const pdf = async () => {
   // 🔧 منطق استيراد موحّد
   const applyImportedProject = (jsonText: string) => {
   try {
-    const data = JSON.parse(jsonText);
-    // ✅ استخدم الدالة الجديدة التي تضبط كل شيء (بما في ذلك الأدوار)
-    state.handleImportProject(data);
+    const raw = JSON.parse(jsonText);
     
-    // ✅ تأخير بسيط لضمان اكتمال تحديث الحالة قبل محاولة تمركز الرسم
-    setTimeout(() => requestFit(), 150);
+    // ✅ كشف التنسيق تلقائياً:
+    // - التنسيق A (من projectFileStorage): { id, name, data: { walls, ... } }
+    // - التنسيق B (تصدير يدوي): { name, walls, ... }
+    const isStoredFormat = raw && typeof raw === 'object' && raw.data && typeof raw.data === 'object' && Array.isArray(raw.data.walls);
+    const projectData = isStoredFormat ? raw.data : raw;
+    const projectName = raw.name || projectData.name || 'مشروع مستورد';
     
-    studioNotify('تم استيراد المشروع بنجاح!');      
-  } catch {
+    // ✅ تحقق من وجود جدران قبل الاستيراد
+    const hasWalls = Array.isArray(projectData.walls) && projectData.walls.length > 0;
+    if (!hasWalls) {
+      console.warn('[Import] الملف لا يحتوي على جدران:', raw);
+      studioNotify('المشروع المستورد فارغ أو غير صالح (لا يحتوي على جدران).');
+      return;
+    }
+    
+    // ✅ تمرير البيانات والاسم للدالة
+    state.handleImportProject({ ...projectData, name: projectName });
+    
+    // ✅ انتظار قصير لضمان تحديث الحالة قبل تمركز الرسم
+    setTimeout(() => requestFit(), 200);
+    
+    studioNotify('تم استيراد المشروع بنجاح!');
+  } catch (err) {
+    console.error('[Import] failed:', err);
     studioNotify('ملف غير صالح!');
   }
 };
