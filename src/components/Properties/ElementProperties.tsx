@@ -97,16 +97,25 @@ export const ElementProperties: React.FC<Props> = ({
     );
   }
   if (selected.type === 'window') {
-    const win = windows.find(item => item.id === selected.id);
-    if (!win) return null;
-    return (
-      <section style={panelStyle} aria-label="خصائص النافذة">
-        <PanelHeading icon="window" title="خصائص النافذة" />
-        <NumericField id={`${win.id}-width`} label="العرض" value={win.width} onCommit={width => updateWindow(win.id, { width })} />
-        <NumericField id={`${win.id}-height`} label="الارتفاع" value={win.height} onCommit={height => updateWindow(win.id, { height })} />
-        <NumericField id={`${win.id}-thickness`} label="السماكة" value={win.thickness} onCommit={thickness => updateWindow(win.id, { thickness })} />
-      </section>
-    );
+  const win = windows.find(item => item.id === selected.id);
+  if (!win) return null;
+  return (
+    <section style={panelStyle} aria-label="خصائص النافذة">
+      <PanelHeading icon="window" title="خصائص النافذة" />
+      <NumericField id={`${win.id}-width`} label="العرض" value={win.width} onCommit={width => updateWindow(win.id, { width })} />
+      <NumericField id={`${win.id}-height`} label="الارتفاع" value={win.height} onCommit={height => updateWindow(win.id, { height })} />
+      <NumericField id={`${win.id}-thickness`} label="السماكة" value={win.thickness} onCommit={thickness => updateWindow(win.id, { thickness })} />
+      
+      {/* ✅ حقل المنسوب الجديد */}
+      <NumericField 
+        id={`${win.id}-elevation`} 
+        label="المنسوب (عن الأرض)" 
+        positive={false} 
+        value={win.elevation ?? 0.8} 
+        onCommit={elevation => updateWindow(win.id, { elevation })} 
+      />
+    </section>
+  );
   }
   if (selected.type === 'door') {
     const door = doors.find(item => item.id === selected.id);
