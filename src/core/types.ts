@@ -63,6 +63,7 @@ export interface Window {
   floor?: number;
     arcAnchorAngle?: number;
   arcOffset?: Point;
+   elevation?: number;
 }
 
 export type DoorType = 'regular' | 'main' | 'shop';
@@ -201,7 +202,7 @@ export interface CalculationResults {
 
 export const SNAP_THRESHOLD = 0.10;
 export const DEFAULT_COLUMN = { width: 0.2, length: 0.6, rotation: 0 };
-export const DEFAULT_WINDOW = { width: 1.2, height: 1.5, thickness: 0.3 };
+export const DEFAULT_WINDOW = { width: 1.2, height: 1.5, thickness: 0.3, elevation: 0.8 };
 export const DEFAULT_DOOR = { width: 1.0, height: 2.0, thickness: 0.2, hinge: 'start' as const, swing: 1 as 1 | -1, side: 1 as 1 | -1, rotation: 0 };
 export const DEFAULT_TEXT = { fontSize: 0.5, color: '#000000', rotation: 0 };
 export const DEFAULT_STAIR = { width: 2.0, totalLength: 3.5, landingLength: 1.0, treadDepth: 0.27, riserHeight: 0.17, rotation: 0 };
