@@ -419,37 +419,19 @@ const pdf = async () => {
 
   // 🔧 منطق استيراد موحّد
   const applyImportedProject = (jsonText: string) => {
-    try {
-      const data = JSON.parse(jsonText);
-      state.handleLoadProject(String(data.name || 'مشروع مستورد'));
-      state.setWalls(data.walls || []);
-      state.setDimensions(data.dimensions || []);
-      state.elements.setAllElements(
-        data.columns || [],
-        data.windows || [],
-        data.doors || [],
-        data.northArrows || [],
-        data.openings || []
-      );
-      state.textManager.setAllTexts(data.texts || []);
-      state.setDimensionFontSize(data.dimensionFontSize ?? 40);
-      state.setGlobalTextSize(data.globalTextSize ?? data.texts?.[0]?.fontSize ?? 0.5);
-      state.setGlobalFontFamily(data.globalFontFamily ?? data.texts?.[0]?.fontFamily ?? '"Traditional Arabic", "Noto Naskh Arabic", serif');
-      state.regionsManager.setRegions(data.regions || []);
-      state.stairManager.setAllStairs(data.stairs || []);
-      state.stairElementManager.setAllElements(data.stairElements || []);
-      state.setRoundedCorners((data as any).roundedCorners || []);
-      if (data.planImage) state.setPlanImage(data.planImage);
-      if (data.axes) state.setAxes(data.axes);
-      if (data.view3dSettings && typeof data.view3dSettings === 'object') {
-        state.handleUpdate3DSettings(data.view3dSettings);
-      }
-      requestFit();
-      studioNotify('تم استيراد المشروع بنجاح!');
-    } catch {
-      studioNotify('ملف غير صالح!');
-    }
-  };
+  try {
+    const data = JSON.parse(jsonText);
+    // ✅ استخدم الدالة الجديدة التي تضبط كل شيء (بما في ذلك الأدوار)
+    state.handleImportProject(data);
+    
+    // ✅ تأخير بسيط لضمان اكتمال تحديث الحالة قبل محاولة تمركز الرسم
+    setTimeout(() => requestFit(), 150);
+    
+    studioNotify('تم استيراد المشروع بنجاح!');      
+  } catch {
+    studioNotify('ملف غير صالح!');
+  }
+};
 
   // 🔧 فحص isDirty قبل الاستيراد
   const guardBeforeImport = async (): Promise<boolean> => {
