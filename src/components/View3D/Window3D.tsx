@@ -97,7 +97,8 @@ export const Window3D: React.FC<Props> = ({
 
   const openingStart = getOpeningStart(win, wall);
   const midDist = openingStart + win.width / 2;
-  const sillHeight = 1.0;
+  // ✅ استخدام منسوب النافذة من البيانات (الافتراضي 0.8 إذا لم يوجد)
+const sillHeight = win.elevation ?? 0.8;
   const W = win.width;
   const H = win.height;
   const FT = Math.min(Math.max(0.03, frameWidth), W / 4, H / 4);
