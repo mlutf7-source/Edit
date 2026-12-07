@@ -894,7 +894,91 @@ requestAnimationFrame(() => {
 });
                                                                                                             }
                                                                                                             }, [elements, regionsManager, textManager, stairManager, projectManager]);
+    const handleImportProject = useCallback((data: any) => {
+  const loadedWalls: Wall[] = data.walls || [];
+  setWalls(loadedWalls);
+  setRoundedCorners(data.roundedCorners ?? []);
+  setDimensions(data.dimensions || []);
+  elements.setAllElements(
+    data.columns || [], 
+    data.windows || [], 
+    data.doors || [], 
+    data.northArrows || [],
+    data.openings || []                   
+  );
+  regionsManager.setRegions(data.regions || []);
+  textManager.setAllTexts(data.texts || []);
+  setDimensionFontSize(data.dimensionFontSize ?? 40);
+  setGlobalTextSize(data.globalTextSize ?? data.texts?.[0]?.fontSize ?? 0.5);
+  setGlobalFontFamily(data.globalFontFamily ?? data.texts?.[0]?.fontFamily ?? '"Traditional Arabic", "Noto Naskh Arabic", serif');
+  stairManager.setAllStairs(data.stairs || []);
+  stairElementManager.setAllElements(data.stairElements || []);
+  setAxes(data.axes || []);
+  setClipFrame(data.clipFrame ?? null);
+  
+  // ✅ حساب أعلى دور من البيانات المستوردة
+  const allFloors = [
+    ...loadedWalls.map((w: Wall) => w.floor ?? 0),
+    ...(data.columns || []).map((c: Column) => c.floor ?? 0),
+    ...(data.windows || []).map((w: Window) => w.floor ?? 0),
+    ...(data.doors || []).map((d: Door) => d.floor ?? 0),
+  ];
+  const maxFl = allFloors.length > 0 ? Math.max(...allFloors) : 0;
+  setMaxFloor(maxFl);
+  setActiveFloor(0);
+  setShowPreviousFloor(true);
+
+  // ✅ استعادة ارتفاعات الأدوار
+  const loadedHeights: number[] = data.floorHeights || [];
+  const finalHeights = [...loadedHeights];
+  while (finalHeights.length <= maxFl) finalHeights.push(3.0);
+  setFloorHeights(finalHeights);
+  
+  // ✅ استعادة إعدادات 3D
+  const loaded3D = data.view3dSettings;
+  if (loaded3D && typeof loaded3D === 'object') {
+    setView3dSettings({ ...LEGACY_VIEW3D_SETTINGS, ...loaded3D });
+  } else {
+    setView3dSettings({ ...LEGACY_VIEW3D_SETTINGS });
+  }
+  
+  // ✅ تحديث اسم المشروع وحالة التعديل
+  setCurrentProjectName(data.name || 'مشروع مستورد');
+  setIsDirty(false);
+  
+  // ✅ حفظ لقطة الحالة الجديدة
+  isRestoringRef.current = true;
+  requestAnimationFrame(() => {
+    const loadedSnapshot: Snapshot = {
+      dimensionFontSize: data.dimensionFontSize ?? 40,
+      globalTextSize: data.globalTextSize ?? data.texts?.[0]?.fontSize ?? 0.5,
+      globalFontFamily: data.globalFontFamily ?? data.texts?.[0]?.fontFamily ?? '"Traditional Arabic", "Noto Naskh Arabic", serif',
+      walls: loadedWalls,
+      roundedCorners: data.roundedCorners ?? [],
+      columns: data.columns || [],
+      windows: data.windows || [],
+      doors: data.doors || [],
+      openings: data.openings || [],
+      dimensions: data.dimensions || [],
+      regions: data.regions || [],
+      texts: data.texts || [],
+      stairs: data.stairs || [],
+      northArrows: data.northArrows || [],
+      axes: data.axes || [],
+      stairElements: data.stairElements || [],
+      planImage: null,
+      clipFrame: data.clipFrame ?? null,
+    };
+    currentSnapshotRef.current = loadedSnapshot;
+    savedSnapshotRef.current = JSON.stringify(loadedSnapshot);
+    setHistory([]);
+    setFuture([]);
+    setIsDirty(false);
+    isRestoringRef.current = false;
+  });
+}, [elements, regionsManager, textManager, stairManager, stairElementManager]);
                                                                                                             const handleDeleteProject = useCallback((id: string) => { projectManager.deleteProject(id); setCurrentProjectName(''); }, [projectManager]);
+    
 const handleNewProject = useCallback(() => { setDimensionFontSize(40); setGlobalTextSize(0.5); setGlobalFontFamily('"Traditional Arabic", "Noto Naskh Arabic", serif'); setWalls([]); setDimensions([]); elements.setAllElements([], [], [], [], []); regionsManager.setRegions([]);
      textManager.setAllTexts([]); stairManager.setAllStairs([]); setAxes([]); setPlanImage(null); setClipFrame(null); stairElementManager.setAllElements([]); setRoundedCorners([]);
   setJoinWallsPending([]);
