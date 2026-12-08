@@ -30,6 +30,7 @@ const View3DSettingsDialogComponent: React.FC<Props> = ({
   const [editingTarget, setEditingTarget] = React.useState<'global' | number>('global');
   const [confirmReset, setConfirmReset] = React.useState(false);
   const [category, setCategory] = React.useState('');
+  const [isCollapsed, setIsCollapsed] = React.useState(false); // ✅ حالة طي اللوحة
   const safeMax = Number.isFinite(maxFloor) ? Math.max(0, Math.floor(maxFloor)) : 0;
   React.useEffect(() => { if (editingTarget !== 'global' && editingTarget > safeMax) setEditingTarget('global'); }, [editingTarget, safeMax]);
   const hasOverride = (floor: number) => {
@@ -64,15 +65,27 @@ const View3DSettingsDialogComponent: React.FC<Props> = ({
             <strong style={{ fontSize: 16 }}>إعدادات المنظور ثلاثي الأبعاد</strong>
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            <button type="button" disabled={!resetAvailable} onClick={() => setConfirmReset(true)} style={secondaryButton} title="استعادة الإعدادات الافتراضية">
-              <StudioIcon name="rotate" size={16} /> <span>إعدادات المصنع</span>
-            </button>
-            <button type="button" onClick={onClose} style={iconButton} aria-label="إغلاق الإعدادات" title="إغلاق">
-              <StudioIcon name="close" size={19} />
-            </button>
-          </div>
+  <button type="button" disabled={!resetAvailable} onClick={() => setConfirmReset(true)} style={secondaryButton} title="استعادة الإعدادات الافتراضية">
+    <StudioIcon name="rotate" size={16} /> <span>إعدادات المصنع</span>
+  </button>
+  
+  {/* ✅ زر الطي الجديد */}
+  <button 
+    type="button" 
+    onClick={() => setIsCollapsed(v => !v)} 
+    style={iconButton} 
+    title={isCollapsed ? "توسيع الإعدادات" : "طي الإعدادات"} 
+    aria-label={isCollapsed ? "توسيع الإعدادات" : "طي الإعدادات"}
+  >
+    <StudioIcon name={isCollapsed ? 'chevron-down' : 'chevron-up'} size={19} />
+  </button>
+
+  <button type="button" onClick={onClose} style={iconButton} aria-label="إغلاق الإعدادات" title="إغلاق">
+    <StudioIcon name="close" size={19} />
+  </button>
+</div>
         </header>
-        <main style={{ padding: 10, overflowY: 'auto', minHeight: 0, flex: 1, overscrollBehavior: 'contain' }}>
+        <main style={{ padding: 10, overflowY: 'auto', minHeight: 0, flex: 1, overscrollBehavior: 'contain', display: isCollapsed ? 'none' : 'block' }}>
           <section style={selectorPanel}>
             {editingTarget==='global' && <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
               <button style={secondaryButton} onClick={()=>{try{localStorage.setItem('view3d-user-defaults',JSON.stringify({...settings,floorOverrides:{},wallOverrides:{},facadeBlocks:{},architecturalElements:[],outdoorElements:[],savedCameraViews:[]}));}catch{window.alert('تعذر حفظ الإعدادات الافتراضية');}}}>اعتماد كإعدادات افتراضية</button>
