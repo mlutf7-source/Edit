@@ -38,28 +38,32 @@ function createExtrudedArchBand(
 ): THREE.BufferGeometry {
   const outerRX = rH + bandWidth;
   const outerRY = rV + bandWidth;
-
+  
   const shape = new THREE.Shape();
   
-  // ✅ استخدام absellipse بدلاً من lineTo لتوزيع النقاط بشكل متناسق
-  // 1. القوس الخارجي (من اليسار إلى اليمين)
+  // 1. رسم القوس الخارجي (من اليسار إلى اليمين، للأعلى)
   shape.moveTo(-outerRX, archBase);
-  shape.absellipse(0, archBase, outerRX, outerRY, Math.PI, 0, false, 0);
+  for (let i = 0; i <= 96; i++) {
+    const t = Math.PI - Math.PI * i / 96;
+    shape.lineTo(outerRX * Math.cos(t), archBase + outerRY * Math.sin(t));
+  }
   
-  // 2. القوس الداخلي (من اليمين إلى اليسار)
+  // 2. رسم القوس الداخلي (من اليمين إلى اليسار، للأعلى)
   shape.lineTo(rH, archBase);
-  shape.absellipse(0, archBase, rH, rV, 0, Math.PI, true, 0);
+  for (let i = 0; i <= 96; i++) {
+    const t = Math.PI * i / 96;
+    shape.lineTo(rH * Math.cos(t), archBase + rV * Math.sin(t));
+  }
   
   shape.closePath();
 
-  // ✅ زيادة curveSegments إلى 128 لضمان نعومة القوس عند ثنيه
+  // نستخدم curveSegments عالٍ جداً لضمان نعومة القوس عند ثنيه على الجدران المنحنية
   const geometry = new THREE.ExtrudeGeometry(shape, {
     depth: bandDepth,
     bevelEnabled: false,
     curveSegments: 128, 
   });
 
-  // توسيط الشكل في العمق
   geometry.translate(0, 0, centerZ - bandDepth / 2);
   return geometry;
 }
