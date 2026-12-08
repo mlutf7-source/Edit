@@ -75,8 +75,8 @@ export const CurvedWallMesh: React.FC<Props> = ({
     };
 
     for (const win of windows) {
-      if (win.wallId !== wall.id) continue;
-      pushHole(getOpeningStartLocal(win, wall), win.width, SILL_HEIGHT, win.height);
+  if (win.wallId !== wall.id) continue;
+  pushHole(getOpeningStartLocal(win, wall), win.width, win.elevation ?? 0.8, win.height); // ✅ قراءة منسوب النافذة
     }
     for (const op of openings) {
       if (op.wallId !== wall.id) continue;
