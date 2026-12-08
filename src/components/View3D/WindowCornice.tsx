@@ -40,30 +40,29 @@ function createExtrudedArchBand(
   const outerRY = rV + bandWidth;
 
   const shape = new THREE.Shape();
+  
+  // ✅ استخدام absellipse بدلاً من lineTo لتوزيع النقاط بشكل متناسق
   // 1. القوس الخارجي (من اليسار إلى اليمين)
   shape.moveTo(-outerRX, archBase);
-  for (let i = 0; i <= 96; i++) {
-    const t = Math.PI - Math.PI * i / 96;
-    shape.lineTo(outerRX * Math.cos(t), archBase + outerRY * Math.sin(t));
-  }
+  shape.absellipse(0, archBase, outerRX, outerRY, Math.PI, 0, false, 0);
+  
   // 2. القوس الداخلي (من اليمين إلى اليسار)
   shape.lineTo(rH, archBase);
-  for (let i = 0; i <= 96; i++) {
-    const t = Math.PI * i / 96;
-    shape.lineTo(rH * Math.cos(t), archBase + rV * Math.sin(t));
-  }
+  shape.absellipse(0, archBase, rH, rV, 0, Math.PI, true, 0);
+  
   shape.closePath();
 
+  // ✅ زيادة curveSegments إلى 128 لضمان نعومة القوس عند ثنيه
   const geometry = new THREE.ExtrudeGeometry(shape, {
     depth: bandDepth,
     bevelEnabled: false,
-    curveSegments: 96,
+    curveSegments: 128, 
   });
 
+  // توسيط الشكل في العمق
   geometry.translate(0, 0, centerZ - bandDepth / 2);
   return geometry;
 }
-
 function getOpeningStart(
   el: { position: number; width: number; center?: { x: number; y: number } },
   wall: Wall,
