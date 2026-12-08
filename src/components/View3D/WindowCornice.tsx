@@ -27,7 +27,7 @@ const BAL_HEIGHT = 0.18;
 const BAL_WIDTH = 0.04;
 const BAL_GAP = 0.04;
 
-// ✅ دالة جديدة تعتمد على ExtrudeGeometry لضمان استقامة وحدة الحواف
+// ✅ دالة جديدة تعتمد على ExtrudeGeometry لضمان استقامة وحدة الحواف (مطابقة لإطار النافذة)
 function createExtrudedArchBand(
   rH: number,
   rV: number,
@@ -36,26 +36,30 @@ function createExtrudedArchBand(
   centerZ: number,
   bandDepth: number
 ): THREE.BufferGeometry {
-  const shape = new THREE.Shape();
   const outerRX = rH + bandWidth;
   const outerRY = rV + bandWidth;
-  
-  // رسم المقطع العرضي للقوس
-  shape.moveTo(-rH, archBase);
-  shape.lineTo(-outerRX, archBase);
-  shape.absellipse(0, archBase, outerRX, outerRY, Math.PI, 0, false, 0);
+
+  const shape = new THREE.Shape();
+  // 1. القوس الخارجي (من اليسار إلى اليمين)
+  shape.moveTo(-outerRX, archBase);
+  for (let i = 0; i <= 96; i++) {
+    const t = Math.PI - Math.PI * i / 96;
+    shape.lineTo(outerRX * Math.cos(t), archBase + outerRY * Math.sin(t));
+  }
+  // 2. القوس الداخلي (من اليمين إلى اليسار)
   shape.lineTo(rH, archBase);
-  shape.absellipse(0, archBase, rH, rV, 0, Math.PI, true, 0);
+  for (let i = 0; i <= 96; i++) {
+    const t = Math.PI * i / 96;
+    shape.lineTo(rH * Math.cos(t), archBase + rV * Math.sin(t));
+  }
   shape.closePath();
 
-  // بثق الشكل ليصبح مجسماً
   const geometry = new THREE.ExtrudeGeometry(shape, {
     depth: bandDepth,
     bevelEnabled: false,
-    curveSegments: 64,
+    curveSegments: 96,
   });
 
-  // توسيطه في المنتصف بالنسبة للمحور Z
   geometry.translate(0, 0, centerZ - bandDepth / 2);
   return geometry;
 }
@@ -131,7 +135,6 @@ export const WindowCornice: React.FC<Props> = ({
   const clippingPlanes = useSectionPlanes();
   const isArch = style === 'arch';
   
-  // لضمان ظهور الحواف حادة، نستخدم MeshStandardMaterial عادي، والهندسة الجديدة ستحافظ على الحدة
   const material = React.useMemo(() => new THREE.MeshStandardMaterial({ color, roughness, metalness, clippingPlanes, side: THREE.DoubleSide }), [color, roughness, metalness, clippingPlanes]);
   React.useEffect(() => () => material.dispose(), [material]);
 
@@ -157,6 +160,18 @@ export const WindowCornice: React.FC<Props> = ({
       );
     }
     positions.needsUpdate = true;
+
+    // ✅ إصلاح اتجاه الأوجه (Winding Order) لضمان الإضاءة الصحيحة
+    if (dir > 0 && geom.index) {
+      const index = geom.index;
+      for (let i = 0; i < index.count; i += 3) {
+        const temp = index.getX(i + 1);
+        index.setX(i + 1, index.getX(i + 2));
+        index.setX(i + 2, temp);
+      }
+      index.needsUpdate = true;
+    }
+
     geom.computeVertexNormals();
     return geom;
   }, [isArch, geo, midDist, len, rH, rV, archBase, CORNICE_WIDTH, CORNICE_DEPTH, halfTh, corniceLocalZ, sillHeight]);
