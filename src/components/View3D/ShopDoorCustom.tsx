@@ -4,17 +4,18 @@ import { useSectionPlanes } from './SectionContext';
 import type { View3DSettings } from './view3dTypes';
 import { getShopDoorGeometryLimits } from './shopDoorGeometry';
 
-// ✅ دالة معدلة: تبني القوس مع أرجل عمودية للأسفل ليتصل بالكورنيش الجانبي
+// ✅ دالة معدلة: ترسم القوس والأرجل بدقة مع دعم الإزاحة في المحور Z
 function createShopArchBandGeometry(
   w: number,
-  height: number, // ارتفاع النافذة بالكامل (vh)
+  height: number, // ارتفاع النافذة (vh)
   rise: number,
   innerOffset: number,
   outerOffset: number,
-  depth: number
+  depth: number,
+  zOffset: number = 0
 ): THREE.BufferGeometry {
   const rx = w / 2;
-  const baseY = height - rise; // النقطة التي يبدأ منها الانحناء
+  const baseY = height - rise;
   const segments = 64;
 
   const positions: number[] = [];
@@ -22,7 +23,7 @@ function createShopArchBandGeometry(
 
   const path: { ix: number, iy: number, ox: number, oy: number }[] = [];
 
-  // 1. إضافة الرجل العمودية اليسرى (من الأسفل إلى بداية القوس)
+  // 1. الرجل العمودية اليسرى
   if (baseY > 0) {
     path.push({
       ix: -rx + innerOffset, iy: 0,
@@ -30,7 +31,7 @@ function createShopArchBandGeometry(
     });
   }
 
-  // 2. إضافة القوس المنحني
+  // 2. القوس المنحني
   for (let i = 0; i <= segments; i++) {
     const t = Math.PI - Math.PI * i / segments;
     const x = rx * Math.cos(t);
@@ -47,7 +48,7 @@ function createShopArchBandGeometry(
     });
   }
 
-  // 3. إضافة الرجل العمودية اليمنى (من نهاية القوس إلى الأسفل)
+  // 3. الرجل العمودية اليمنى
   if (baseY > 0) {
     path.push({
       ix: rx + innerOffset, iy: 0,
@@ -55,8 +56,8 @@ function createShopArchBandGeometry(
     });
   }
 
-  const back = 0;
-  const front = depth;
+  const back = zOffset;
+  const front = zOffset + depth;
 
   for (let i = 0; i < path.length; i++) {
     const p = path[i];
@@ -72,7 +73,6 @@ function createShopArchBandGeometry(
     indices.push(a + 1, b + 1, a + 3, b + 1, b + 3, a + 3); // outer
   }
 
-  // إغلاق الأطراف السفلية
   const last = (path.length - 1) * 4;
   indices.push(0, 1, 2, 1, 3, 2);
   indices.push(last, last + 2, last + 1, last + 1, last + 2, last + 3);
@@ -109,19 +109,22 @@ export function ShopDoorCustom({ width: w, height: h, thickness, sign, settings:
   const glassSeal = .006;
   const glassOutline = React.useMemo(() => { const a = new THREE.Shape(), left = -w / 2 + frame - glassSeal, right = w / 2 - frame + glassSeal, steps = 96, topInset = arch ? -glassSeal : frame - glassSeal, bottom = frame - glassSeal; a.moveTo(left, bottom); a.lineTo(right, bottom); for (let i = 0; i <= steps; i++) { const x = right - (right - left) * i / steps; a.lineTo(x, curve(x) - topInset); } a.closePath(); return a; }, [w, vh, rise, frame, arch, glassSeal]);
 
-  // ✅ استخدام الدوال الهندسية المعدلة (تبدأ من 0 لتمتد على طول النافذة)
-  const archHeadFrame = React.useMemo(() => createShopArchBandGeometry(w, vh, rise, 0, frame, 0.06), [w, vh, rise, frame]);
-  const archedCornice = React.useMemo(() => createShopArchBandGeometry(w, vh, rise, 0, frame + t, d), [w, vh, rise, frame, t, d]);
-  const archedCorniceCap = React.useMemo(() => createShopArchBandGeometry(w, vh, rise, frame + t, frame + t + t * .35, d * 1.4), [w, vh, rise, frame, t, d]);
+  const sideCorniceWidth = show && transom && arch && rise > 0 && s.shopTopCornice !== false ? frame + t + ((style === 'stepped' || style === 'classic' || style === 'bold') ? t * .35 : 0) : t;
+  
+  // ✅ حساب إزاحة العمق للقوس ليتطابق مع الأعمدة
+  const zOffsetBase = style === 'legacy' ? -(thickness / 2 + d) : -sign * (thickness / 2);
+  
+  const archHeadFrame = React.useMemo(() => createShopArchBandGeometry(w, vh, rise, 0, frame, 0.06, transomFrameCenterZ - 0.03), [w, vh, rise, frame, transomFrameCenterZ]);
+  const archedCornice = React.useMemo(() => createShopArchBandGeometry(w, vh, rise, 0, sideCorniceWidth, d, zOffsetBase), [w, vh, rise, sideCorniceWidth, d, zOffsetBase]);
+  const archedCorniceCap = React.useMemo(() => {
+    const capWidth = style === 'stepped' || style === 'classic' || style === 'bold' ? t * .35 : 0;
+    return createShopArchBandGeometry(w, vh, rise, sideCorniceWidth, sideCorniceWidth + capWidth, d * 1.4, zOffsetBase - sign * .05);
+  }, [w, vh, rise, sideCorniceWidth, t, d, zOffsetBase, sign, style]);
 
   React.useEffect(() => () => archHeadFrame.dispose(), [archHeadFrame]);
   React.useEffect(() => () => archedCornice.dispose(), [archedCornice]);
   React.useEffect(() => () => archedCorniceCap.dispose(), [archedCorniceCap]);
 
-  const archCorniceOn = show && transom && arch && rise > 0 && s.shopTopCornice !== false;
-  const archCorniceCapOn = archCorniceOn && (style === 'stepped' || style === 'classic' || style === 'bold');
-  const sideCorniceWidth = archCorniceOn ? frame + t + (archCorniceCapOn ? t * .35 : 0) : t;
-  
   const box = (key: string, x: number, yy: number, zz: number, ww: number, hh: number, dd: number, c: string, r = .6) => <mesh key={key} position={[x, yy, zz]}><boxGeometry args={[ww, hh, dd]} /><meshStandardMaterial color={c} roughness={r} clippingPlanes={clippingPlanes} /></mesh>;
   
   const trim = (key: string, x: number, yy: number, ww: number, hh: number, vertical = false) => {
@@ -162,8 +165,7 @@ export function ShopDoorCustom({ width: w, height: h, thickness, sign, settings:
         const n = Math.max(1, Math.min(8, Math.round(s.shopTransomDivisions ?? 4))); const x = -w / 2 + frame / 2 + (w - frame) * i / n; const edge = i === 0 || i === n; const inner = style === 'legacy' && !arch && !edge; const barBottom = frame - glassSeal; const barTop = arch ? curve(x) + .008 : vh - frame + glassSeal; const barHeight = Math.max(.001, barTop - barBottom); return box('frame' + i, x, y + barBottom + barHeight / 2, transomFrameCenterZ, inner ? Math.min(.04, frame) : frame, barHeight, inner ? .054 : .06, s.windowFrameColor);
       })}
       
-      {/* ✅ استخدام الهندسة الجديدة لإطار القوس */}
-      {arch ? <mesh position={[0, y, transomFrameCenterZ - .03]}><primitive object={archHeadFrame} attach="geometry" /><meshStandardMaterial color={s.windowFrameColor} clippingPlanes={clippingPlanes} side={THREE.DoubleSide} /></mesh> : <mesh position={[0, y + vh - frame / 2, transomFrameCenterZ]}><boxGeometry args={[w, frame, .06]} /><meshStandardMaterial color={s.windowFrameColor} clippingPlanes={clippingPlanes} /></mesh>}
+      {arch ? <mesh position={[0, y, 0]}><primitive object={archHeadFrame} attach="geometry" /><meshStandardMaterial color={s.windowFrameColor} clippingPlanes={clippingPlanes} side={THREE.DoubleSide} /></mesh> : <mesh position={[0, y + vh - frame / 2, transomFrameCenterZ]}><boxGeometry args={[w, frame, .06]} /><meshStandardMaterial color={s.windowFrameColor} clippingPlanes={clippingPlanes} /></mesh>}
 
       {arch && <mesh position={[0, y, sign > 0 ? 0 : -thickness]}><extrudeGeometry args={[(() => { const a = new THREE.Shape(); a.moveTo(-w / 2, vh); a.lineTo(w / 2, vh); for (let i = 0; i <= 64; i++) { const x = w / 2 - w * i / 64; a.lineTo(x, curve(x)); } a.closePath(); return a; })(), { depth: thickness, bevelEnabled: false, curveSegments: 64 }]} /><meshStandardMaterial color={s.shopBaseColor} clippingPlanes={clippingPlanes} /></mesh>}
       
@@ -171,21 +173,17 @@ export function ShopDoorCustom({ width: w, height: h, thickness, sign, settings:
     </>}
     
   {show && s.shopSideCornice !== false && [-1, 1].map(side => {
-  // ✅ تعديل جوهري: الكورنيش الجانبي يتوقف عند العتبة الفاصلة (y) إذا كانت النافذة مقوسة
   const sideCorniceHeight = arch && transom ? y : total;
   return (
     <React.Fragment key={side}>
-      {/* تم حذف side-gap-filler لأن القوس الجديد يغطي الفراغ بالكامل */}
-      
-      {/* ✅ رسم الكرنيش الجانبي بالارتفاع الجديد */}
       {trim('side' + side, side * (w + sideCorniceWidth) / 2, sideCorniceHeight / 2, sideCorniceWidth, sideCorniceHeight, true)}
     </React.Fragment>
   );
 })}
     
-    {/* ✅ استخدام الهندسة الجديدة لكورنيش القوس (يبدأ من العتبة ويصعد) */}
+    {/* ✅ تم وضع القوس في مركز Z ليتطابق مع الأعمدة تماماً */}
     {show && s.shopTopCornice !== false && (arch && transom && rise > 0 ? (
-      <mesh position={[0, y, sign > 0 ? -thickness / 2 - d : thickness / 2]}>
+      <mesh position={[0, y, 0]}>
         <primitive object={archedCornice} attach="geometry" />
         <meshStandardMaterial color={color} roughness={roughness} clippingPlanes={clippingPlanes} side={THREE.DoubleSide} />
       </mesh>
@@ -194,10 +192,10 @@ export function ShopDoorCustom({ width: w, height: h, thickness, sign, settings:
     ))}
     
     {show && s.shopTopCornice !== false && (style === 'stepped' || style === 'classic' || style === 'bold') && arch && transom && rise > 0 ? (
-      <mesh position={[0, y, sign > 0 ? -thickness / 2 - d * 1.4 : thickness / 2]}>
+      <mesh position={[0, y, 0]}>
         <primitive object={archedCorniceCap} attach="geometry" />
         <meshStandardMaterial color={color} roughness={roughness} clippingPlanes={clippingPlanes} side={THREE.DoubleSide} />
       </mesh>
     ) : show && s.shopTopCornice !== false && (style === 'stepped' || style === 'classic' || style === 'bold') && !arch && box('cap', 0, total + t * 1.175, -sign * (d * 1.4 / 2 - .001), w + 2.5 * t, t * .35, d * 1.4, color, roughness)}
   </group>;
-    }
+                }
