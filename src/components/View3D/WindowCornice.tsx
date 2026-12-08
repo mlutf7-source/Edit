@@ -27,8 +27,75 @@ const BAL_HEIGHT = 0.18;
 const BAL_WIDTH = 0.04;
 const BAL_GAP = 0.04;
 
-// ✅ دالة جديدة تعتمد على ExtrudeGeometry لضمان استقامة وحدة الحواف (مطابقة لإطار النافذة)
-function createExtrudedArchBand(
+// ✅ دالة بناء القوس مباشرة في 3D (Parametric Geometry)
+function createCurvedArchBand(
+  rH: number,
+  rV: number,
+  archBase: number,
+  bandWidth: number,
+  centerZ: number,
+  bandDepth: number,
+  mapPoint: (x: number, y: number, z: number) => THREE.Vector3
+): THREE.BufferGeometry {
+  const segments = 64; // عدد كافٍ من المقاطع لضمان نعومة تامة
+  const positions: number[] = [];
+  const indices: number[] = [];
+
+  for (let i = 0; i <= segments; i++) {
+    const t = Math.PI - Math.PI * (i / segments);
+    const x = rH * Math.cos(t);
+    const y = archBase + rV * Math.sin(t);
+
+    // حساب المتجه العمودي (Normal Vector) على القطع الناقص
+    const tx = -rH * Math.sin(t);
+    const ty = rV * Math.cos(t);
+    const tangentLength = Math.hypot(tx, ty) || 1;
+    const nx = ty / tangentLength;
+    const ny = -tx / tangentLength;
+
+    const innerX = x;
+    const innerY = y;
+    const outerX = x + nx * bandWidth;
+    const outerY = y + ny * bandWidth;
+
+    const back = centerZ - bandDepth / 2;
+    const front = centerZ + bandDepth / 2;
+
+    const p1 = mapPoint(innerX, innerY, back);
+    const p2 = mapPoint(outerX, outerY, back);
+    const p3 = mapPoint(innerX, innerY, front);
+    const p4 = mapPoint(outerX, outerY, front);
+
+    positions.push(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, p3.x, p3.y, p3.z, p4.x, p4.y, p4.z);
+  }
+
+  for (let i = 0; i < segments; i++) {
+    const a = i * 4;
+    const b = (i + 1) * 4;
+    // الوجه الخلفي
+    indices.push(a, b, a + 1, b, b + 1, a + 1);
+    // الوجه الأمامي
+    indices.push(a + 2, a + 3, b + 2, b + 2, a + 3, b + 3);
+    // الوجه الداخلي
+    indices.push(a, a + 2, b, b, a + 2, b + 2);
+    // الوجه الخارجي
+    indices.push(a + 1, b + 1, a + 3, b + 1, b + 3, a + 3);
+  }
+
+  // إغلاق الأطراف اليمنى واليسرى
+  indices.push(0, 1, 2, 1, 3, 2);
+  const end = segments * 4;
+  indices.push(end, end + 2, end + 1, end + 1, end + 2, end + 3);
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+// ✅ للجدران المستقيمة نستخدم ExtrudeGeometry العادي لأنه يعمل بشكل ممتاز
+function createStraightArchBand(
   rH: number,
   rV: number,
   archBase: number,
@@ -38,35 +105,29 @@ function createExtrudedArchBand(
 ): THREE.BufferGeometry {
   const outerRX = rH + bandWidth;
   const outerRY = rV + bandWidth;
-  
   const shape = new THREE.Shape();
   
-  // 1. رسم القوس الخارجي (من اليسار إلى اليمين، للأعلى)
   shape.moveTo(-outerRX, archBase);
   for (let i = 0; i <= 96; i++) {
     const t = Math.PI - Math.PI * i / 96;
     shape.lineTo(outerRX * Math.cos(t), archBase + outerRY * Math.sin(t));
   }
-  
-  // 2. رسم القوس الداخلي (من اليمين إلى اليسار، للأعلى)
   shape.lineTo(rH, archBase);
   for (let i = 0; i <= 96; i++) {
     const t = Math.PI * i / 96;
     shape.lineTo(rH * Math.cos(t), archBase + rV * Math.sin(t));
   }
-  
   shape.closePath();
 
-  // نستخدم curveSegments عالٍ جداً لضمان نعومة القوس عند ثنيه على الجدران المنحنية
   const geometry = new THREE.ExtrudeGeometry(shape, {
     depth: bandDepth,
     bevelEnabled: false,
     curveSegments: 128, 
   });
-
   geometry.translate(0, 0, centerZ - bandDepth / 2);
   return geometry;
 }
+
 function getOpeningStart(
   el: { position: number; width: number; center?: { x: number; y: number } },
   wall: Wall,
@@ -123,7 +184,6 @@ export const WindowCornice: React.FC<Props> = ({
   const geo = React.useMemo(() => getCurvedWallGeometry(wall), [wall]);
 
   const straightSign = getWallInteriorSign(wall);
-  // ✅ ربط المنسوب بمنسوب النافذة
   const sillHeight = win.elevation ?? 0.8;
   const W = win.width;
   const H = win.height;
@@ -145,43 +205,24 @@ export const WindowCornice: React.FC<Props> = ({
     if (!isArch || !geo) return null;
     const arcAngle = chordFractionToArcAngle(midDist / len, geo);
     const dir = geo.arcSpan > 0 ? 1 : -1;
-    const geom = createExtrudedArchBand(rH, rV, archBase, CORNICE_WIDTH, corniceLocalZ, CORNICE_DEPTH);
     
-    const positions = geom.attributes.position;
-    for (let i = 0; i < positions.count; i++) {
-      const x = positions.getX(i);
-      const y = positions.getY(i);
-      const z = positions.getZ(i);
-      
-      const angle = arcAngle + dir * (x / geo.radius);
-      const radius = geo.radius + halfTh + z;
-      
-      positions.setXYZ(i, 
-        geo.center.x + radius * Math.cos(angle), 
-        sillHeight + y, 
-        geo.center.y + radius * Math.sin(angle)
-      );
-    }
-    positions.needsUpdate = true;
-
-    // ✅ إصلاح اتجاه الأوجه (Winding Order) لضمان الإضاءة الصحيحة
-    if (dir > 0 && geom.index) {
-      const index = geom.index;
-      for (let i = 0; i < index.count; i += 3) {
-        const temp = index.getX(i + 1);
-        index.setX(i + 1, index.getX(i + 2));
-        index.setX(i + 2, temp);
+    return createCurvedArchBand(
+      rH, rV, archBase, CORNICE_WIDTH, corniceLocalZ, CORNICE_DEPTH,
+      (x, y, z) => {
+        const angle = arcAngle + dir * (x / geo.radius);
+        const radius = geo.radius + halfTh + z;
+        return new THREE.Vector3(
+          geo.center.x + radius * Math.cos(angle),
+          sillHeight + y,
+          geo.center.y + radius * Math.sin(angle)
+        );
       }
-      index.needsUpdate = true;
-    }
-
-    geom.computeVertexNormals();
-    return geom;
+    );
   }, [isArch, geo, midDist, len, rH, rV, archBase, CORNICE_WIDTH, CORNICE_DEPTH, halfTh, corniceLocalZ, sillHeight]);
 
   const straightArchGeometry = React.useMemo(() => {
     if (!isArch || geo) return null;
-    const geom = createExtrudedArchBand(rH, rV, archBase, CORNICE_WIDTH, corniceLocalZ, CORNICE_DEPTH);
+    const geom = createStraightArchBand(rH, rV, archBase, CORNICE_WIDTH, corniceLocalZ, CORNICE_DEPTH);
     geom.translate(0, sillHeight, 0);
     return geom;
   }, [isArch, geo, rH, rV, archBase, CORNICE_WIDTH, CORNICE_DEPTH, sillHeight, corniceLocalZ]);
