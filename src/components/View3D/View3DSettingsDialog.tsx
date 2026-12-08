@@ -57,8 +57,23 @@ const View3DSettingsDialogComponent: React.FC<Props> = ({
   const resetAvailable = editingTarget === 'global' || !!onClearFloorOverride;
   const sectionProps = { settings: displayedSettings, update, shopDoorDimensions };
   return (
-    <div role="presentation" style={overlayStyle}>
-      <div role="dialog" aria-modal="true" aria-label="إعدادات المنظور ثلاثي الأبعاد" dir="rtl" style={dialogStyle}>
+  <div 
+    role="presentation" 
+    style={{ 
+      ...overlayStyle, 
+      // ✅ عند الطي: اذهب لأعلى الشاشة واجعل الخلفية شفافة
+      alignItems: isCollapsed ? 'flex-start' : 'center',
+      background: isCollapsed ? 'transparent' : 'rgba(2, 8, 18, .78)',
+      pointerEvents: isCollapsed ? 'none' : 'auto' // يسمح بالتفاعل مع المنظور عند الطي
+    }}
+  >
+    <div 
+      role="dialog" 
+      aria-modal="true" 
+      aria-label="إعدادات المنظور ثلاثي الأبعاد" 
+      dir="rtl" 
+      style={{ ...dialogStyle, pointerEvents: 'auto' }} // اللوحة نفسها تبقى قابلة للنقر
+    >
         <header style={headerStyle}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
             <StudioIcon name="settings" size={21} />
