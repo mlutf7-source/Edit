@@ -122,7 +122,7 @@ export function getArchWindowGeometry(
     rH,
     rV,
     archBase,
-    sillHeight: SILL_HEIGHT,
+    sillHeight: win.elevation ?? 0.8, // ✅ قراءة منسوب النافذة
   };
       }
 export function splitWallByOpenings(
