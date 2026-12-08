@@ -152,16 +152,17 @@ export function splitWallByOpenings(
   const localOpenings: Opening[] = []; 
 
   windows
-    .filter(w => w.wallId === wall.id)
-    .forEach(w => {
-      const startDist = getOpeningStart(w, wall);
-      localOpenings.push({
-        start: startDist,
-        end: startDist + w.width,
-        bottom: SILL_HEIGHT,
-        top: SILL_HEIGHT + w.height,
-      });
+  .filter(w => w.wallId === wall.id)
+  .forEach(w => {
+    const startDist = getOpeningStart(w, wall);
+    const elev = w.elevation ?? 0.8; // ✅ قراءة منسوب النافذة
+    localOpenings.push({
+      start: startDist,
+      end: startDist + w.width,
+      bottom: elev,
+      top: elev + w.height,
     });
+  });
     
   doors
     .filter(d => d.wallId === wall.id)
