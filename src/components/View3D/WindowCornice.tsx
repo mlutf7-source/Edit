@@ -138,7 +138,8 @@ export const WindowCornice: React.FC<Props> = ({
 
 // normalSign يحدد جهة امتداد سماكة الجدار إلى الداخل.
 const straightSign = getWallInteriorSign(wall);
-  const sillHeight = 1.0;
+  // ✅ استخدام منسوب النافذة الفعلي (مع 0.8 كقيمة افتراضية)
+const sillHeight = win.elevation ?? 0.8;
   const W = win.width;
   const H = win.height;
   const rH = W / 2;
