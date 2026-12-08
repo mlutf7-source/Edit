@@ -10,7 +10,7 @@ export interface RasterLineExtractionOptions {
   suppressHatches?: boolean;
 }
 
-const MAX_SIDE = 1000;
+const MAX_SIDE = 1500; // زيادة الدقة لالتقاط الخطوط الرقيقة بشكل أفضل
 
 function isDarkRow(data: Uint8ClampedArray, width: number, y: number): number {
   let dark = 0;
@@ -100,16 +100,15 @@ function pathLength(path:number[],width:number):number {
   return length;
 }
 
-/** ✅ كشف التهشير عبر التباعد المنتظم (Arithmetic Progression) */
 function suppressHatchPaths(paths:number[][],width:number,height:number):number[][]{
   const maxDimension=Math.max(width,height);
   const ANGLE_BUCKET=Math.PI/18;
-  const MIN_HATCH_LINES=4;
+  const MIN_HATCH_LINES=5;
   const MIN_LEN_RATIO=0.02;
-  const MAX_LEN_RATIO=0.40;
+  const MAX_LEN_RATIO=0.35;
   const MIN_SPACING=2;
-  const MAX_SPACING=30;
-  const SPACING_TOL=0.35;
+  const MAX_SPACING=35;
+  const SPACING_TOL=0.4;
 
   const metrics = paths.map(path => {
     const first=path[0], last=path[path.length-1];
@@ -177,11 +176,13 @@ function suppressHatchPaths(paths:number[][],width:number,height:number):number[
   return metrics.filter(m=>!toRemove.has(m)).map(m=>m.path);
 }
 
-/** ✅ دمج المسارات المتوافقة (Collinear Merge) */
-function mergeCollinearPaths(paths:Point[][],angleTol:number=0.08,gapTol:number=15):Point[][]{
+// ✅ دالة دمج وتوصيل متطورة (Bridging & Merging)
+function robustMerge(paths:Point[][], maxDimension: number):Point[][]{
   if(paths.length<2)return paths;
-  const used=new Uint8Array(paths.length);
-  const result:Point[][]=[];
+  
+  const angleTol=0.06; 
+  const perpTol=4.5; // مسافة عمودية دقيقة جداً (تمنع دمج الجدران المتوازية)
+  const largeGapTol=maxDimension * 0.25; // السماح بفجوات ضخمة (لتخطي النصوص)
 
   const pathDir=(p:Point[])=>{
     const a=p[0], b=p[p.length-1];
@@ -199,6 +200,10 @@ function mergeCollinearPaths(paths:Point[][],angleTol:number=0.08,gapTol:number=
     return Math.abs((p.x-a.x)*nx+(p.y-a.y)*ny)<=tol;
   };
 
+  let result: Point[][] = [];
+  const used = new Uint8Array(paths.length);
+
+  // المرحلة الأولى: دمج الخطوط المتوافقة
   for(let i=0;i<paths.length;i++){
     if(used[i])continue;
     used[i]=1;
@@ -213,22 +218,26 @@ function mergeCollinearPaths(paths:Point[][],angleTol:number=0.08,gapTol:number=
         const other=paths[j];
         if(other.length<2)continue;
         const otherDir=pathDir(other);
+        
         if(angleDiff(dir.angle,otherDir.angle)>angleTol)continue;
 
         const head=merged[0], tail=merged[merged.length-1];
         const otherHead=other[0], otherTail=other[other.length-1];
+        
         const dHH=Math.hypot(head.x-otherHead.x,head.y-otherHead.y);
         const dHT=Math.hypot(head.x-otherTail.x,head.y-otherTail.y);
         const dTH=Math.hypot(tail.x-otherHead.x,tail.y-otherHead.y);
         const dTT=Math.hypot(tail.x-otherTail.x,tail.y-otherTail.y);
 
         const min=Math.min(dHH,dHT,dTH,dTT);
-        if(min>gapTol)continue;
+        if(min>largeGapTol)continue;
 
+        // تحديد ما إذا كانت النقطة البعيدة على نفس الاستقامة
         const chooseOther = dTH===min||dTT===min;
         const nearPt=chooseOther?otherHead:otherTail;
-        if(!farFromLine(nearPt,head,dir,Math.max(6,gapTol*0.6)))continue;
+        if(!farFromLine(nearPt,head,dir,perpTol))continue;
 
+        // الدمج
         if(dTH===min){ merged=[...merged,...other.slice(1)]; }
         else if(dTT===min){ merged=[...merged,...[...other].reverse().slice(1)]; }
         else if(dHH===min){ merged=[...[...other].reverse().slice(0,-1),...merged]; }
@@ -241,115 +250,60 @@ function mergeCollinearPaths(paths:Point[][],angleTol:number=0.08,gapTol:number=
     }
     result.push(merged);
   }
+
+  // المرحلة الثانية: سحب أطراف الخطوط وربطها بأقرب خط آخر (إذا كانت قريبة جداً)
+  for (let i = 0; i < result.length; i++) {
+    for (let isStart = 0; isStart <= 1; isStart++) {
+      const pt = isStart ? result[i][0] : result[i][result[i].length - 1];
+      let bestDist = maxDimension * 0.05; // مسافة قصوى للربط
+      let bestPath = -1;
+      let bestPt = null;
+
+      for (let j = 0; j < result.length; j++) {
+        if (i === j) continue;
+        const p1 = result[j][0];
+        const p2 = result[j][result[j].length - 1];
+        
+        // البحث عن أقرب نقطة على الخط الآخر
+        const lineDx = p2.x - p1.x;
+        const lineDy = p2.y - p1.y;
+        const lenSq = lineDx * lineDx + lineDy * lineDy;
+        if (lenSq === 0) continue;
+        
+        let t = ((pt.x - p1.x) * lineDx + (pt.y - p1.y) * lineDy) / lenSq;
+        t = Math.max(0, Math.min(1, t));
+        
+        const projX = p1.x + t * lineDx;
+        const projY = p1.y + t * lineDy;
+        const dist = Math.hypot(pt.x - projX, pt.y - projY);
+
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestPath = j;
+          bestPt = { x: projX, y: projY };
+        }
+      }
+
+      if (bestPt && bestPath !== -1) {
+        // سحب الطرف ليلتصق بالخط الآخر
+        if (isStart) result[i][0] = bestPt;
+        else result[i][result[i].length - 1] = bestPt;
+      }
+    }
+  }
+
   return result;
-}
-
-function simplify(points:Point[],epsilon:number):Point[]{
-  if(points.length<=2)return points;
-  const keep=new Uint8Array(points.length);keep[0]=1;keep[points.length-1]=1;
-  const stack:[number,number][]=[[0,points.length-1]];
-  while(stack.length){
-    const [start,end]=stack.pop()!;const first=points[start],last=points[end];let max=0,index=-1;
-    const dx=last.x-first.x,dy=last.y-first.y,denominator=dx*dx+dy*dy;
-    for(let i=start+1;i<end;i++){
-      const p=points[i],t=denominator?Math.max(0,Math.min(1,((p.x-first.x)*dx+(p.y-first.y)*dy)/denominator)):0;
-      const distance=Math.hypot(p.x-(first.x+t*dx),p.y-(first.y+t*dy));
-      if(distance>max){max=distance;index=i;}
-    }
-    if(index>=0&&max>epsilon){keep[index]=1;stack.push([start,index],[index,end]);}
-  }
-  return points.filter((_,index)=>keep[index]===1);
-}
-
-/** Replaces pixel stair-stepping with a fitted segment when the raster path is straight. */
-function fitStraightPath(points:Point[],tolerance:number):Point[]|null{
-  if(points.length<3)return null;
-  let samples=points;
-  const fit=(values:Point[])=>{
-    const mean=values.reduce((sum,p)=>({x:sum.x+p.x/values.length,y:sum.y+p.y/values.length}),{x:0,y:0});
-    let xx=0,yy=0,xy=0;
-    for(const p of values){const x=p.x-mean.x,y=p.y-mean.y;xx+=x*x;yy+=y*y;xy+=x*y;}
-    const angle=.5*Math.atan2(2*xy,xx-yy),axis={x:Math.cos(angle),y:Math.sin(angle)};
-    return {mean,axis};
-  };
-  for(let pass=0;pass<2;pass++){
-    const {mean,axis}=fit(samples),normal={x:-axis.y,y:axis.x};
-    const inliers=samples.filter(p=>Math.abs((p.x-mean.x)*normal.x+(p.y-mean.y)*normal.y)<=tolerance);
-    if(inliers.length<Math.max(3,Math.ceil(points.length*.72)))return null;
-    samples=inliers;
-  }
-  const {mean,axis}=fit(samples);
-  let min=Infinity,max=-Infinity,sumSquared=0;
-  const normal={x:-axis.y,y:axis.x};
-  for(const p of samples){
-    const along=(p.x-mean.x)*axis.x+(p.y-mean.y)*axis.y;
-    const across=(p.x-mean.x)*normal.x+(p.y-mean.y)*normal.y;
-    min=Math.min(min,along);max=Math.max(max,along);sumSquared+=across*across;
-  }
-  if(max-min<tolerance*3||Math.sqrt(sumSquared/samples.length)>tolerance*.7)return null;
-  return [
-    {x:mean.x+axis.x*min,y:mean.y+axis.y*min},
-    {x:mean.x+axis.x*max,y:mean.y+axis.y*max},
-  ];
-}
-
-/** Snaps nearby endpoints from different strokes to one junction without merging parallel lines. */
-function snapConnectedPathEndpoints(paths:Point[][],tolerance:number):Point[][]{
-  const endpoints:{pathIndex:number;point:Point;inward:Point}[]=[];
-  const startEndpointIndex:number[]=[],endEndpointIndex:number[]=[];
-  paths.forEach((path,pathIndex)=>{
-    if(path.length<2)return;
-    startEndpointIndex[pathIndex]=endpoints.length;
-    endpoints.push({pathIndex,point:path[0],inward:{x:path[1].x-path[0].x,y:path[1].y-path[0].y}});
-    const last=path.length-1;
-    endEndpointIndex[pathIndex]=endpoints.length;
-    endpoints.push({pathIndex,point:path[last],inward:{x:path[last-1].x-path[last].x,y:path[last-1].y-path[last].y}});
-  });
-  const parent=endpoints.map((_,index)=>index);
-  const find=(index:number):number=>{while(parent[index]!==index){parent[index]=parent[parent[index]];index=parent[index];}return index;};
-  const unite=(a:number,b:number)=>{const rootA=find(a),rootB=find(b);if(rootA!==rootB)parent[rootB]=rootA;};
-  const grid=new Map<string,number[]>(),cellSize=tolerance;
-  const cell=(value:number)=>Math.floor(value/cellSize);
-  for(let index=0;index<endpoints.length;index++){
-    const current=endpoints[index],cx=cell(current.point.x),cy=cell(current.point.y);
-    const currentLength=Math.hypot(current.inward.x,current.inward.y)||1;
-    for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(const otherIndex of grid.get(`${cx+dx},${cy+dy}`)??[]){
-      const other=endpoints[otherIndex];
-      if(other.pathIndex===current.pathIndex)continue;
-      if(Math.hypot(current.point.x-other.point.x,current.point.y-other.point.y)>tolerance)continue;
-      const otherLength=Math.hypot(other.inward.x,other.inward.y)||1;
-      const directionDot=(current.inward.x*other.inward.x+current.inward.y*other.inward.y)/(currentLength*otherLength);
-      if(directionDot<.96)unite(index,otherIndex);
-    }
-    const key=`${cx},${cy}`,bucket=grid.get(key)??[];bucket.push(index);grid.set(key,bucket);
-  }
-  const clusters=new Map<number,number[]>();
-  endpoints.forEach((_,index)=>{const root=find(index),members=clusters.get(root)??[];members.push(index);clusters.set(root,members);});
-  const replacements=new Map<number,Point>();
-  for(const members of clusters.values()){
-    if(members.length<2)continue;
-    const point=members.reduce((sum,index)=>({x:sum.x+endpoints[index].point.x/members.length,y:sum.y+endpoints[index].point.y/members.length}),{x:0,y:0});
-    for(const index of members)replacements.set(index,point);
-  }
-  return paths.map((path,pathIndex)=>{
-    const startIndex=startEndpointIndex[pathIndex]??-1,endIndex=endEndpointIndex[pathIndex]??-1;
-    if(startIndex<0||endIndex<0)return path;
-    const start=replacements.get(startIndex),end=replacements.get(endIndex);
-    if(!start&&!end)return path;
-    const next=[...path];if(start)next[0]=start;if(end)next[next.length-1]=end;return next;
-  });
 }
 
 function buildMask(data:Uint8ClampedArray,width:number,height:number,kind:'dark'|'color'):Uint8Array{
   const mask=new Uint8Array(width*height);
   for(let i=0,p=0;i<mask.length;i++,p+=4){
     const r=data[p],g=data[p+1],b=data[p+2],max=Math.max(r,g,b),min=Math.min(r,g,b),luma=.2126*r+.7152*g+.0722*b;
-    mask[i]=kind==='dark' ? (luma<112&&max-min<58?1:0) : (max-min>42&&max>95?1:0);
+    mask[i]=kind==='dark' ? (luma<128&&max-min<60?1:0) : (max-min>40&&max>90?1:0);
   }
   return mask;
 }
 
-/** Finds long dark and coloured strokes, thins them, then converts their centerlines to polylines. */
 export async function extractRasterLinePaths(url:string,options:RasterLineExtractionOptions={}):Promise<RasterLineExtraction>{
   const image=new Image();
   await new Promise<void>((resolve,reject)=>{image.onload=()=>resolve();image.onerror=()=>reject(new Error('تعذر قراءة الصورة لاستخراج خطوطها.'));image.src=url;});
@@ -362,13 +316,16 @@ export async function extractRasterLinePaths(url:string,options:RasterLineExtrac
   if(!context)throw new Error('تعذر تجهيز الصورة للتحليل.');
   context.drawImage(image,0,0,width,height);
   const data=context.getImageData(0,0,width,height).data;
+  
   let top=0,bottom=height;
   while(top<height*.18&&isDarkRow(data,width,top)>.62)top++;
   while(bottom>height*.90&&isDarkRow(data,width,bottom-1)>.62)bottom--;
   if(top>0&&top<8)top=0;
   if(height-bottom>0&&height-bottom<8)bottom=height;
+  
   const output:Point[][]=[];
   const sourceScaleX=sourceWidth/width,sourceScaleY=sourceHeight/height;
+  
   for(const kind of ['dark','color'] as const){
     const mask=buildMask(data,width,height,kind);
     for(let y=0;y<top;y++)mask.fill(0,y*width,(y+1)*width);
@@ -376,23 +333,19 @@ export async function extractRasterLinePaths(url:string,options:RasterLineExtrac
     thin(mask,width,height);
     const traced=tracePaths(mask,width,height);
     const candidates=options.suppressHatches===false?traced:suppressHatchPaths(traced,width,height);
+    
     for(const path of candidates){
       const length=pathLength(path,width);
       if(length<Math.max(16,Math.max(width,height)*.014))continue;
       const points=path.map(index=>({x:(index%width)*sourceScaleX,y:Math.floor(index/width)*sourceScaleY}));
-      const simplified=simplify(points,Math.max(sourceScaleX,sourceScaleY)*1.0);
-      const straight=fitStraightPath(points,Math.max(sourceScaleX,sourceScaleY)*1.2);
-      if(straight)output.push(straight);
-      else if(simplified.length>=2)output.push(simplified);
+      if(points.length>=2) output.push(points);
       if(output.length>=4000)break;
     }
     if(output.length>=4000)break;
   }
-  const merged=mergeCollinearPaths(
-    output,
-    Math.max(sourceScaleX,sourceScaleY)*0.08,
-    Math.max(8,Math.max(sourceWidth,sourceHeight)*0.012)
-  );
-  const endpointTolerance=Math.max(sourceWidth,sourceHeight)*.006;
-  return {sourceWidth,sourceHeight,paths:snapConnectedPathEndpoints(merged,Math.max(4,endpointTolerance))};
-  }
+  
+  // ✅ تطبيق الدمج والتوصيل المتطور
+  const merged=robustMerge(output, Math.max(sourceWidth, sourceHeight));
+  
+  return {sourceWidth,sourceHeight,paths:merged};
+                            }
