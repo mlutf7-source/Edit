@@ -18,13 +18,11 @@ function buildMask(data: Uint8ClampedArray, width: number, height: number): Uint
     const r = data[p], g = data[p + 1], b = data[p + 2];
     const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
     const max = Math.max(r, g, b), min = Math.min(r, g, b);
-    // التقاط الحبر الداكن والخطوط الزرقاء
     mask[i] = (luma < 128 && max - min < 60) || (max - min > 40 && max > 90) ? 1 : 0;
   }
   return mask;
 }
 
-// 1. تنعيم الخطوط (Skeletonization)
 function thin(mask: Uint8Array, width: number, height: number): void {
   const remove: number[] = [];
   let changed = true;
@@ -104,7 +102,6 @@ function pathLength(path:number[],width:number):number {
   return length;
 }
 
-// 2. حذف التهشير (يعتمد على حذف الخطوط القصيرة المتوازية)
 function suppressHatchPaths(paths:number[][],width:number,height:number):number[][]{
   const maxDimension=Math.max(width,height);
   const ANGLE_BUCKET=Math.PI/18;
@@ -181,7 +178,7 @@ function suppressHatchPaths(paths:number[][],width:number,height:number):number[
   return metrics.filter(m=>!toRemove.has(m)).map(m=>m.path);
 }
 
-// 3. تحويل الخطوط الملتقطة إلى خطوط مستقيمة رياضية (البداية والنهاية فقط)
+// 1. تحويل الخطوط الملتقطة إلى خطوط مستقيمة رياضية
 function fitStraightPath(points: Point[], tolerance: number): Point[] | null {
   if (points.length < 3) return null;
   let samples = points;
@@ -201,7 +198,7 @@ function fitStraightPath(points: Point[], tolerance: number): Point[] | null {
     const { mean, axis } = fit(samples);
     const normal = { x: -axis.y, y: axis.x };
     const inliers = samples.filter(p => Math.abs((p.x - mean.x) * normal.x + (p.y - mean.y) * normal.y) <= tolerance);
-    if (inliers.length < Math.max(3, Math.ceil(points.length * 0.75))) return null; // إذا كان منحنياً، اتركه
+    if (inliers.length < Math.max(3, Math.ceil(points.length * 0.75))) return null;
     samples = inliers;
   }
 
@@ -223,14 +220,14 @@ function fitStraightPath(points: Point[], tolerance: number): Point[] | null {
   ];
 }
 
-// 4. لحم الخطوط المقطوعة (بسبب النصوص)
+// 2. لحم الخطوط المقطوعة (بسبب النصوص)
 function mergeLines(paths: Point[][], maxDimension: number): Point[][] {
   if (paths.length < 2) return paths;
   let merged = true;
   let result = [...paths];
   
-  const angleTol = 0.05; // 3 درجات
-  const gapTol = maxDimension * 0.15; // مسافة اللحم
+  const angleTol = 0.05;
+  const gapTol = maxDimension * 0.15;
 
   while (merged) {
     merged = false;
@@ -273,6 +270,53 @@ function mergeLines(paths: Point[][], maxDimension: number): Point[][] {
   return result;
 }
 
+// 3. ✅ جديد: توصيل الزوايا (سد الفراغات بين نهايات الخطوط)
+function snapCorners(lines: Point[][], tolerance: number): Point[][] {
+  const endpoints: { lineIdx: number; ptIdx: number; pt: Point }[] = [];
+  lines.forEach((line, idx) => {
+    endpoints.push({ lineIdx: idx, ptIdx: 0, pt: line[0] });
+    endpoints.push({ lineIdx: idx, ptIdx: 1, pt: line[1] });
+  });
+
+  const visited = new Array(endpoints.length).fill(false);
+
+  for (let i = 0; i < endpoints.length; i++) {
+    if (visited[i]) continue;
+    
+    const cluster = [i];
+    visited[i] = true;
+    
+    // البحث عن أي نهايات خطوط أخرى قريبة جداً من هذه النهاية
+    for (let j = i + 1; j < endpoints.length; j++) {
+      if (visited[j]) continue;
+      const p1 = endpoints[i].pt;
+      const p2 = endpoints[j].pt;
+      if (Math.hypot(p1.x - p2.x, p1.y - p2.y) <= tolerance) {
+        cluster.push(j);
+        visited[j] = true;
+      }
+    }
+
+    // إذا وجدنا أكثر من نهاية في نفس المنطقة، نلحمهم في نقطة واحدة (المنتصف)
+    if (cluster.length > 1) {
+      let sumX = 0;
+      let sumY = 0;
+      for (const idx of cluster) {
+        sumX += endpoints[idx].pt.x;
+        sumY += endpoints[idx].pt.y;
+      }
+      const centerX = sumX / cluster.length;
+      const centerY = sumY / cluster.length;
+      
+      for (const idx of cluster) {
+        const ep = endpoints[idx];
+        lines[ep.lineIdx][ep.ptIdx] = { x: centerX, y: centerY };
+      }
+    }
+  }
+  return lines;
+}
+
 export async function extractRasterLinePaths(url: string, options: RasterLineExtractionOptions = {}): Promise<RasterLineExtraction> {
   const image = new Image();
   await new Promise<void>((resolve, reject) => {
@@ -312,20 +356,20 @@ export async function extractRasterLinePaths(url: string, options: RasterLineExt
     if (length < Math.max(16, Math.max(width, height) * 0.014)) continue;
     
     const points = path.map(index => ({ x: (index % width) * sourceScaleX, y: Math.floor(index / width) * sourceScaleY }));
-    
-    // نجبر الخط على أن يكون مستقيماً 100% إذا كان يميل للاستقامة
     const straight = fitStraightPath(points, Math.max(sourceScaleX, sourceScaleY) * 1.5);
     
     if (straight) {
       output.push(straight);
     } else {
-      // إذا كان منحنى، نأخذ البداية والنهاية فقط (لتبسيطه)
       if (points.length >= 2) output.push([points[0], points[points.length - 1]]);
     }
   }
   
-  // لحم الخطوط المقطوعة
+  // 1. لحم الخطوط المقطوعة
   const merged = mergeLines(output, Math.max(sourceWidth, sourceHeight));
   
-  return { sourceWidth, sourceHeight, paths: merged };
-    }
+  // 2. ✅ توصيل الزوايا (بهامش 1.5% من حجم الصورة)
+  const finalPaths = snapCorners(merged, Math.max(sourceWidth, sourceHeight) * 0.015);
+  
+  return { sourceWidth, sourceHeight, paths: finalPaths };
+      }
