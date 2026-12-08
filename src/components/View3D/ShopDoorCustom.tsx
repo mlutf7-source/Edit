@@ -155,7 +155,18 @@ export function ShopDoorCustom({ width: w, height: h, thickness, sign, settings:
       {band > 0 && show && s.shopSeparatorCornice !== false && trim('separator', 0, sh + band / 2, style === 'legacy' || s.shopSideCornice === false ? w : w, band)}
     </>}
     
-    {show && s.shopSideCornice !== false && [-1, 1].map(side => trim('side' + side, side * (w + sideCorniceWidth) / 2, total / 2, sideCorniceWidth, total, true))}
+  {show && s.shopSideCornice !== false && [-1, 1].map(side => {
+  // ✅ حساب الارتفاع الفعلي للكرنيش الجانبي (يتوقف عند بداية القوس)
+  const sideCorniceHeight = arch ? (total - rise) : total;
+  return (
+    <React.Fragment key={side}>
+      {/* ✅ ملء الفجوة المثلثة أعلى الكرنيش الجانبي بلون الجدار لإخفاء الفراغ */}
+      {arch && box('side-gap-filler' + side, side * (w + sideCorniceWidth) / 2, total - rise / 2, 0, sideCorniceWidth, rise, thickness, s.shopBaseColor)}
+      {/* ✅ رسم الكرنيش الجانبي بالارتفاع الجديد */}
+      {trim('side' + side, side * (w + sideCorniceWidth) / 2, sideCorniceHeight / 2, sideCorniceWidth, sideCorniceHeight, true)}
+    </React.Fragment>
+  );
+})}
     
     {/* ✅ استخدام الهندسة الجديدة لكورنيش القوس */}
     {show && s.shopTopCornice !== false && (arch && transom && rise > 0 ? (
