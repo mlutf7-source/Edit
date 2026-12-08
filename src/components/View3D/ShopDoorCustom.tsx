@@ -4,26 +4,33 @@ import { useSectionPlanes } from './SectionContext';
 import type { View3DSettings } from './view3dTypes';
 import { getShopDoorGeometryLimits } from './shopDoorGeometry';
 
-// ✅ دالة جديدة لبناء شريط القوس كمجسم ثلاثي الأبعاد (Parametric Geometry)
-// تضمن حوافاً حادة وتمنع التشوه أو الالتواء
+// ✅ دالة معدلة: تبني القوس مع أرجل عمودية للأسفل ليتصل بالكورنيش الجانبي
 function createShopArchBandGeometry(
   w: number,
-  height: number,
+  height: number, // ارتفاع النافذة بالكامل (vh)
   rise: number,
   innerOffset: number,
   outerOffset: number,
   depth: number
 ): THREE.BufferGeometry {
   const rx = w / 2;
-  const baseY = height - rise;
+  const baseY = height - rise; // النقطة التي يبدأ منها الانحناء
   const segments = 64;
 
   const positions: number[] = [];
   const indices: number[] = [];
 
-  const back = 0;
-  const front = depth;
+  const path: { ix: number, iy: number, ox: number, oy: number }[] = [];
 
+  // 1. إضافة الرجل العمودية اليسرى (من الأسفل إلى بداية القوس)
+  if (baseY > 0) {
+    path.push({
+      ix: -rx + innerOffset, iy: 0,
+      ox: -rx + outerOffset, oy: 0
+    });
+  }
+
+  // 2. إضافة القوس المنحني
   for (let i = 0; i <= segments; i++) {
     const t = Math.PI - Math.PI * i / segments;
     const x = rx * Math.cos(t);
@@ -31,36 +38,44 @@ function createShopArchBandGeometry(
     const tx = -rx * Math.sin(t);
     const ty = rise * Math.cos(t);
     const length = Math.hypot(tx, ty) || 1;
-
     const nx = ty / length;
     const ny = -tx / length;
 
-    const ix = x + nx * innerOffset;
-    const iy = y + ny * innerOffset;
-    const ox = x + nx * outerOffset;
-    const oy = y + ny * outerOffset;
-
-    // p1: inner back, p2: outer back, p3: inner front, p4: outer front
-    positions.push(ix, iy, back, ox, oy, back, ix, iy, front, ox, oy, front);
+    path.push({
+      ix: x + nx * innerOffset, iy: y + ny * innerOffset,
+      ox: x + nx * outerOffset, oy: y + ny * outerOffset
+    });
   }
 
-  for (let i = 0; i < segments; i++) {
+  // 3. إضافة الرجل العمودية اليمنى (من نهاية القوس إلى الأسفل)
+  if (baseY > 0) {
+    path.push({
+      ix: rx + innerOffset, iy: 0,
+      ox: rx + outerOffset, oy: 0
+    });
+  }
+
+  const back = 0;
+  const front = depth;
+
+  for (let i = 0; i < path.length; i++) {
+    const p = path[i];
+    positions.push(p.ix, p.iy, back, p.ox, p.oy, back, p.ix, p.iy, front, p.ox, p.oy, front);
+  }
+
+  for (let i = 0; i < path.length - 1; i++) {
     const a = i * 4;
     const b = (i + 1) * 4;
-    // back face
-    indices.push(a, b, a + 1, b, b + 1, a + 1);
-    // front face
-    indices.push(a + 2, a + 3, b + 2, b + 2, a + 3, b + 3);
-    // inner face
-    indices.push(a, a + 2, b, b, a + 2, b + 2);
-    // outer face
-    indices.push(a + 1, b + 1, a + 3, b + 1, b + 3, a + 3);
+    indices.push(a, b, a + 1, b, b + 1, a + 1); // back
+    indices.push(a + 2, a + 3, b + 2, b + 2, a + 3, b + 3); // front
+    indices.push(a, a + 2, b, b, a + 2, b + 2); // inner
+    indices.push(a + 1, b + 1, a + 3, b + 1, b + 3, a + 3); // outer
   }
 
-  // end caps
-  indices.push(0, 1, 2, 1, 3, 2); // left cap
-  const end = segments * 4;
-  indices.push(end, end + 2, end + 1, end + 1, end + 2, end + 3); // right cap
+  // إغلاق الأطراف السفلية
+  const last = (path.length - 1) * 4;
+  indices.push(0, 1, 2, 1, 3, 2);
+  indices.push(last, last + 2, last + 1, last + 1, last + 2, last + 3);
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -94,10 +109,9 @@ export function ShopDoorCustom({ width: w, height: h, thickness, sign, settings:
   const glassSeal = .006;
   const glassOutline = React.useMemo(() => { const a = new THREE.Shape(), left = -w / 2 + frame - glassSeal, right = w / 2 - frame + glassSeal, steps = 96, topInset = arch ? -glassSeal : frame - glassSeal, bottom = frame - glassSeal; a.moveTo(left, bottom); a.lineTo(right, bottom); for (let i = 0; i <= steps; i++) { const x = right - (right - left) * i / steps; a.lineTo(x, curve(x) - topInset); } a.closePath(); return a; }, [w, vh, rise, frame, arch, glassSeal]);
 
-  // ✅ استخدام الدوال الهندسية الجديدة بدلاً من ExtrudeGeometry
+  // ✅ استخدام الدوال الهندسية المعدلة (تبدأ من 0 لتمتد على طول النافذة)
   const archHeadFrame = React.useMemo(() => createShopArchBandGeometry(w, vh, rise, 0, frame, 0.06), [w, vh, rise, frame]);
-  // البدء من 0 بدلاً من frame ليتطابق مع عرض العمود الجانبي
-const archedCornice = React.useMemo(() => createShopArchBandGeometry(w, vh, rise, 0, frame + t, d), [w, vh, rise, frame, t, d]);
+  const archedCornice = React.useMemo(() => createShopArchBandGeometry(w, vh, rise, 0, frame + t, d), [w, vh, rise, frame, t, d]);
   const archedCorniceCap = React.useMemo(() => createShopArchBandGeometry(w, vh, rise, frame + t, frame + t + t * .35, d * 1.4), [w, vh, rise, frame, t, d]);
 
   React.useEffect(() => () => archHeadFrame.dispose(), [archHeadFrame]);
@@ -157,19 +171,19 @@ const archedCornice = React.useMemo(() => createShopArchBandGeometry(w, vh, rise
     </>}
     
   {show && s.shopSideCornice !== false && [-1, 1].map(side => {
-  // ✅ حساب الارتفاع الفعلي للكرنيش الجانبي (يتوقف عند بداية القوس)
-  const sideCorniceHeight = arch ? (total - rise) : total;
+  // ✅ تعديل جوهري: الكورنيش الجانبي يتوقف عند العتبة الفاصلة (y) إذا كانت النافذة مقوسة
+  const sideCorniceHeight = arch && transom ? y : total;
   return (
     <React.Fragment key={side}>
-      {/* ✅ ملء الفجوة المثلثة أعلى الكرنيش الجانبي بلون الجدار لإخفاء الفراغ */}
-      {arch && box('side-gap-filler' + side, side * (w + sideCorniceWidth) / 2, total - rise / 2, 0, sideCorniceWidth, rise, thickness, s.shopBaseColor)}
+      {/* تم حذف side-gap-filler لأن القوس الجديد يغطي الفراغ بالكامل */}
+      
       {/* ✅ رسم الكرنيش الجانبي بالارتفاع الجديد */}
       {trim('side' + side, side * (w + sideCorniceWidth) / 2, sideCorniceHeight / 2, sideCorniceWidth, sideCorniceHeight, true)}
     </React.Fragment>
   );
 })}
     
-    {/* ✅ استخدام الهندسة الجديدة لكورنيش القوس */}
+    {/* ✅ استخدام الهندسة الجديدة لكورنيش القوس (يبدأ من العتبة ويصعد) */}
     {show && s.shopTopCornice !== false && (arch && transom && rise > 0 ? (
       <mesh position={[0, y, sign > 0 ? -thickness / 2 - d : thickness / 2]}>
         <primitive object={archedCornice} attach="geometry" />
@@ -186,4 +200,4 @@ const archedCornice = React.useMemo(() => createShopArchBandGeometry(w, vh, rise
       </mesh>
     ) : show && s.shopTopCornice !== false && (style === 'stepped' || style === 'classic' || style === 'bold') && !arch && box('cap', 0, total + t * 1.175, -sign * (d * 1.4 / 2 - .001), w + 2.5 * t, t * .35, d * 1.4, color, roughness)}
   </group>;
-           }
+    }
