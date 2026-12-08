@@ -96,7 +96,8 @@ export function ShopDoorCustom({ width: w, height: h, thickness, sign, settings:
 
   // ✅ استخدام الدوال الهندسية الجديدة بدلاً من ExtrudeGeometry
   const archHeadFrame = React.useMemo(() => createShopArchBandGeometry(w, vh, rise, 0, frame, 0.06), [w, vh, rise, frame]);
-  const archedCornice = React.useMemo(() => createShopArchBandGeometry(w, vh, rise, frame, frame + t, d), [w, vh, rise, frame, t, d]);
+  // البدء من 0 بدلاً من frame ليتطابق مع عرض العمود الجانبي
+const archedCornice = React.useMemo(() => createShopArchBandGeometry(w, vh, rise, 0, frame + t, d), [w, vh, rise, frame, t, d]);
   const archedCorniceCap = React.useMemo(() => createShopArchBandGeometry(w, vh, rise, frame + t, frame + t + t * .35, d * 1.4), [w, vh, rise, frame, t, d]);
 
   React.useEffect(() => () => archHeadFrame.dispose(), [archHeadFrame]);
