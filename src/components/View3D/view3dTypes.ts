@@ -141,6 +141,10 @@ export interface View3DSettings {
   continuousGlazing?: boolean;
   windowGrille?: "none" | "vertical" | "grid";
   windowGrilleColor?: string;
+  windowOverrides?: Record<string, Partial<View3DSettings>>; // ✅ تخصيصات فردية للنوافذ
+doorOverrides?: Record<string, Partial<View3DSettings>>;   // ✅ تخصيصات فردية للأبواب
+openingOverrides?: Record<string, Partial<View3DSettings>>; // ✅ تخصيصات فردية للفتحات
+columnOverrides?: Record<string, Partial<View3DSettings>>;  // ✅ تخصيصات فردية للأعمدة
   wallOverrides?: Record<string, WallAppearance>;
   floorHeight: number;
     sectionHeight: number;
