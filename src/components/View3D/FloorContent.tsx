@@ -264,10 +264,17 @@ box={box}
       <FacadeRelief paths={facadePaths} settings={settings} height={viewHeight} floor={floorIndex} selected={selected} onPick={onPick} onBlockEdit={onBlockEdit} lockDrag={lockDrag} />
       <FacadeDecorations paths={facadePaths} settings={settings} height={viewHeight} fullHeight={floorHeight}/>
       {/* 2 — حشو القوس للنوافذ */}
-      {settings.windowStyle === 'arch' && visibleWindowGroups.map(({window:win}) => {
-        const wall = fWalls.find((w) => w.id === win.wallId);
-        if (!wall) return null;
-        return (
+{visibleWindowGroups.map(({window:win}) => {
+  const wall = fWalls.find((w) => w.id === win.wallId);
+  if (!wall) return null;
+  
+  // ✅ قراءة التخصيصات الفردية للنافذة
+  const winSettings = settings.windowOverrides?.[win.id] 
+    ? { ...settings, ...settings.windowOverrides[win.id] } 
+    : settings;
+  if (winSettings.windowStyle !== 'arch') return null;
+
+  return (
           <ArchWallFiller
             key={`arch-filler-${win.id}`}
             wall={wall}
@@ -280,87 +287,101 @@ box={box}
       })}
 
       {/* 3 — الكورنيش للنوافذ */}
-      {settings.showCornice && visibleWindowGroups.map(({window:win}) => {
-        const wall = fWalls.find((w) => w.id === win.wallId);
-        if (!wall) return null;
-        return (
-          <WindowCornice
-            key={`cornice-${win.id}`}
-            wall={wall}
-            window={win}
-            color={settings.corniceColor}
-            style={getCurvedWallGeometry(wall) && settings.windowStyle !== 'arch' ? 'rect' : settings.windowStyle}
-            visible={settings.showCornice}
-            width={settings.windowCorniceWidth}
-            depth={settings.windowCorniceDepth}
-            layers={settings.windowCorniceLayers}
-            ornament={settings.windowCorniceOrnament}
-            sillOrnament={settings.windowSillOrnament}
-            buildingCentroid={buildingCentroid}
-            roughness={appearance(wall).matProps.roughness}
-            metalness={appearance(wall).matProps.metalness}
-          />
-        );
-      })}
+{visibleWindowGroups.map(({window:win}) => {
+  const wall = fWalls.find((w) => w.id === win.wallId);
+  if (!wall) return null;
+  
+  const winSettings = settings.windowOverrides?.[win.id] 
+    ? { ...settings, ...settings.windowOverrides[win.id] } 
+    : settings;
+  if (!winSettings.showCornice) return null;
+
+  return (
+    <WindowCornice
+      key={`cornice-${win.id}`}
+      wall={wall}
+      window={win}
+      color={winSettings.corniceColor}
+      style={getCurvedWallGeometry(wall) && winSettings.windowStyle !== 'arch' ? 'rect' : winSettings.windowStyle}
+      visible={winSettings.showCornice}
+      width={winSettings.windowCorniceWidth}
+      depth={winSettings.windowCorniceDepth}
+      layers={winSettings.windowCorniceLayers}
+      ornament={winSettings.windowCorniceOrnament}
+      sillOrnament={winSettings.windowSillOrnament}
+      buildingCentroid={buildingCentroid}
+      roughness={appearance(wall).matProps.roughness}
+      metalness={appearance(wall).matProps.metalness}
+    />
+  );
+})}
 
       {/* 4 — النوافذ */}
-      {visibleWindowGroups.map(({window:win,ids}) => {
-        const wall = fWalls.find((w) => w.id === win.wallId);
-        if (!wall) return null;
-        return (
-          <Pickable key={win.id} target={{kind:'window',id:ids[0],floor:floorIndex}} selected={selected} onPick={onPick}><Window3D
-            
-            wall={wall}
-            window={win}
-            frameColor={settings.windowFrameColor}
-            glassColor={settings.windowGlassColor}
-            glassOpacity={settings.windowGlassOpacity}
-            glassReflection={settings.windowGlassReflection}
-            glassRoughness={settings.windowGlassRoughness}
-            frameDepth={settings.windowFrameDepth}
-            mullionWidth={settings.windowMullionWidth}
-            interiorGlow={settings.lightingMode === "night" ? settings.windowInteriorGlow ?? 0.45 : 0}
-            interiorLightColor={settings.windowInteriorColor ?? lightTemperatureToHex(settings.lightTemperature ?? 3200)}
-            style={settings.windowStyle}
-            sashCols={settings.windowSashCols}
-            sashRows={settings.windowSashRows}
-            frameWidth={settings.windowFrameWidth}
-            grille={settings.windowGrille}
-            grilleColor={settings.windowGrilleColor}
-            windowBackgroundColor={settings.wallOverrides?.[wall.id]?.wallColor ?? settings.wallColor}
-          /></Pickable>
-        );
-      })}
+{visibleWindowGroups.map(({window:win,ids}) => {
+  const wall = fWalls.find((w) => w.id === win.wallId);
+  if (!wall) return null;
+  
+  const winSettings = settings.windowOverrides?.[win.id] 
+    ? { ...settings, ...settings.windowOverrides[win.id] } 
+    : settings;
+
+  return (
+    <Pickable key={win.id} target={{kind:'window',id:ids[0],floor:floorIndex}} selected={selected} onPick={onPick}><Window3D
+      wall={wall}
+      window={win}
+      frameColor={winSettings.windowFrameColor}
+      glassColor={winSettings.windowGlassColor}
+      glassOpacity={winSettings.windowGlassOpacity}
+      glassReflection={winSettings.windowGlassReflection}
+      glassRoughness={winSettings.windowGlassRoughness}
+      frameDepth={winSettings.windowFrameDepth}
+      mullionWidth={winSettings.windowMullionWidth}
+      interiorGlow={winSettings.lightingMode === "night" ? winSettings.windowInteriorGlow ?? 0.45 : 0}
+      interiorLightColor={winSettings.windowInteriorColor ?? lightTemperatureToHex(winSettings.lightTemperature ?? 3200)}
+      style={winSettings.windowStyle}
+      sashCols={winSettings.windowSashCols}
+      sashRows={winSettings.windowSashRows}
+      frameWidth={winSettings.windowFrameWidth}
+      grille={winSettings.windowGrille}
+      grilleColor={winSettings.windowGrilleColor}
+      windowBackgroundColor={winSettings.wallOverrides?.[wall.id]?.wallColor ?? winSettings.wallColor}
+    /></Pickable>
+  );
+})}
 
       {/* 5 — الأبواب */}
-      {fDoors.map((door) => {
-        const wall = fWalls.find((w) => w.id === door.wallId);
-        if (!wall) return null;
-        return (
-          <Pickable key={door.id} target={{kind:'door',id:door.id,floor:floorIndex}} selected={selected} onPick={onPick}><Door3D
-            
-            wall={wall}
-            door={door}
-            color={settings.doorColor}
-            doorModel={settings.doorModel}
-            doorHandleColor={settings.doorHandleColor}
-            mainDoorModel={settings.mainDoorModel}
-            shopDoorModel={settings.shopDoorModel}
-            openAngleDeg={settings.doorOpenAngle}
-            mainDoorFrameColor={settings.mainDoorFrameColor}
-            mainDoorSheetColor={settings.mainDoorSheetColor}
-            mainDoorPatternColor={settings.mainDoorPatternColor}
-            shopDoorColor={settings.shopDoorColor}
-            shopDoorSlatCount={settings.shopDoorSlatCount}
-            shopBaseColor={settings.shopBaseColor}
-            shopSettings={settings}
-            windowFrameColor={settings.windowFrameColor}
-            windowGlassColor={settings.windowGlassColor}
-            windowGlassOpacity={settings.windowGlassOpacity}
-            elevation={getDoorElevation(door)}
-          /></Pickable>
-        );
-      })}
+{fDoors.map((door) => {
+  const wall = fWalls.find((w) => w.id === door.wallId);
+  if (!wall) return null;
+  
+  const doorSettings = settings.doorOverrides?.[door.id] 
+    ? { ...settings, ...settings.doorOverrides[door.id] } 
+    : settings;
+
+  return (
+    <Pickable key={door.id} target={{kind:'door',id:door.id,floor:floorIndex}} selected={selected} onPick={onPick}><Door3D
+      wall={wall}
+      door={door}
+      color={doorSettings.doorColor}
+      doorModel={doorSettings.doorModel}
+      doorHandleColor={doorSettings.doorHandleColor}
+      mainDoorModel={doorSettings.mainDoorModel}
+      shopDoorModel={doorSettings.shopDoorModel}
+      openAngleDeg={doorSettings.doorOpenAngle}
+      mainDoorFrameColor={doorSettings.mainDoorFrameColor}
+      mainDoorSheetColor={doorSettings.mainDoorSheetColor}
+      mainDoorPatternColor={doorSettings.mainDoorPatternColor}
+      shopDoorColor={doorSettings.shopDoorColor}
+      shopDoorSlatCount={doorSettings.shopDoorSlatCount}
+      shopBaseColor={doorSettings.shopBaseColor}
+      shopSettings={doorSettings} // ✅ نمرر الإعدادات المخصصة للمحل
+      windowFrameColor={doorSettings.windowFrameColor}
+      windowGlassColor={doorSettings.windowGlassColor}
+      windowGlassOpacity={doorSettings.windowGlassOpacity}
+      elevation={getDoorElevation(door)}
+    /></Pickable>
+  );
+})}
 
       {/* 5b — حشو الجدار حول الأبواب الرئيسية */}
       {fDoors
@@ -399,16 +420,22 @@ box={box}
         })}
 
       {/* 6 — الأعمدة */}
-      {fColumns.map((col) => (
-        <Column3D
-          key={col.id}
-          column={col}
-          height={viewHeight}
-          bodyColor={settings.wallColor}
-          cutColor={settings.cutSectionColor ?? '#B0B0B0'}
-          isCut={isCut}
-        />
-      ))}
+{fColumns.map((col) => {
+  const colSettings = settings.columnOverrides?.[col.id] 
+    ? { ...settings, ...settings.columnOverrides[col.id] } 
+    : settings;
+    
+  return (
+    <Column3D
+      key={col.id}
+      column={col}
+      height={viewHeight}
+      bodyColor={colSettings.wallColor}
+      cutColor={colSettings.cutSectionColor ?? '#B0B0B0'}
+      isCut={isCut}
+    />
+  );
+})}
 
       {/* 7 — السلالم القديمة */}
       {fStairs.map((s) => (
