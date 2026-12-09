@@ -100,7 +100,43 @@ const View3DSettingsDialogComponent: React.FC<Props> = ({
   </button>
 </div>
         </header>
-        <main style={{ padding: 10, overflowY: 'auto', minHeight: 0, flex: 1, overscrollBehavior: 'contain', display: isCollapsed ? 'none' : 'block' }}>
+        <main style={{ 
+  padding: 10, 
+  paddingRight: 45, // 👈 مساحة فارغة 45 بكسل على اليمين للتمرير الآمن
+  overflowY: 'auto', 
+  minHeight: 0, 
+  flex: 1, 
+  overscrollBehavior: 'contain', 
+  display: isCollapsed ? 'none' : 'block', // 👈 الحفاظ على ميزة الطي
+  position: 'relative' // 👈 ضروري لكي تظهر المنطقة الفارغة بشكل صحيح
+}}>
+  {/* ✅ 1. منطقة التمرير الشفافة على اليمين */}
+  <div style={{
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    width: '35px',
+    backgroundColor: 'rgba(255, 255, 255, 0.03)',
+    borderLeft: '1px solid rgba(255, 255, 255, 0.08)',
+    pointerEvents: 'none', 
+    zIndex: 10
+  }} />
+  
+  {/* ✅ 2. شريط التمرير البصري (شكل جمالي) */}
+  <div style={{
+    position: 'absolute',
+    top: '15%',
+    right: '12px',
+    width: '8px',
+    height: '100px',
+    backgroundColor: 'rgba(75, 213, 237, 0.4)',
+    borderRadius: '4px',
+    pointerEvents: 'none',
+    zIndex: 11
+  }} />
+  
+  {/* 👇 (باقي محتوى الأقسام يبدأ من هنا ويبقى كما هو) 👇 */}
           <section style={selectorPanel}>
             {editingTarget==='global' && <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
               <button style={secondaryButton} onClick={()=>{try{localStorage.setItem('view3d-user-defaults',JSON.stringify({...settings,floorOverrides:{},wallOverrides:{},facadeBlocks:{},architecturalElements:[],outdoorElements:[],savedCameraViews:[]}));}catch{window.alert('تعذر حفظ الإعدادات الافتراضية');}}}>اعتماد كإعدادات افتراضية</button>
