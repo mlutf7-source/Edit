@@ -4,7 +4,7 @@ import { useSectionPlanes } from './SectionContext';
 import type { View3DSettings } from './view3dTypes';
 import { getShopDoorGeometryLimits } from './shopDoorGeometry';
 
-// ✅ دالة بناء القوس (لم نغيرها، هي ممتازة)
+// ✅ دالة بناء القوس (تستخدم الآن depth و zOffset بدقة)
 function createShopArchBandGeometry(
   w: number,
   height: number,
@@ -20,7 +20,6 @@ function createShopArchBandGeometry(
 
   const positions: number[] = [];
   const indices: number[] = [];
-
   const path: { ix: number, iy: number, ox: number, oy: number }[] = [];
 
   if (baseY > 0) {
@@ -96,27 +95,27 @@ export function ShopDoorCustom({ width: w, height: h, thickness, sign, settings:
   const slatHeight = sh / count;
   const curve = (x: number) => vh - rise + rise * Math.sqrt(Math.max(0, 1 - (2 * x / w) ** 2));
   
-  const outline = React.useMemo(() => { const a = new THREE.Shape(); a.moveTo(-w / 2, 0); a.lineTo(w / 2, 0); for (let i = 0; i <= 64; i++) { const x = w / 2 - w * i / 64; a.lineTo(x, vh - rise + rise * Math.sqrt(Math.max(0, 1 - (2 * x / w) ** 2))); } a.closePath(); return a; }, [w, vh, rise]);
   const glassSeal = .006;
   const glassOutline = React.useMemo(() => { const a = new THREE.Shape(), left = -w / 2 + frame - glassSeal, right = w / 2 - frame + glassSeal, steps = 96, topInset = arch ? -glassSeal : frame - glassSeal, bottom = frame - glassSeal; a.moveTo(left, bottom); a.lineTo(right, bottom); for (let i = 0; i <= steps; i++) { const x = right - (right - left) * i / steps; a.lineTo(x, curve(x) - topInset); } a.closePath(); return a; }, [w, vh, rise, frame, arch, glassSeal]);
 
   const sideCorniceWidth = show && transom && arch && rise > 0 && s.shopTopCornice !== false ? frame + t + ((style === 'stepped' || style === 'classic' || style === 'bold') ? t * .35 : 0) : t;
   
-  // ✅ الحل الجذري: حساب الوجه الأمامي بدقة ليتطابق مع الأعمدة الجانبية
-  const outward = -sign;
-  const frontEdgeZ = style === 'legacy' ? outward * (thickness / 2 + d) : outward * d;
+  // ✅ الحل: حساب العمق الإجمالي ومركز Z للعمود الجانبي لتطبيقه على القوس
+  const isLegacy = style === 'legacy';
+  const totalDepth = isLegacy ? thickness + 2 * d : d;
+  const zCenter = isLegacy ? 0 : -sign * (d / 2);
   
-  // القوس الأساسي: نضبطه ليبدأ من الوجه الأمامي ويتجه للخلف (نحو الجدار)
-  const zOffsetMain = frontEdgeZ - d;
-  const archedCornice = React.useMemo(() => createShopArchBandGeometry(w, vh, rise, 0, sideCorniceWidth, d, zOffsetMain), [w, vh, rise, sideCorniceWidth, d, zOffsetMain]);
+  // القوس الأساسي يبدأ من نفس نقطة بداية العمود وبنفس العمق
+  const archZOffset = zCenter - totalDepth / 2;
+  const archedCornice = React.useMemo(() => createShopArchBandGeometry(w, vh, rise, 0, sideCorniceWidth, totalDepth, archZOffset), [w, vh, rise, sideCorniceWidth, totalDepth, archZOffset]);
 
-  // القوس العلوي (Cap): يبرز للأمام قليلاً عن القوس الأساسي
+  // القوس العلوي (Cap) يبرز للأمام قليلاً
   const capDepth = d * 1.4;
-  const zOffsetCap = outward < 0 ? frontEdgeZ - capDepth : frontEdgeZ;
+  const capZOffset = zCenter - sign * (d / 2) - capDepth / 2; // إزاحة للأمام
   const archedCorniceCap = React.useMemo(() => {
     const capWidth = style === 'stepped' || style === 'classic' || style === 'bold' ? t * .35 : 0;
-    return createShopArchBandGeometry(w, vh, rise, sideCorniceWidth, sideCorniceWidth + capWidth, capDepth, zOffsetCap);
-  }, [w, vh, rise, sideCorniceWidth, t, capDepth, zOffsetCap, style]);
+    return createShopArchBandGeometry(w, vh, rise, sideCorniceWidth, sideCorniceWidth + capWidth, capDepth, capZOffset);
+  }, [w, vh, rise, sideCorniceWidth, t, capDepth, capZOffset, sign, d, style]);
 
   const archHeadFrame = React.useMemo(() => createShopArchBandGeometry(w, vh, rise, 0, frame, 0.06, transomFrameCenterZ - 0.03), [w, vh, rise, frame, transomFrameCenterZ]);
 
@@ -180,7 +179,7 @@ export function ShopDoorCustom({ width: w, height: h, thickness, sign, settings:
   );
 })}
     
-    {/* ✅ القوس الأساسي (محاذاة دقيقة مع الأعمدة) */}
+    {/* ✅ القوس الأساسي (متطابق في العمق مع الأعمدة) */}
     {show && s.shopTopCornice !== false && (arch && transom && rise > 0 ? (
       <mesh position={[0, y, 0]}>
         <primitive object={archedCornice} attach="geometry" />
@@ -198,4 +197,4 @@ export function ShopDoorCustom({ width: w, height: h, thickness, sign, settings:
       </mesh>
     ) : show && s.shopTopCornice !== false && (style === 'stepped' || style === 'classic' || style === 'bold') && !arch && box('cap', 0, total + t * 1.175, -sign * (d * 1.4 / 2 - .001), w + 2.5 * t, t * .35, d * 1.4, color, roughness)}
   </group>;
-    }
+}
