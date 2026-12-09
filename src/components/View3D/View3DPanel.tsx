@@ -1,5 +1,5 @@
 import type { PickTarget } from './Pickable';
-import { WallsSection } from './View3DSettingsSections';
+import { WallsSection, WindowsSection, DoorsSection, CorniceSection } from './View3DSettingsSections';
 import { resolveSettingsForFloor, type FacadeBlock } from './view3dTypes';
 import React, { useCallback, useDeferredValue, useRef, useState } from 'react';
 import { Scene3D, type Scene3DHandle, type CameraPreset, type CaptureOptions } from './Scene3D';
@@ -24,9 +24,14 @@ interface Props {
   maxFloor: number;
   settings: View3DSettings;
   onChange: (settings: View3DSettings) => void;
-  onUpdateFloorOverride: (floor: number, patch: Partial<View3DSettings>) => void;
+    onUpdateFloorOverride: (floor: number, patch: Partial<View3DSettings>) => void;
   onClearFloorOverride: (floor: number) => void;
   onClose: () => void;
+  // ✅ دوال تحديث العناصر 2D
+  onUpdateWindow?: (id: string, patch: Partial<WindowType>) => void;
+  onUpdateDoor?: (id: string, patch: Partial<Door>) => void;
+  onUpdateOpening?: (id: string, patch: Partial<Opening>) => void;
+  onUpdateColumn?: (id: string, patch: Partial<Column>) => void;
 }
 const CAMERA_BUTTONS: { preset: CameraPreset; label: string; icon: StudioIconName }[] = [
   { preset: 'top', label: 'أعلى', icon: 'eye' },
@@ -43,9 +48,82 @@ const buttonBase: React.CSSProperties = {
   color: '#e7f8ff', fontWeight: 700, fontSize: 13, cursor: 'pointer',
   fontFamily: 'inherit', whiteSpace: 'nowrap',
 };
+// ✅ مكوّن فرعي جديد للوحة خصائص العنصر المحدد
+const SelectedElementEditor = ({
+  selected, windows, doors, openings, columns, settings, onChange, onUpdateWindow, onUpdateDoor, onUpdateOpening, onUpdateColumn, onClose
+}: any) => {
+  if (!selected) return null;
+
+  let element: any = null;
+  let type = '';
+  if (selected.kind === 'window') { element = windows.find((w: any) => w.id === selected.id); type = 'نافذة'; }
+  else if (selected.kind === 'door') { element = doors.find((d: any) => d.id === selected.id); type = 'باب'; }
+  else if (selected.kind === 'opening') { element = openings.find((o: any) => o.id === selected.id); type = 'فتحة'; }
+  else if (selected.kind === 'column') { element = columns.find((c: any) => c.id === selected.id); type = 'عمود'; }
+
+  if (!element) return null;
+
+  const overrideKey = `${selected.kind}Overrides`;
+  const overrides = (settings as any)[overrideKey]?.[element.id] || {};
+  const displaySettings = { ...settings, ...overrides };
+
+  const updateOverride = (patch: Partial<View3DSettings>) => {
+    onChange({
+      ...settings,
+      [overrideKey]: {
+        ...((settings as any)[overrideKey] || {}),
+        [element.id]: { ...((settings as any)[overrideKey]?.[element.id] || {}), ...patch }
+      }
+    });
+  };
+
+  const update2D = (patch: any) => {
+    if (selected.kind === 'window') onUpdateWindow?.(element.id, patch);
+    else if (selected.kind === 'door') onUpdateDoor?.(element.id, patch);
+    else if (selected.kind === 'opening') onUpdateOpening?.(element.id, patch);
+    else if (selected.kind === 'column') onUpdateColumn?.(element.id, patch);
+  };
+
+  const inputStyle: React.CSSProperties = { width: '100%', background: '#0a1a2b', color: '#e7f4fb', border: '1px solid #2b5068', borderRadius: 6, padding: '6px 8px', fontSize: 13 };
+
+  return (
+    <div dir="rtl" style={{position:'absolute', top: 100, right: 8, width:'min(340px, 90vw)', maxHeight:'65%', overflowY:'auto', background:'#102338', padding:12, zIndex:15, border:'1px solid #31566c', borderRadius:10, color:'#e7f4fb', boxShadow: '0 8px 24px rgba(0,0,0,0.4)'}}>
+      <div style={{display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:12, borderBottom:'1px solid #2b5068', paddingBottom:8}}>
+        <strong style={{fontSize:15, color:'#4bd5ed'}}>تعديل {type} منفرداً</strong>
+        <button style={{background:'transparent', border:'none', color:'#e7f4fb', fontSize:24, cursor:'pointer'}} onClick={onClose}>×</button>
+      </div>
+
+      <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:8, marginBottom:12}}>
+        <label style={{display:'flex', flexDirection:'column', gap:4, fontSize:12}}>العرض<input type="number" step="0.1" value={element.width} onChange={e => update2D({ width: Number(e.target.value) })} style={inputStyle} /></label>
+        <label style={{display:'flex', flexDirection:'column', gap:4, fontSize:12}}>الارتفاع<input type="number" step="0.1" value={element.height} onChange={e => update2D({ height: Number(e.target.value) })} style={inputStyle} /></label>
+        <label style={{display:'flex', flexDirection:'column', gap:4, fontSize:12}}>المنسوب<input type="number" step="0.1" value={element.elevation ?? 0.8} onChange={e => update2D({ elevation: Number(e.target.value) })} style={inputStyle} /></label>
+        <label style={{display:'flex', flexDirection:'column', gap:4, fontSize:12}}>السماكة<input type="number" step="0.05" value={element.thickness} onChange={e => update2D({ thickness: Number(e.target.value) })} style={inputStyle} /></label>
+      </div>
+
+      <div style={{borderTop:'1px solid #2b5068', paddingTop:12, marginBottom:12}}>
+        <strong style={{fontSize:13, color:'#4bd5ed'}}>خصائص العرض والمواد (3D)</strong>
+        <p style={{fontSize:11, color:'#a8c2d2', margin:'4px 0 0'}}>هذه التعديلات تخص هذا العنصر فقط ولن تؤثر على بقية العناصر.</p>
+      </div>
+
+      {selected.kind === 'window' && <WindowsSection settings={displaySettings} update={updateOverride} shopDoorDimensions={[]} />}
+      {selected.kind === 'window' && <CorniceSection settings={displaySettings} update={updateOverride} shopDoorDimensions={[]} />}
+      {selected.kind === 'door' && <DoorsSection settings={displaySettings} update={updateOverride} shopDoorDimensions={[]} />}
+      
+      <div style={{marginTop:10}}>
+        <button style={{width:'100%', background:'#512532', borderColor:'#a35b68', padding:8, borderRadius:8, color:'#fff', cursor:'pointer', border:'1px solid'}} onClick={() => {
+           const newOverrides = { ...((settings as any)[overrideKey] || {}) };
+           delete newOverrides[element.id];
+           onChange({ ...settings, [overrideKey]: newOverrides });
+        }}>استعادة الإعدادات العامة لهذا العنصر</button>
+      </div>
+    </div>
+  );
+};
+
 export const View3DPanel: React.FC<Props> = ({
   roundedCorners = [], walls, windows, doors, openings, columns, stairs, stairElements, floorHeights,
   maxFloor, settings, onChange, onUpdateFloorOverride, onClearFloorOverride, onClose,
+  onUpdateWindow, onUpdateDoor, onUpdateOpening, onUpdateColumn // ✅ أضفناها هنا
 }) => {
   const [selected,setSelected] = useState<PickTarget | null>(null);
   const [picking,setPicking] = useState(false);
@@ -211,6 +289,24 @@ export const View3DPanel: React.FC<Props> = ({
               {axis!=='none'&&<label style={buttonBase}>{position}% <input aria-label="موضع القطاع" type="range" min={0} max={100} value={position} onChange={e=>setPosition(Number(e.target.value))}/></label>}
               {picking&&selected&&<div style={buttonBase}>{selected.kind==='wall'?'جدار':selected.kind==='window'?'نافذة':selected.kind==='facadeBlock'?'بلوك زخرفي':selected.kind==='architecturalElement'?'عنصر معماري':selected.kind==='outdoorElement'?'عنصر خارجي':'باب'}{selected.kind!=='outdoorElement'&&` — دور ${selected.floor}`} {wall&&<button style={buttonBase} onClick={()=>setEditWall(true)}>خصائص الجدار</button>}<button style={buttonBase} onClick={()=>setSelected(null)}>إلغاء</button></div>}
             </div>
+            {/* ✅ لوحة تحرير العنصر المحدد (نوافذ، أبواب، أعمدة، فتحات) */}
+{picking && selected && !['wall', 'facadeBlock', 'architecturalElement', 'outdoorElement'].includes(selected.kind) && (
+  <SelectedElementEditor
+    selected={selected}
+    walls={walls}
+    windows={windows}
+    doors={doors}
+    openings={openings}
+    columns={columns}
+    settings={settings}
+    onChange={onChange}
+    onUpdateWindow={onUpdateWindow}
+    onUpdateDoor={onUpdateDoor}
+    onUpdateOpening={onUpdateOpening}
+    onUpdateColumn={onUpdateColumn}
+    onClose={() => setSelected(null)}
+  />
+)}
             {picking&&block&&blockWallId&&<div dir="rtl" style={{position:'absolute',top:100,right:8,width:'min(300px,85vw)',maxHeight:'55%',overflow:'auto',background:'#102338',padding:10,zIndex:8,border:'1px solid #40d5e8',borderRadius:10}}>
               <strong>خصائص البلوك المحدد</strong><small style={{display:"block"}}>اسحب البلوك لتحريكه أو المقبض الفيروزي لتغيير أبعاده.</small>
               {(['x','y','width','height','depth'] as const).map((k,i)=><label key={k} style={{display:'flex',justifyContent:'space-between',alignItems:'center',margin:'5px 0'}}>{['الموقع الأفقي','الموقع الرأسي','الطول','الارتفاع','البروز'][i]} (م)<input style={{width:90}} type="number" step="0.01" min={i<2?0:.01} value={block[k]} onChange={e=>{const n=e.target.valueAsNumber;if(Number.isFinite(n))saveBlock((settings.facadeBlocks?.[blockWallId]??[]).map(b=>b.id===block.id?{...b,[k]:Math.max(i<2?0:.01,Math.min(k==='depth'?.3:100,n))}:b));}}/></label>)}
