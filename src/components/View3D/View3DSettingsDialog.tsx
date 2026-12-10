@@ -18,6 +18,7 @@ interface Props {
   onClearFloorOverride?: (floor: number) => void;
   maxFloor?: number;
   onClose: () => void;
+  onStartPlacement?: (kind: string) => void;
 }
 const palette = {
   surface: '#0c1b2d', panel: '#132940', border: '#2b5068',
@@ -26,6 +27,7 @@ const palette = {
 const View3DSettingsDialogComponent: React.FC<Props> = ({
   settings, onChange, onUpdateFloorOverride, onClearFloorOverride,
   maxFloor = 0, onClose, walls = [], shopDoorDimensions = [],
+   onStartPlacement,
 }) => {
   const [editingTarget, setEditingTarget] = React.useState<'global' | number>('global');
   const [confirmReset, setConfirmReset] = React.useState(false);
@@ -234,7 +236,7 @@ const View3DSettingsDialogComponent: React.FC<Props> = ({
             </section>
             <section style={{...selectorPanel,marginBottom:0,padding:8}}>
               <button type="button" aria-expanded={category==='outdoor'} onClick={()=>setCategory(v=>v==='outdoor'?'':'outdoor')} style={{...secondaryButton,width:'100%',textAlign:'right',justifyContent:'space-between'}}><span><strong>البيئة الخارجية</strong><small style={{display:'block',color:palette.muted,fontWeight:400,marginTop:4}}>الحدائق والعناصر الخارجية</small></span><span aria-hidden="true">{category==='outdoor'?'▲':'▼'}</span></button>
-              {category==='outdoor' && <OutdoorElementsSection {...sectionProps} walls={walls} />}
+              {category==='outdoor' && <OutdoorElementsSection {...sectionProps} walls={walls} onStartPlacement={onStartPlacement} />}
             </section>
           </nav>
         </main>
