@@ -94,7 +94,7 @@ const View3DSettingsDialogComponent: React.FC<Props> = ({
     title={isCollapsed ? "توسيع الإعدادات" : "طي الإعدادات"} 
     aria-label={isCollapsed ? "توسيع الإعدادات" : "طي الإعدادات"}
   >
-    <StudioIcon name={isCollapsed ? 'chevron-down' : 'chevron-up'} size={19} />
+    <StudioIcon name={isCollapsed ? 'chevron' : 'chevron-up'} size={19} />
   </button>
 
   <button type="button" onClick={onClose} style={iconButton} aria-label="إغلاق الإعدادات" title="إغلاق">
