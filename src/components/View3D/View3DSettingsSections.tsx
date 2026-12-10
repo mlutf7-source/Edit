@@ -556,26 +556,34 @@ const OUTDOOR_ASSETS: {kind:OutdoorElementKind;label:string;emoji:string;color:s
   {kind:'paving',label:'بلاط خارجي',emoji:'▦',color:'#aaa69d',size:[3,.18,3]},
 ];
 
-export const OutdoorElementsSection: React.FC<SectionProps & {walls?:import('../../core/types').Wall[]}> = ({settings,update,walls=[]}) => {
-  const bounds=React.useMemo(()=>{
-    const points=walls.filter(w=>w.kind!=='helper-line').flatMap(w=>[{x:w.start.x,z:w.start.y},{x:w.end.x,z:w.end.y}]);
-    if(!points.length)return{x:0,z:0};
-    const minX=Math.min(...points.map(p=>p.x)),maxX=Math.max(...points.map(p=>p.x));
-    const minZ=Math.min(...points.map(p=>p.z)),maxZ=Math.max(...points.map(p=>p.z));
-    return{x:(minX+maxX)/2,z:maxZ+1.5};
-  },[walls]);
-  const add=(asset:typeof OUTDOOR_ASSETS[number])=>{
-    const [width,height,depth]=asset.size;
-    const element:OutdoorElement={id:globalThis.crypto?.randomUUID?.()??`site-${Date.now()}-${Math.random().toString(36).slice(2)}`,kind:asset.kind,x:bounds.x,z:bounds.z,y:0,width,height,depth,rotation:0,color:asset.color,secondaryColor:asset.secondaryColor};
-    update({outdoorElements:[...(settings.outdoorElements??[]),element]});
-  };
+export const OutdoorElementsSection: React.FC<SectionProps & {walls?:import('../../core/types').Wall[]; onStartPlacement?: (kind: string) => void}> = ({settings,update,walls=[],onStartPlacement}) => {
   return <SectionShell title="مكتبة البيئة الخارجية">
-    <p style={{margin:'0 0 9px',fontSize:12,lineHeight:1.7,color:'#aac8d8'}}>أضف العنصر ثم فعّل «تحديد عنصر» وانقره في المنظور لتحريكه وتعديل أبعاده ودورانه ونسخه أو حذفه. تحفظ العناصر مع المشروع ولا تدخل في حساب الكميات.</p>
+    <p style={{margin:'0 0 9px',fontSize:12,lineHeight:1.7,color:'#aac8d8'}}>أضف العنصر ثم قم بسحبه في المنظور لتحريكه، أو استخدم لوحة الخصائص التي ستظهر على اليمين لتعديل أبعاده ودورانه.</p>
+    
     <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(78px,1fr))',gap:7}}>
-      {OUTDOOR_ASSETS.map(asset=><button key={asset.kind} type="button" onClick={()=>add(asset)} aria-label={`إضافة ${asset.label}`} style={{minHeight:82,padding:7,borderRadius:10,border:'1px solid #31566c',background:'linear-gradient(145deg,#193c52,#0b1b2b)',color:'#e6f7ff',cursor:'pointer',fontFamily:'inherit'}}>
-        <span aria-hidden="true" style={{display:'grid',placeItems:'center',height:40,marginBottom:3,borderRadius:7,background:'radial-gradient(ellipse at center,#35768a66,transparent 75%)',fontSize:26}}>{asset.emoji}</span><span style={{fontSize:11,fontWeight:700}}>{asset.label}</span>
-      </button>)}
+      {OUTDOOR_ASSETS.map(asset=>
+        <button 
+          key={asset.kind} 
+          type="button" 
+          onClick={() => {
+            // ✅ استدعاء الدالة التي تضع العنصر وتفتح الكاميرا العلوية
+            if (onStartPlacement) {
+              onStartPlacement(asset.kind);
+            } else {
+              // احتياطي في حال عدم تمرير الدالة
+              const element: OutdoorElement = { id: globalThis.crypto?.randomUUID?.() ?? `site-${Date.now()}`, kind: asset.kind, x: 0, z: 0, y: 0, width: asset.size[0], height: asset.size[1], depth: asset.size[2], rotation: 0, color: asset.color, secondaryColor: asset.secondaryColor };
+              update({ outdoorElements: [...(settings.outdoorElements ?? []), element] });
+            }
+          }} 
+          aria-label={`إضافة ${asset.label}`} 
+          style={{minHeight:82,padding:7,borderRadius:10,border:'1px solid #31566c',background:'linear-gradient(145deg,#193c52,#0b1b2b)',color:'#e6f7ff',cursor:'pointer',fontFamily:'inherit'}}
+        >
+          <span aria-hidden="true" style={{display:'grid',placeItems:'center',height:40,marginBottom:3,borderRadius:7,background:'radial-gradient(ellipse at center,#35768a66,transparent 75%)',fontSize:26}}>{asset.emoji}</span>
+          <span style={{fontSize:11,fontWeight:700}}>{asset.label}</span>
+        </button>
+      )}
     </div>
+    
     <div style={{marginTop:9,fontSize:12,color:'#8ee8f5'}}>العناصر المضافة: {(settings.outdoorElements??[]).length}</div>
   </SectionShell>;
 };
