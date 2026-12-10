@@ -175,39 +175,32 @@ export const View3DPanel: React.FC<Props> = ({
   const [exportOptions, setExportOptions] = useState<CaptureOptions>({resolution:'fullhd',aspect:'scene',format:'png',background:'scene'});
   const captureLock = useRef(false);
   // ✅ دالة إضافة عنصر خارجي جديد
-const handleAddOutdoorElement = useCallback((kind: string) => {
-  // حساب مركز المبنى لوضع العنصر مبدئياً
-  const centerX = walls.length > 0 ? walls[0].start.x : 0;
-  const centerZ = walls.length > 0 ? walls[0].start.y : 0;
+const [placementTarget, setPlacementTarget] = useState<string | null>(null); // حالة وضع العنصر
 
+const handleAddOutdoorElement = useCallback((kind: string) => {
+  setPlacementTarget(kind);
+  setShowSettings(false); // إغلاق اللوحة
+  setNotice('الرجاء الضغط على الأرضية لتحديد مكان إضافة العنصر');
+}, []);
+
+const handleGroundClick = useCallback((x: number, z: number) => {
+  if (!placementTarget) return;
+  
   const newElement: any = {
     id: crypto.randomUUID(),
-    kind, 
-    x: centerX, 
-    z: centerZ, 
-    y: 0,
-    width: 1, 
-    height: 1, 
-    depth: 1,
+    kind: placementTarget, 
+    x, z, y: 0,
+    width: 2, height: 2, depth: 2, // أبعاد افتراضية
     rotation: 0,
-    color: kind === 'tree' ? '#477b38' : kind === 'car' ? '#24475a' : '#c8c4bc',
-    secondaryColor: '#5c9e46'
+    color: '#c8c4bc',
+    secondaryColor: '#477b38'
   };
 
-  // 1. إضافة العنصر إلى الإعدادات
   onChange({ ...settings, outdoorElements: [...(settings.outdoorElements || []), newElement] });
-  
-  // 2. تحديد العنصر فوراً لفتح لوحة الخصائص
   setSelected({ kind: 'outdoorElement', id: newElement.id, floor: -1 });
-  
-  // 3. تغيير زاوية الكاميرا للعرض من الأعلى
-  sceneRef.current?.setView('top');
-  
-  // 4. إغلاق نافذة الإعدادات (إذا كانت مفتوحة) لرؤية العنصر
-  setShowSettings(false);
-  
-  setNotice('تمت إضافة العنصر. يمكنك سحبه بإصبعك لتحديد موقعه.');
-}, [walls, settings, onChange]);
+  setPlacementTarget(null); // إلغاء وضع الإضافة
+  setNotice('تمت إضافة العنصر.');
+}, [placementTarget, settings, onChange]);
   const [activeCamera, setActiveCamera] = useState<CameraPreset>('3d');
   const [cameraName, setCameraName] = useState('زاوية مخصصة');
   const [notice, setNotice] = useState('');
@@ -316,6 +309,13 @@ const handleAddOutdoorElement = useCallback((kind: string) => {
         </div>
       </div>}
       {notice && <div role="status" style={{ padding: '9px 14px', background: '#15354b', color: '#b8edff', fontSize: 13, borderBottom: '1px solid #246078' }}>{notice}</div>}
+      {placementTarget && (
+  <div style={{position:'absolute', top: 60, left: 0, right: 0, textAlign:'center', zIndex: 20, pointerEvents:'none'}}>
+    <span style={{background:'#4bd5ed', color:'#000', padding:'8px 16px', borderRadius:20, fontWeight:'bold', boxShadow:'0 4px 12px rgba(0,0,0,0.3)'}}>
+      اضغط على الأرضية لتحديد مكان الإضافة
+    </span>
+  </div>
+)}
       <main style={{ flex: 1, position: 'relative', minHeight: 0 }}>
         {walls.length === 0 ? (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', height: '100%', textAlign: 'center', gap: 12, padding: 20 }}>
@@ -343,6 +343,7 @@ const handleAddOutdoorElement = useCallback((kind: string) => {
               stairElements={stairElements}
               floorHeights={floorHeights}
               settings={showSettings ? deferredSceneSettings : settings}
+              onGroundClick={placementTarget ? handleGroundClick : undefined}
             />
             <div style={{position:'absolute',top:8,right:8,left:8,zIndex:6,display:'flex',gap:5,flexWrap:'wrap',alignItems:'center'}}>
               <button style={buttonBase} onClick={()=>{setPicking(!picking);setSelected(null);setEditWall(false)}} aria-pressed={picking}>{picking?'إنهاء التحديد':'تحديد عنصر'}</button>
