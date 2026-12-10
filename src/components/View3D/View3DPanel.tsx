@@ -145,6 +145,40 @@ export const View3DPanel: React.FC<Props> = ({
   const [exportOpen, setExportOpen] = useState(false);
   const [exportOptions, setExportOptions] = useState<CaptureOptions>({resolution:'fullhd',aspect:'scene',format:'png',background:'scene'});
   const captureLock = useRef(false);
+  // ✅ دالة إضافة عنصر خارجي جديد
+const handleAddOutdoorElement = useCallback((kind: string) => {
+  // حساب مركز المبنى لوضع العنصر مبدئياً
+  const centerX = walls.length > 0 ? walls[0].start.x : 0;
+  const centerZ = walls.length > 0 ? walls[0].start.y : 0;
+
+  const newElement: any = {
+    id: crypto.randomUUID(),
+    kind, 
+    x: centerX, 
+    z: centerZ, 
+    y: 0,
+    width: 1, 
+    height: 1, 
+    depth: 1,
+    rotation: 0,
+    color: kind === 'tree' ? '#477b38' : kind === 'car' ? '#24475a' : '#c8c4bc',
+    secondaryColor: '#5c9e46'
+  };
+
+  // 1. إضافة العنصر إلى الإعدادات
+  onChange({ ...settings, outdoorElements: [...(settings.outdoorElements || []), newElement] });
+  
+  // 2. تحديد العنصر فوراً لفتح لوحة الخصائص
+  setSelected({ kind: 'outdoorElement', id: newElement.id, floor: -1 });
+  
+  // 3. تغيير زاوية الكاميرا للعرض من الأعلى
+  sceneRef.current?.setView('top');
+  
+  // 4. إغلاق نافذة الإعدادات (إذا كانت مفتوحة) لرؤية العنصر
+  setShowSettings(false);
+  
+  setNotice('تمت إضافة العنصر. يمكنك سحبه بإصبعك لتحديد موقعه.');
+}, [walls, settings, onChange]);
   const [activeCamera, setActiveCamera] = useState<CameraPreset>('3d');
   const [cameraName, setCameraName] = useState('زاوية مخصصة');
   const [notice, setNotice] = useState('');
@@ -375,6 +409,7 @@ export const View3DPanel: React.FC<Props> = ({
           onClearFloorOverride={onClearFloorOverride}
           maxFloor={maxFloor}
           onClose={closeSettings}
+          onStartPlacement={handleAddOutdoorElement}
         />
       )}
     </section>
