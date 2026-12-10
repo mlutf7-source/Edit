@@ -60,9 +60,28 @@ const SelectedElementEditor = ({
   else if (selected.kind === 'door') { element = doors.find((d: any) => d.id === selected.id); type = 'باب'; }
   else if (selected.kind === 'opening') { element = openings.find((o: any) => o.id === selected.id); type = 'فتحة'; }
   else if (selected.kind === 'column') { element = columns.find((c: any) => c.id === selected.id); type = 'عمود'; }
+  else if (selected.kind === 'outdoorElement') { element = settings.outdoorElements?.find((e: any) => e.id === selected.id); type = 'عنصر خارجي'; }
 
   if (!element) return null;
 
+  const inputStyle: React.CSSProperties = { width: '100%', background: '#0a1a2b', color: '#e7f4fb', border: '1px solid #2b5068', borderRadius: 6, padding: '6px 8px', fontSize: 13 };
+
+  const updateOutdoor = (patch: any) => {
+    onChange({ 
+      ...settings, 
+      outdoorElements: settings.outdoorElements.map((el: any) => el.id === element.id ? { ...el, ...patch } : el) 
+    });
+  };
+
+  // ✅ دوال تحديث العناصر 2D
+  const update2D = (patch: any) => {
+    if (selected.kind === 'window') onUpdateWindow?.(element.id, patch);
+    else if (selected.kind === 'door') onUpdateDoor?.(element.id, patch);
+    else if (selected.kind === 'opening') onUpdateOpening?.(element.id, patch);
+    else if (selected.kind === 'column') onUpdateColumn?.(element.id, patch);
+  };
+
+  // ✅ دوال تحديث خصائص العرض 3D
   const overrideKey = `${selected.kind}Overrides`;
   const overrides = (settings as any)[overrideKey]?.[element.id] || {};
   const displaySettings = { ...settings, ...overrides };
@@ -77,49 +96,72 @@ const SelectedElementEditor = ({
     });
   };
 
-  const update2D = (patch: any) => {
-    if (selected.kind === 'window') onUpdateWindow?.(element.id, patch);
-    else if (selected.kind === 'door') onUpdateDoor?.(element.id, patch);
-    else if (selected.kind === 'opening') onUpdateOpening?.(element.id, patch);
-    else if (selected.kind === 'column') onUpdateColumn?.(element.id, patch);
-  };
-
-  const inputStyle: React.CSSProperties = { width: '100%', background: '#0a1a2b', color: '#e7f4fb', border: '1px solid #2b5068', borderRadius: 6, padding: '6px 8px', fontSize: 13 };
-
   return (
     <div dir="rtl" style={{position:'absolute', top: 100, right: 8, width:'min(340px, 90vw)', maxHeight:'65%', overflowY:'auto', background:'#102338', padding:12, zIndex:15, border:'1px solid #31566c', borderRadius:10, color:'#e7f4fb', boxShadow: '0 8px 24px rgba(0,0,0,0.4)'}}>
+      
+      {/* رأس اللوحة (زر الإغلاق) */}
       <div style={{display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:12, borderBottom:'1px solid #2b5068', paddingBottom:8}}>
         <strong style={{fontSize:15, color:'#4bd5ed'}}>تعديل {type} منفرداً</strong>
         <button style={{background:'transparent', border:'none', color:'#e7f4fb', fontSize:24, cursor:'pointer'}} onClick={onClose}>×</button>
       </div>
 
-      <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:8, marginBottom:12}}>
-        <label style={{display:'flex', flexDirection:'column', gap:4, fontSize:12}}>العرض<input type="number" step="0.1" value={element.width} onChange={e => update2D({ width: Number(e.target.value) })} style={inputStyle} /></label>
-        <label style={{display:'flex', flexDirection:'column', gap:4, fontSize:12}}>الارتفاع<input type="number" step="0.1" value={element.height} onChange={e => update2D({ height: Number(e.target.value) })} style={inputStyle} /></label>
-        <label style={{display:'flex', flexDirection:'column', gap:4, fontSize:12}}>المنسوب<input type="number" step="0.1" value={element.elevation ?? 0.8} onChange={e => update2D({ elevation: Number(e.target.value) })} style={inputStyle} /></label>
-        <label style={{display:'flex', flexDirection:'column', gap:4, fontSize:12}}>السماكة<input type="number" step="0.05" value={element.thickness} onChange={e => update2D({ thickness: Number(e.target.value) })} style={inputStyle} /></label>
-      </div>
+      {/* =========================================
+          خصائص العنصر الخارجي (البيئة)
+          ========================================= */}
+      {selected.kind === 'outdoorElement' ? (
+        <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:8, marginBottom:12}}>
+          <label style={{display:'flex', flexDirection:'column', gap:4, fontSize:12}}>الموقع X<input type="number" step="0.1" value={element.x} onChange={e => updateOutdoor({ x: Number(e.target.value) })} style={inputStyle} /></label>
+          <label style={{display:'flex', flexDirection:'column', gap:4, fontSize:12}}>الموقع Z<input type="number" step="0.1" value={element.z} onChange={e => updateOutdoor({ z: Number(e.target.value) })} style={inputStyle} /></label>
+          <label style={{display:'flex', flexDirection:'column', gap:4, fontSize:12}}>العرض<input type="number" step="0.1" value={element.width} onChange={e => updateOutdoor({ width: Number(e.target.value) })} style={inputStyle} /></label>
+          <label style={{display:'flex', flexDirection:'column', gap:4, fontSize:12}}>الارتفاع<input type="number" step="0.1" value={element.height} onChange={e => updateOutdoor({ height: Number(e.target.value) })} style={inputStyle} /></label>
+          <label style={{display:'flex', flexDirection:'column', gap:4, fontSize:12}}>العمق<input type="number" step="0.1" value={element.depth} onChange={e => updateOutdoor({ depth: Number(e.target.value) })} style={inputStyle} /></label>
+          <label style={{display:'flex', flexDirection:'column', gap:4, fontSize:12}}>الدوران<input type="number" step="5" value={Math.round(element.rotation*180/Math.PI)} onChange={e => updateOutdoor({ rotation: Number(e.target.value)*Math.PI/180 })} style={inputStyle} /></label>
+          
+          <label style={{display:'flex', justifyContent:'space-between', alignItems:'center', gridColumn:'span 2', marginTop:8}}>
+            اللون الرئيسي
+            <input type="color" value={element.color} onChange={e => updateOutdoor({ color: e.target.value })} />
+          </label>
 
-      <div style={{borderTop:'1px solid #2b5068', paddingTop:12, marginBottom:12}}>
-        <strong style={{fontSize:13, color:'#4bd5ed'}}>خصائص العرض والمواد (3D)</strong>
-        <p style={{fontSize:11, color:'#a8c2d2', margin:'4px 0 0'}}>هذه التعديلات تخص هذا العنصر فقط ولن تؤثر على بقية العناصر.</p>
-      </div>
+          <div style={{gridColumn:'span 2', marginTop:15}}>
+            <button style={{width:'100%', background:'#512532', borderColor:'#a35b68', border:'1px solid', padding:8, borderRadius:8, color:'#fff', cursor:'pointer'}} onClick={() => {
+              onChange({ ...settings, outdoorElements: settings.outdoorElements.filter((el: any) => el.id !== element.id) });
+              onClose();
+            }}>حذف العنصر نهائياً</button>
+          </div>
+        </div>
+      ) : (
+        /* =========================================
+           خصائص النوافذ والأبواب والأعمدة والفتحات
+           ========================================= */
+        <>
+          <div style={{display:'grid', gridTemplateColumns:'1fr 1fr', gap:8, marginBottom:12}}>
+            <label style={{display:'flex', flexDirection:'column', gap:4, fontSize:12}}>العرض<input type="number" step="0.1" value={element.width} onChange={e => update2D({ width: Number(e.target.value) })} style={inputStyle} /></label>
+            <label style={{display:'flex', flexDirection:'column', gap:4, fontSize:12}}>الارتفاع<input type="number" step="0.1" value={element.height} onChange={e => update2D({ height: Number(e.target.value) })} style={inputStyle} /></label>
+            <label style={{display:'flex', flexDirection:'column', gap:4, fontSize:12}}>المنسوب<input type="number" step="0.1" value={element.elevation ?? 0.8} onChange={e => update2D({ elevation: Number(e.target.value) })} style={inputStyle} /></label>
+            <label style={{display:'flex', flexDirection:'column', gap:4, fontSize:12}}>السماكة<input type="number" step="0.05" value={element.thickness} onChange={e => update2D({ thickness: Number(e.target.value) })} style={inputStyle} /></label>
+          </div>
 
-      {selected.kind === 'window' && <WindowsSection settings={displaySettings} update={updateOverride} shopDoorDimensions={[]} />}
-      {selected.kind === 'window' && <CorniceSection settings={displaySettings} update={updateOverride} shopDoorDimensions={[]} />}
-      {selected.kind === 'door' && <DoorsSection settings={displaySettings} update={updateOverride} shopDoorDimensions={[]} />}
-      
-      <div style={{marginTop:10}}>
-        <button style={{width:'100%', background:'#512532', borderColor:'#a35b68', padding:8, borderRadius:8, color:'#fff', cursor:'pointer', border:'1px solid'}} onClick={() => {
-           const newOverrides = { ...((settings as any)[overrideKey] || {}) };
-           delete newOverrides[element.id];
-           onChange({ ...settings, [overrideKey]: newOverrides });
-        }}>استعادة الإعدادات العامة لهذا العنصر</button>
-      </div>
+          <div style={{borderTop:'1px solid #2b5068', paddingTop:12, marginBottom:12}}>
+            <strong style={{fontSize:13, color:'#4bd5ed'}}>خصائص العرض والمواد (3D)</strong>
+            <p style={{fontSize:11, color:'#a8c2d2', margin:'4px 0 0'}}>هذه التعديلات تخص هذا العنصر فقط ولن تؤثر على بقية العناصر.</p>
+          </div>
+
+          {selected.kind === 'window' && <WindowsSection settings={displaySettings} update={updateOverride} shopDoorDimensions={[]} />}
+          {selected.kind === 'window' && <CorniceSection settings={displaySettings} update={updateOverride} shopDoorDimensions={[]} />}
+          {selected.kind === 'door' && <DoorsSection settings={displaySettings} update={updateOverride} shopDoorDimensions={[]} />}
+          
+          <div style={{marginTop:10}}>
+            <button style={{width:'100%', background:'#512532', borderColor:'#a35b68', padding:8, borderRadius:8, color:'#fff', cursor:'pointer', border:'1px solid'}} onClick={() => {
+               const newOverrides = { ...((settings as any)[overrideKey] || {}) };
+               delete newOverrides[element.id];
+               onChange({ ...settings, [overrideKey]: newOverrides });
+            }}>استعادة الإعدادات العامة لهذا العنصر</button>
+          </div>
+        </>
+      )}
     </div>
   );
 };
-
 export const View3DPanel: React.FC<Props> = ({
   roundedCorners = [], walls, windows, doors, openings, columns, stairs, stairElements, floorHeights,
   maxFloor, settings, onChange, onUpdateFloorOverride, onClearFloorOverride, onClose,
