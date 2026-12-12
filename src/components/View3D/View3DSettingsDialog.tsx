@@ -18,7 +18,7 @@ interface Props {
   onClearFloorOverride?: (floor: number) => void;
   maxFloor?: number;
   onClose: () => void;
-  onStartPlacement?: (kind: string) => void;
+  onStartPlacement?: (asset: any) => void;
 }
 const palette = {
   surface: '#0c1b2d', panel: '#132940', border: '#2b5068',
