@@ -22,21 +22,48 @@ const MODEL_PATHS: Record<string, string> = {
 Object.values(MODEL_PATHS).forEach(url => useGLTF.preload(url));
 
 // ✅ مكون تحميل النموذج
-const ModelLoader = ({ url, scale }: { url: string, scale: [number, number, number] }) => {
+const ModelLoader = ({ url }: { url: string }) => {
   const { scene } = useGLTF(url);
-  const clonedScene = useMemo(() => scene.clone(), [scene]);
+  const clone = useMemo(() => {
+    const c = scene.clone();
+    
+    // 1. تصحيح الاتجاه (لأن معظم الملفات تكون نائمة على محور Z)
+    c.rotation.x = -Math.PI / 2;
+    c.updateMatrixWorld(true);
+
+    // 2. حساب الأبعاد الأصلية
+    const box = new THREE.Box3().setFromObject(c);
+    const size = new THREE.Vector3();
+    box.getSize(size);
+
+    // 3. تطبيع الحجم ليكون 1 متر مكعب (1x1x1)
+    const sx = 1 / (size.x || 1);
+    const sy = 1 / (size.y || 1);
+    const sz = 1 / (size.z || 1);
+    c.scale.set(sx, sy, sz);
+    
+    // 4. إعادة حساب الأبعاد بعد التصغير
+    c.updateMatrixWorld(true);
+    const scaledBox = new THREE.Box3().setFromObject(c);
+    
+    // 5. جعل نقطة الأصل عند قاعدة المجسم وفي منتصفه أفقياً
+    c.position.x = -((scaledBox.max.x + scaledBox.min.x) / 2);
+    c.position.y = -scaledBox.min.y; // رفع المجسم ليقف على الأرض
+    c.position.z = -((scaledBox.max.z + scaledBox.min.z) / 2);
+
+    return c;
+  }, [scene]);
 
   React.useEffect(() => {
-    clonedScene.traverse((child) => {
+    clone.traverse((child) => {
       if ((child as THREE.Mesh).isMesh) {
         child.castShadow = true;
         child.receiveShadow = true;
       }
     });
-  }, [clonedScene]);
+  }, [clone]);
 
-  // ✅ إضافة دوران 90 درجة على محور X لأن معظم ملفات GLB تكون نائمة
-  return <primitive object={clonedScene} scale={scale} rotation={[-Math.PI / 2, 0, 0]} />;
+  return <primitive object={clone} />;
 };
 
 // ============================================================
