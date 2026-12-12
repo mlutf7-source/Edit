@@ -69,8 +69,13 @@ const SelectedElementEditor = ({
   if (!element) return null;
 
   const updateOutdoor = (patch: any) => {
-    onChange({ ...settings, outdoorElements: settings.outdoorElements.map((el: any) => el.id === element.id ? { ...el, ...patch } : el) });
-  };
+  onChange({
+    ...settings,
+    outdoorElements: (settings.outdoorElements ?? []).map((el: any) =>
+      el.id === element.id ? { ...el, ...patch } : el
+    ),
+  });
+};
 
   const update2D = (patch: any) => {
     if (selected.kind === 'window') onUpdateWindow?.(element.id, patch);
@@ -183,7 +188,12 @@ export const View3DPanel: React.FC<Props> = ({
   const [exportOptions, setExportOptions] = useState<CaptureOptions>({resolution:'fullhd',aspect:'scene',format:'png',background:'scene'});
   const captureLock = useRef(false);
   // ✅ دالة إضافة عنصر خارجي جديد
-const [placementTarget, setPlacementTarget] = useState<string | null>(null); // حالة وضع العنصر
+const [placementTarget, setPlacementTarget] = useState<{
+  kind: OutdoorElement['kind'];
+  size: [number, number, number];
+  color?: string;
+  secondaryColor?: string;
+} | null>(null); // حالة وضع العنصر
 
 const handleAddOutdoorElement = useCallback((asset: any) => {
   setPlacementTarget(asset); // نحفظ بيانات العنصر كاملة في الحالة
