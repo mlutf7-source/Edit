@@ -185,28 +185,32 @@ export const View3DPanel: React.FC<Props> = ({
   // ✅ دالة إضافة عنصر خارجي جديد
 const [placementTarget, setPlacementTarget] = useState<string | null>(null); // حالة وضع العنصر
 
-const handleAddOutdoorElement = useCallback((kind: string) => {
-  setPlacementTarget(kind);
-  setShowSettings(false); // إغلاق اللوحة
+const handleAddOutdoorElement = useCallback((asset: any) => {
+  setPlacementTarget(asset); // نحفظ بيانات العنصر كاملة في الحالة
+  setShowSettings(false); 
   setNotice('الرجاء الضغط على الأرضية لتحديد مكان إضافة العنصر');
 }, []);
 
 const handleGroundClick = useCallback((x: number, z: number) => {
   if (!placementTarget) return;
   
+  // ✅ استخراج الأبعاد الحقيقية من بيانات العنصر
+  const [w, h, d] = placementTarget.size || [2, 2, 2];
+
   const newElement: any = {
     id: crypto.randomUUID(),
-    kind: placementTarget, 
-    x, z, y: 0,
-    width: 2, height: 2, depth: 2, // أبعاد افتراضية
+    kind: placementTarget.kind, 
+    x, z, 
+    y: settings.sidewalkRaised ?? 0.15, // ✅ رفعه فوق منسوب الرصيف
+    width: w, height: h, depth: d,      // ✅ استخدام الأبعاد الحقيقية (بالمتر)
     rotation: 0,
-    color: '#c8c4bc',
-    secondaryColor: '#477b38'
+    color: placementTarget.color || '#c8c4bc',
+    secondaryColor: placementTarget.secondaryColor
   };
 
   onChange({ ...settings, outdoorElements: [...(settings.outdoorElements || []), newElement] });
   setSelected({ kind: 'outdoorElement', id: newElement.id, floor: -1 });
-  setPlacementTarget(null); // إلغاء وضع الإضافة
+  setPlacementTarget(null); 
   setNotice('تمت إضافة العنصر.');
 }, [placementTarget, settings, onChange]);
   const [activeCamera, setActiveCamera] = useState<CameraPreset>('3d');
