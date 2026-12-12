@@ -35,7 +35,8 @@ const ModelLoader = ({ url, scale }: { url: string, scale: [number, number, numb
     });
   }, [clonedScene]);
 
-  return <primitive object={clonedScene} scale={scale} />;
+  // ✅ إضافة دوران 90 درجة على محور X لأن معظم ملفات GLB تكون نائمة
+  return <primitive object={clonedScene} scale={scale} rotation={[-Math.PI / 2, 0, 0]} />;
 };
 
 // ============================================================
@@ -101,7 +102,7 @@ export function OutdoorElement3D({element,selected,onPick,onMove,lockDrag,nightL
   const start=(event:ThreeEvent<PointerEvent>)=>{
     if(!selected||selected.kind!==target.kind||selected.id!==target.id||event.button!==0||!onMove||cleanup.current)return;
     event.stopPropagation();
-    const canvas=gl.domElement,id=event.pointerId,plane=new THREE.Plane(new THREE.Vector3(0,1,0), 0);
+    const canvas=gl.domElement,id=event.pointerId,plane=new THREE.Plane(new THREE.Vector3(0,1,0), -element.y);
     let moved=false;
     const rayPoint=(clientX:number,clientY:number)=>{const rect=canvas.getBoundingClientRect();pointer.set((clientX-rect.left)/rect.width*2-1,-((clientY-rect.top)/rect.height)*2+1);raycaster.setFromCamera(pointer,camera);return raycaster.ray.intersectPlane(plane,new THREE.Vector3());};
     const origin=rayPoint(event.clientX,event.clientY);if(!origin)return;lockDrag?.(true);try{canvas.setPointerCapture(id);}catch{}
