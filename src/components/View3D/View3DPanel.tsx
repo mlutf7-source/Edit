@@ -79,9 +79,14 @@ const SelectedElementEditor = ({
     else if (selected.kind === 'column') onUpdateColumn?.(element.id, patch);
   };
 
-  // ✅ إعدادات الحقول لتكون إنجليزية وتحدد النص تلقائياً
+  // ✅ إعدادات الحقول لتكون إنجليزية وتحدد النص تلقائياً بدون تعقيد
   const inputStyle: React.CSSProperties = { width: '100%', background: '#0a1a2b', color: '#e7f4fb', border: '1px solid #2b5068', borderRadius: 6, padding: '6px 8px', fontSize: 13, direction: 'ltr', textAlign: 'center' };
-  const onFocusSelect = (e: React.FocusEvent<HTMLInputElement>) => e.currentTarget.select();
+  
+  // ✅ تأخير التحديد لضمان عملها بعد ظهور لوحة المفاتيح في الهاتف
+  const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
+    const target = e.currentTarget;
+    setTimeout(() => target.select(), 50);
+  };
 
   const handlePointerDown = (e: React.PointerEvent) => {
     dragRef.current = { x: e.clientX - pos.x, y: e.clientY - pos.y };
@@ -91,36 +96,39 @@ const SelectedElementEditor = ({
     if (!dragRef.current) return;
     setPos({ x: e.clientX - dragRef.current.x, y: e.clientY - dragRef.current.y });
   };
+  const handlePointerUp = (e: React.PointerEvent) => {
+    dragRef.current = null;
+    e.currentTarget.releasePointerCapture(e.pointerId);
+  };
 
   return (
     <div dir="rtl" style={{
-      position: 'fixed', top: pos.y, left: pos.x, width: '240px', // 👈 لوحة صغيرة
-      background: '#102338', padding: 10, zIndex: 15, border: '1px solid #31566c', 
-      borderRadius: 10, color: '#e7f4fb', boxShadow: '0 8px 24px rgba(0,0,0,0.5)'
+      position: 'fixed', top: pos.y, left: Math.max(10, Math.min(pos.x, window.innerWidth - 250)), width: '240px',
+      background: '#102338', zIndex: 99999, border: '1px solid #31566c', borderRadius: 10, color: '#e7f4fb', boxShadow: '0 8px 24px rgba(0,0,0,0.8)'
     }}>
-      {/* شريط العنوان (للسحب) */}
+      {/* شريط العنوان (للسحب والطي) */}
       <div 
-        onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={() => dragRef.current = null}
-        style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: isCollapsed ? 0 : 10, borderBottom: isCollapsed ? 'none' : '1px solid #2b5068', paddingBottom: isCollapsed ? 0 : 6, cursor: 'grab', touchAction: 'none' }}
+        onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp}
+        style={{ padding: '8px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: isCollapsed ? 'none' : '1px solid #2b5068', cursor: 'grab', touchAction: 'none', background: '#17344a', borderRadius: '10px 10px 0 0' }}
       >
         <strong style={{ fontSize: 13, color: '#4bd5ed' }}>{type}</strong>
-        <div style={{ display: 'flex', gap: 6 }}>
+        <div style={{ display: 'flex', gap: 8 }}>
           <button style={{ background: 'transparent', border: 'none', color: '#e7f4fb', fontSize: 16, cursor: 'pointer' }} onClick={() => setIsCollapsed(v => !v)}>
             {isCollapsed ? '▼' : '▲'}
           </button>
-          <button style={{ background: 'transparent', border: 'none', color: '#fca5a5', fontSize: 18, cursor: 'pointer' }} onClick={onClose}>×</button>
+          <button style={{ background: 'transparent', border: 'none', color: '#fca5a5', fontSize: 20, cursor: 'pointer' }} onClick={onClose}>×</button>
         </div>
       </div>
 
       {!isCollapsed && (
-        <>
-          {/* خصائص العناصر الخارجية */}
+        <div style={{ padding: 10 }}>
           {selected.kind === 'outdoorElement' ? (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11 }}>العرض<input type="number" step="0.1" value={element.width} onChange={e => updateOutdoor({ width: Number(e.target.value) })} style={inputStyle} onFocus={onFocusSelect} /></label>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11 }}>الارتفاع<input type="number" step="0.1" value={element.height} onChange={e => updateOutdoor({ height: Number(e.target.value) })} style={inputStyle} onFocus={onFocusSelect} /></label>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11 }}>العمق<input type="number" step="0.1" value={element.depth} onChange={e => updateOutdoor({ depth: Number(e.target.value) })} style={inputStyle} onFocus={onFocusSelect} /></label>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11 }}>الدوران<input type="number" step="5" value={Math.round(element.rotation*180/Math.PI)} onChange={e => updateOutdoor({ rotation: Number(e.target.value)*Math.PI/180 })} style={inputStyle} onFocus={onFocusSelect} /></label>
+              {/* ✅ تم حذف حقول X و Z */}
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11 }}>العرض<input type="text" inputMode="decimal" value={element.width} onChange={e => updateOutdoor({ width: Number(e.target.value) })} style={inputStyle} onFocus={handleFocus} /></label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11 }}>الارتفاع<input type="text" inputMode="decimal" value={element.height} onChange={e => updateOutdoor({ height: Number(e.target.value) })} style={inputStyle} onFocus={handleFocus} /></label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11 }}>العمق<input type="text" inputMode="decimal" value={element.depth} onChange={e => updateOutdoor({ depth: Number(e.target.value) })} style={inputStyle} onFocus={handleFocus} /></label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11 }}>الدوران<input type="text" inputMode="decimal" value={Math.round(element.rotation*180/Math.PI)} onChange={e => updateOutdoor({ rotation: Number(e.target.value)*Math.PI/180 })} style={inputStyle} onFocus={handleFocus} /></label>
               
               <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gridColumn: 'span 2', marginTop: 4, fontSize: 11 }}>
                 اللون <input type="color" value={element.color} onChange={e => updateOutdoor({ color: e.target.value })} style={{ width: 40, height: 24, padding: 0, border: 'none', background: 'none' }} />
@@ -134,20 +142,20 @@ const SelectedElementEditor = ({
               </div>
             </div>
           ) : (
-            /* بقية العناصر (نوافذ وأبواب) */
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11 }}>العرض<input type="number" step="0.1" value={element.width} onChange={e => update2D({ width: Number(e.target.value) })} style={inputStyle} onFocus={onFocusSelect} /></label>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11 }}>الارتفاع<input type="number" step="0.1" value={element.height} onChange={e => update2D({ height: Number(e.target.value) })} style={inputStyle} onFocus={onFocusSelect} /></label>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11 }}>المنسوب<input type="number" step="0.1" value={element.elevation ?? 0.8} onChange={e => update2D({ elevation: Number(e.target.value) })} style={inputStyle} onFocus={onFocusSelect} /></label>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11 }}>السماكة<input type="number" step="0.05" value={element.thickness} onChange={e => update2D({ thickness: Number(e.target.value) })} style={inputStyle} onFocus={onFocusSelect} /></label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11 }}>العرض<input type="text" inputMode="decimal" value={element.width} onChange={e => update2D({ width: Number(e.target.value) })} style={inputStyle} onFocus={handleFocus} /></label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11 }}>الارتفاع<input type="text" inputMode="decimal" value={element.height} onChange={e => update2D({ height: Number(e.target.value) })} style={inputStyle} onFocus={handleFocus} /></label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11 }}>المنسوب<input type="text" inputMode="decimal" value={element.elevation ?? 0.8} onChange={e => update2D({ elevation: Number(e.target.value) })} style={inputStyle} onFocus={handleFocus} /></label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 11 }}>السماكة<input type="text" inputMode="decimal" value={element.thickness} onChange={e => update2D({ thickness: Number(e.target.value) })} style={inputStyle} onFocus={handleFocus} /></label>
             </div>
           )}
-        </>
+        </div>
       )}
     </div>
   );
 };
 
+    
   
 export const View3DPanel: React.FC<Props> = ({
   roundedCorners = [], walls, windows, doors, openings, columns, stairs, stairElements, floorHeights,
@@ -354,7 +362,7 @@ const handleGroundClick = useCallback((x: number, z: number) => {
               {picking&&selected&&<div style={buttonBase}>{selected.kind==='wall'?'جدار':selected.kind==='window'?'نافذة':selected.kind==='facadeBlock'?'بلوك زخرفي':selected.kind==='architecturalElement'?'عنصر معماري':selected.kind==='outdoorElement'?'عنصر خارجي':'باب'}{selected.kind!=='outdoorElement'&&` — دور ${selected.floor}`} {wall&&<button style={buttonBase} onClick={()=>setEditWall(true)}>خصائص الجدار</button>}<button style={buttonBase} onClick={()=>setSelected(null)}>إلغاء</button></div>}
             </div>
             {/* ✅ لوحة تحرير العنصر المحدد (نوافذ، أبواب، أعمدة، فتحات) */}
-{picking && selected && !['wall', 'facadeBlock', 'architecturalElement', 'outdoorElement'].includes(selected.kind) && (
+{picking && selected && !['wall', 'facadeBlock', 'architecturalElement'].includes(selected.kind) && (
   <SelectedElementEditor
     selected={selected}
     walls={walls}
@@ -392,20 +400,6 @@ const handleGroundClick = useCallback((x: number, z: number) => {
               <label style={{display:'flex',justifyContent:'space-between',alignItems:'center',margin:'5px 0'}}>الخامة<select style={buttonBase} value={architecturalElement.material} onChange={e=>saveArchitectural(architecturalElement.id,{material:e.target.value as ArchitecturalElement['material']})}><option value="marble">رخام</option><option value="stone">حجر</option><option value="plaster">لياسة</option><option value="concrete">خرسانة</option></select></label>
               <label style={{display:'flex',justifyContent:'space-between',alignItems:'center',margin:'5px 0'}}>اللون<input type="color" value={architecturalElement.color} onChange={e=>saveArchitectural(architecturalElement.id,{color:e.target.value})}/></label>
               <div style={{display:'flex',gap:6,flexWrap:'wrap',marginTop:8}}><button style={buttonBase} onClick={()=>{const copy={...architecturalElement,id:crypto.randomUUID(),x:architecturalElement.x+.5};onChange({...settings,architecturalElements:[...(settings.architecturalElements??[]),copy]});setSelected({...selected!,id:copy.id});}}>نسخ</button><button style={{...buttonBase,background:'#512532',borderColor:'#a35b68'}} onClick={()=>{onChange({...settings,architecturalElements:(settings.architecturalElements??[]).filter(e=>e.id!==architecturalElement.id)});setSelected(null);}}>حذف</button></div>
-            </div>}
-            {picking&&outdoorElement&&<div dir="rtl" style={{position:'absolute',top:100,right:8,width:'min(330px,88vw)',maxHeight:'58%',overflow:'auto',background:'#102338',padding:10,zIndex:8,border:'1px solid #40d5e8',borderRadius:10,color:'#e7f7ff'}}>
-              <strong>خصائص العنصر الخارجي</strong>
-              <small style={{display:'block',margin:'4px 0 8px',color:'#b9d9e7'}}>اسحبه في المنظور للتحريك، أو أدخل إحداثيات دقيقة. هذه إضافة بصرية مستقلة عن الكميات.</small>
-              {(['x','z','y','width','height','depth','rotation'] as const).map((key,index)=>{
-                const label=['الموقع X','الموقع Z','الارتفاع عن الأرض','العرض','الارتفاع','العمق','الدوران'][index];
-                const value=key==='rotation'?Math.round(outdoorElement.rotation*180/Math.PI):outdoorElement[key];
-                return <label key={key} style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,margin:'6px 0'}}>{label}{key==='rotation'?' (°)':' (م)'}<input aria-label={label} style={{width:92}} type="number" step={key==='rotation'?5:.1} min={['width','height','depth'].includes(key) ? .05 : undefined} value={value} onChange={e=>{const n=e.target.valueAsNumber;if(Number.isFinite(n))saveOutdoor(outdoorElement.id,{[key]:key==='rotation'?n*Math.PI/180:key==='width'||key==='height'||key==='depth'?Math.max(.05,n):n} as Partial<OutdoorElement>);}}/></label>;
-              })}
-              <label style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,margin:'6px 0'}}>اللون<input type="color" value={outdoorElement.color} onChange={e=>saveOutdoor(outdoorElement.id,{color:e.target.value})}/></label>
-              <div style={{display:'flex',gap:6,flexWrap:'wrap',marginTop:8}}>
-                <button style={buttonBase} onClick={()=>{const copy={...outdoorElement,id:crypto.randomUUID(),x:outdoorElement.x+outdoorElement.width+0.5};onChange({...settings,outdoorElements:[...(settings.outdoorElements??[]),copy]});setSelected({...selected!,id:copy.id});}}>نسخ</button>
-                <button style={{...buttonBase,background:'#512532',borderColor:'#a35b68'}} onClick={()=>{onChange({...settings,outdoorElements:(settings.outdoorElements??[]).filter(e=>e.id!==outdoorElement.id)});setSelected(null);}}>حذف</button>
-              </div>
             </div>}
             {editWall&&wall&&<div style={{position:'absolute',top:65,right:8,width:'min(340px,90vw)',maxHeight:'65%',overflow:'auto',background:'#102338',padding:12,zIndex:8,border:'1px solid #31566c',borderRadius:10}}><button style={buttonBase} onClick={()=>setEditWall(false)}>إغلاق الخصائص</button><WallsSection settings={{...resolveSettingsForFloor(settings,wall.floor??0),...settings.wallOverrides?.[wall.id]}} update={patch=>{const current=settings.wallOverrides?.[wall.id]??{};const next={...current};if(patch.wallColor!==undefined)next.wallColor=patch.wallColor;if(patch.wallMaterial!==undefined)next.wallMaterial=patch.wallMaterial;if(patch.wallPatternScale!==undefined)next.wallPatternScale=patch.wallPatternScale;if(patch.wallRoughness!==undefined)next.wallRoughness=patch.wallRoughness;if(patch.wallMetalness!==undefined)next.wallMetalness=patch.wallMetalness;if(patch.wallBumpStrength!==undefined)next.wallBumpStrength=patch.wallBumpStrength;onChange({...settings,wallOverrides:{...settings.wallOverrides,[wall.id]:next}})}}/></div>}
             <nav aria-label="زوايا عرض الكاميرا" style={{ position: 'absolute', bottom: 'max(16px, env(safe-area-inset-bottom))', left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: 6, padding: 7, borderRadius: 12, border: '1px solid rgba(87, 200, 222, .38)', background: 'rgba(7, 30, 46, .94)', zIndex: 5, maxWidth: 'calc(100vw - 24px)', overflowX: 'auto', scrollbarWidth: 'thin', direction: 'rtl', boxShadow: '0 8px 24px rgba(0, 0, 0, .35)' }}>
