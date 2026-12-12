@@ -556,7 +556,10 @@ const OUTDOOR_ASSETS: {kind:OutdoorElementKind;label:string;emoji:string;color:s
   {kind:'paving',label:'بلاط خارجي',emoji:'▦',color:'#aaa69d',size:[3,.18,3]},
 ];
 
-export const OutdoorElementsSection: React.FC<SectionProps & {walls?:import('../../core/types').Wall[]; onStartPlacement?: (kind: string) => void}> = ({settings,update,walls=[],onStartPlacement}) => {
+export const OutdoorElementsSection: React.FC<SectionProps & {
+  walls?: import('../../core/types').Wall[];
+  onStartPlacement?: (asset: (typeof OUTDOOR_ASSETS)[number]) => void;
+}> = ({ settings, update, walls = [], onStartPlacement }) => {
   return <SectionShell title="مكتبة البيئة الخارجية">
     <p style={{margin:'0 0 9px',fontSize:12,lineHeight:1.7,color:'#aac8d8'}}>أضف العنصر ثم قم بسحبه في المنظور لتحريكه، أو استخدم لوحة الخصائص التي ستظهر على اليمين لتعديل أبعاده ودورانه.</p>
     
