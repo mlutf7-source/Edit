@@ -566,15 +566,14 @@ export const OutdoorElementsSection: React.FC<SectionProps & {walls?:import('../
           key={asset.kind} 
           type="button" 
           onClick={() => {
-            // ✅ استدعاء الدالة التي تضع العنصر وتفتح الكاميرا العلوية
-            if (onStartPlacement) {
-              onStartPlacement(asset.kind);
-            } else {
-              // احتياطي في حال عدم تمرير الدالة
-              const element: OutdoorElement = { id: globalThis.crypto?.randomUUID?.() ?? `site-${Date.now()}`, kind: asset.kind, x: 0, z: 0, y: 0, width: asset.size[0], height: asset.size[1], depth: asset.size[2], rotation: 0, color: asset.color, secondaryColor: asset.secondaryColor };
-              update({ outdoorElements: [...(settings.outdoorElements ?? []), element] });
-            }
-          }} 
+  // ✅ نمرر كامل بيانات العنصر (asset) لنعرف حجمه الحقيقي
+  if (onStartPlacement) {
+    onStartPlacement(asset); 
+  } else {
+    const element: OutdoorElement = { id: globalThis.crypto?.randomUUID?.() ?? `site-${Date.now()}`, kind: asset.kind, x: 0, z: 0, y: 0, width: asset.size[0], height: asset.size[1], depth: asset.size[2], rotation: 0, color: asset.color, secondaryColor: asset.secondaryColor };
+    update({ outdoorElements: [...(settings.outdoorElements ?? []), element] });
+  }
+}}
           aria-label={`إضافة ${asset.label}`} 
           style={{minHeight:82,padding:7,borderRadius:10,border:'1px solid #31566c',background:'linear-gradient(145deg,#193c52,#0b1b2b)',color:'#e6f7ff',cursor:'pointer',fontFamily:'inherit'}}
         >
