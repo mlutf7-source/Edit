@@ -568,7 +568,6 @@ const extractSelectedRegion = async () => {
 };
 
 const extractAllImageLines = async () => {
-  const extractAllImageLines = async () => {
     const image=props.planImage;
     if(!image)return studioNotify('استورد صورة أولاً.');
     if(activeFloor!==0)return studioNotify('انتقل إلى الدور الأرضي أولاً لاستخراج خطوط الموقع.');
