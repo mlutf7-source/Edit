@@ -308,7 +308,11 @@ export const CanvasContainer: React.FC<Props> = (props) => {
   });
   // ✅ رفع الدقة الداخلية مؤقتاً عند تصدير PDF
   const [renderScale, setRenderScale] = useState(1);
-  const [imageToolMode, setImageToolMode] = useState<null | 'calibrate' | 'trace' | 'boundary-select'>(null);
+  const [imageToolMode, setImageToolMode] = useState<null | 'calibrate' | 'trace' | 'boundary-select' | 'select-region'>(null);
+
+// ✅ حالة جديدة: مستطيل التحديد (في إحداثيات العالم)
+const [selectionBox, setSelectionBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+const selectionStartRef = React.useRef<Point | null>(null);
   const [calibrationPoints, setCalibrationPoints] = useState<Point[]>([]);
   const [boundaryTracePoints, setBoundaryTracePoints] = useState<Point[]>([]);
   const [vectorPreview, setVectorPreview] = useState<Point[][] | null>(null);
@@ -383,7 +387,19 @@ useEffect(() => {
     return screenToWorld(event.clientX - rect.left, event.clientY - rect.top, rect.width, rect.height, view.zoom, view.offsetX, view.offsetY);
   };
   const onDrawingStagePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (!imageToolMode) { events.onPointerDown(event); return; }
+  // ✅ الإضافة الجديدة: وضع تحديد المنطقة
+  if (imageToolMode === 'select-region') {
+    event.preventDefault();
+    event.stopPropagation();
+    const point = pointFromPointer(event);
+    if (!point) return;
+    selectionStartRef.current = point;
+    setSelectionBox({ x: point.x, y: point.y, w: 0, h: 0 });
+    return;
+  }
+
+  // 👇 السطر القديم (يبقى كما هو)
+  if (!imageToolMode) { events.onPointerDown(event); return; }
     if (extractingImageLines || calibratingImageScale) return;
     if (event.button !== 0) return;
     event.preventDefault(); event.stopPropagation();
@@ -473,6 +489,85 @@ useEffect(() => {
     setVectorPreview(null);setSelectedRasterBoundaryPathIds(new Set());setImageToolMode('boundary-select');
     studioNotify('اضغط على أضلاع حدود القطعة واحداً تلو الآخر؛ سيتم ربطها عند الاعتماد.');
   };
+  // ✅ دالة جديدة: استخراج المنطقة المحددة بواسطة OpenCV
+const extractSelectedRegion = async () => {
+  if (!selectionBox || !props.planImage) return;
+
+  // 1. تحميل الصورة للحصول على أبعادها الأصلية
+  const img = new Image();
+  img.src = props.planImage.url;
+  await new Promise((resolve) => { img.onload = resolve; });
+
+  // 2. تحويل إحداثيات الشاشة (العالم) إلى بكسلات في الصورة الأصلية
+  const image = props.planImage;
+  const rotation = image.rotation ?? 0;
+  const cos = Math.cos(-rotation);
+  const sin = Math.sin(-rotation);
+  const centerX = image.x + image.width / 2;
+  const centerY = image.y + image.height / 2;
+
+  const toPixel = (wx: number, wy: number) => {
+    const dx = wx - centerX;
+    const dy = wy - centerY;
+    const lx = dx * cos - dy * sin;
+    const ly = dx * sin + dy * cos;
+    return {
+      px: (lx / image.width + 0.5) * img.naturalWidth,
+      py: (ly / image.height + 0.5) * img.naturalHeight,
+    };
+  };
+
+  const p1 = toPixel(selectionBox.x, selectionBox.y);
+  const p2 = toPixel(selectionBox.x + selectionBox.w, selectionBox.y + selectionBox.h);
+
+  const region = {
+    x: Math.max(0, Math.min(p1.px, p2.px)),
+    y: Math.max(0, Math.min(p1.py, p2.py)),
+    width: Math.abs(p2.px - p1.px),
+    height: Math.abs(p2.py - p1.py),
+  };
+
+  if (region.width < 20 || region.height < 20) {
+    studioNotify('المنطقة المحددة صغيرة جداً، يرجى رسم مستطيل أكبر.');
+    setSelectionBox(null);
+    return;
+  }
+
+  setExtractingImageLines(true);
+  
+  try {
+    // ✅ استدعاء خوارزمية OpenCV الخاصة بك مع تمرير المنطقة
+    const extraction = await extractRasterLinePaths(image.url, { region });
+    
+    // 3. تحويل النقاط المستخرجة من بكسلات الصورة إلى إحداثيات العالم (المسقط)
+    const paths = extraction.paths.map(path => path.map(p => {
+      const localX = (p.x / img.naturalWidth - 0.5) * image.width;
+      const localY = (p.y / img.naturalHeight - 0.5) * image.height;
+      
+      const wx = centerX + localX * Math.cos(rotation) - localY * Math.sin(rotation);
+      const wy = centerY + localX * Math.sin(rotation) + localY * Math.cos(rotation);
+      
+      return { x: wx, y: wy };
+    }));
+
+    if (paths.length === 0) {
+      studioNotify('لم يتم العثور على حدود مغلقة في المنطقة المحددة.');
+      return;
+    }
+
+    setVectorPreview(paths);
+    setSelectedPreviewPathIds(new Set([0])); 
+    setImageToolMode(null); 
+    studioNotify('تم استخراج حدود الأرض بنجاح. يمكنك الآن اعتمادها.');
+  } catch (error) {
+    studioNotify(error instanceof Error ? error.message : 'تعذر استخراج المنطقة المحددة.');
+  } finally {
+    setExtractingImageLines(false);
+    setSelectionBox(null);
+  }
+};
+
+const extractAllImageLines = async () => {
   const extractAllImageLines = async () => {
     const image=props.planImage;
     if(!image)return studioNotify('استورد صورة أولاً.');
@@ -1238,6 +1333,24 @@ useEffect(() => {
             onPointerDown={e => e.stopPropagation()}
             onPointerUp={e => e.stopPropagation()}
           >
+            <button 
+  type="button" 
+  onClick={() => { 
+    setImageToolMode('select-region'); 
+    setVectorPreview(null); 
+    setSelectionBox(null);
+  }} 
+  style={{
+    padding:'8px 10px', 
+    borderRadius:8, 
+    border:'1px solid #0ea5e9', 
+    background: imageToolMode === 'select-region' ? '#0ea5e9' : '#10283d', 
+    color:'#fff', 
+    fontWeight:700
+  }}
+>
+  📐 تحديد منطقة الأرض
+</button>
             <button type="button" onClick={()=>void extractAllImageLines()} disabled={extractingImageLines} style={{padding:'8px 10px',borderRadius:8,border:'1px solid #c89cff',background:'#30204a',color:'#edddff',fontWeight:700,opacity:extractingImageLines ? .6 : 1}}>{extractingImageLines?'جارٍ استخراج الخطوط…':'✳ استخراج الخطوط'}</button>
             <button type="button" onClick={startImageCalibration} style={{padding:'8px 10px',borderRadius:8,border:'1px solid #22d3ee',background:'#10283d',color:'#67e8f9',fontWeight:700}}>📏 معايرة المقياس</button>
             <button type="button" onClick={startRasterBoundarySelection} disabled={!props.planImage.scaleCalibrated} style={{padding:'8px 10px',borderRadius:8,border:'1px solid #79c89c',background:'#173a31',color:'#c9f7d8',fontWeight:700,opacity:props.planImage.scaleCalibrated?1:.55}}>⬡ اختيار أضلاع الأرض</button>
@@ -1339,7 +1452,39 @@ if (!props.planImage!.locked) {
           floorHeights={props.floorHeights}
           onSetFloorHeight={props.onSetFloorHeight}
         />
-        <div ref={containerRef} data-floor-plan-stage="true" data-zoom={view.zoom} data-offset-x={view.offsetX} data-offset-y={view.offsetY} style={{ width: '100%', height: '100%', touchAction: 'none', overflow: 'hidden', position: 'relative', cursor: imageToolMode ? 'crosshair' : toolActive ? 'crosshair' : props.mode === 'edit' ? 'move' : 'grab' }} onPointerDown={onDrawingStagePointerDown} onPointerMove={imageToolMode ? undefined : events.onPointerMove} onPointerUp={imageToolMode ? undefined : events.onPointerUp} onPointerCancel={imageToolMode ? undefined : events.onPointerUp} >
+        <div 
+  ref={containerRef} 
+  data-floor-plan-stage="true" 
+  data-zoom={view.zoom} 
+  data-offset-x={view.offsetX} 
+  data-offset-y={view.offsetY} 
+  style={{ width: '100%', height: '100%', touchAction: 'none', overflow: 'hidden', position: 'relative', cursor: imageToolMode ? 'crosshair' : toolActive ? 'crosshair' : props.mode === 'edit' ? 'move' : 'grab' }} 
+  onPointerDown={onDrawingStagePointerDown} 
+  
+  onPointerMove={imageToolMode === 'select-region' ? (e) => {
+    if (!selectionStartRef.current) return;
+    const point = pointFromPointer(e);
+    if (!point) return;
+    setSelectionBox({
+      x: Math.min(selectionStartRef.current.x, point.x),
+      y: Math.min(selectionStartRef.current.y, point.y),
+      w: Math.abs(selectionStartRef.current.x - point.x),
+      h: Math.abs(selectionStartRef.current.y - point.y),
+    });
+  } : (imageToolMode ? undefined : events.onPointerMove)} 
+  
+  onPointerUp={imageToolMode === 'select-region' ? () => {
+    if (!selectionStartRef.current) return;
+    selectionStartRef.current = null;
+    if (selectionBox && selectionBox.w > 0.1 && selectionBox.h > 0.1) { 
+      void extractSelectedRegion(); 
+    } else {
+      setSelectionBox(null); 
+    }
+  } : (imageToolMode ? undefined : events.onPointerUp)} 
+  
+  onPointerCancel={imageToolMode ? undefined : events.onPointerUp} 
+>
           <CanvasLayers
             darkCanvas={darkCanvas}
             walls={props.walls}
@@ -1387,6 +1532,19 @@ if (!props.planImage!.locked) {
             contourHighlightIds={props.selectedContourWalls?.map(w => w.id) ?? []}
           />
           {(imageToolMode||vectorPreview) && <svg aria-hidden="true" style={{position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none',overflow:'visible'}}>
+            {/* ✅ رسم مستطيل التحديد أثناء السحب */}
+{selectionBox && (
+  <rect 
+    x={worldToScreen(selectionBox.x, selectionBox.y, size.w, size.h, view.zoom, view.offsetX, view.offsetY).x}
+    y={worldToScreen(selectionBox.x, selectionBox.y, size.w, size.h, view.zoom, view.offsetX, view.offsetY).y}
+    width={selectionBox.w * PX_PER_METER * view.zoom}
+    height={selectionBox.h * PX_PER_METER * view.zoom}
+    fill="rgba(75, 213, 237, 0.2)"
+    stroke="#4bd5ed"
+    strokeWidth="2"
+    strokeDasharray="5 5"
+  />
+)}
             {imageToolMode==='calibrate'&&calibrationPoints.length>0&&<>
               <circle cx={worldToScreen(calibrationPoints[0].x,calibrationPoints[0].y,size.w,size.h,view.zoom,view.offsetX,view.offsetY).x} cy={worldToScreen(calibrationPoints[0].x,calibrationPoints[0].y,size.w,size.h,view.zoom,view.offsetX,view.offsetY).y} r="7" fill="#fbbf24" stroke="#fff" strokeWidth="2"/>
             </>}
