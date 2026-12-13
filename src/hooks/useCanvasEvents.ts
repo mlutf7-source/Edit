@@ -218,7 +218,11 @@ if (mode === 'round-corner') {
                                       }
 
                               
-if (planImage && layers.planImage && mode === 'view') {
+if (
+  planImage &&
+  layers.planImage &&
+  (mode === 'view' || mode === 'edit')
+) {
   
   // ✅ فحص النقر على الصورة (مع الأخذ في الاعتبار الدوران)
   const rotation = planImage.rotation || 0;
