@@ -562,6 +562,7 @@ export function OutdoorElement3D({
     }
 
     event.stopPropagation();
+    event.preventDefault();
 
     const canvas = gl.domElement;
     const id = event.pointerId;
@@ -571,9 +572,12 @@ export function OutdoorElement3D({
     );
 
     let moved = false;
+    let frameId = 0;
+    let pendingPosition: { x: number; z: number } | null = null;
 
     const rayPoint = (clientX: number, clientY: number) => {
       const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
 
       pointer.set(
         ((clientX - rect.left) / rect.width) * 2 - 1,
@@ -588,30 +592,53 @@ export function OutdoorElement3D({
       );
     };
 
+    // نحتفظ بمكان اللمس داخل العنصر؛ حتى لا يقفز مركزه إلى الإصبع.
     const origin = rayPoint(event.clientX, event.clientY);
     if (!origin) return;
+
+    const grabOffsetX = origin.x - element.x;
+    const grabOffsetZ = origin.z - element.z;
+
+    const flushMove = () => {
+      frameId = 0;
+      if (!pendingPosition) return;
+
+      const next = pendingPosition;
+      pendingPosition = null;
+      onMove(element.id, next.x, next.z);
+    };
 
     lockDrag?.(true);
 
     try {
       canvas.setPointerCapture(id);
     } catch {
-      // قد لا يدعم المتصفح التقاط المؤشر في بعض الحالات.
+      // يستمر السحب عبر مستمعات المؤشر على window عند تعذر الالتقاط.
     }
 
     const move = (ev: PointerEvent) => {
       if (ev.pointerId !== id) return;
 
+      ev.preventDefault();
+
       const point = rayPoint(ev.clientX, ev.clientY);
       if (!point) return;
 
-      if (Math.hypot(point.x - element.x, point.z - element.z) > 0.025) {
+      if (!moved && Math.hypot(point.x - origin.x, point.z - origin.z) > 0.008) {
         moved = true;
       }
 
-      if (moved) {
-        ev.preventDefault();
-        onMove(element.id, point.x, point.z);
+      if (!moved) return;
+
+      // إحداثيات مركز العنصر = موضع الإصبع - إزاحة نقطة الإمساك.
+      pendingPosition = {
+        x: point.x - grabOffsetX,
+        z: point.z - grabOffsetZ,
+      };
+
+      // تحديث واحد كحد أقصى لكل إطار لتقليل إعادة رسم React أثناء السحب.
+      if (!frameId) {
+        frameId = window.requestAnimationFrame(flushMove);
       }
     };
 
@@ -622,12 +649,20 @@ export function OutdoorElement3D({
       window.removeEventListener('blur', finish);
       canvas.removeEventListener('lostpointercapture', finish);
 
+      if (frameId) {
+        window.cancelAnimationFrame(frameId);
+        frameId = 0;
+      }
+
+      // لا نفقد آخر موضع وصل إليه الإصبع عند رفعه بسرعة.
+      if (pendingPosition) flushMove();
+
       try {
         if (canvas.hasPointerCapture(id)) {
           canvas.releasePointerCapture(id);
         }
       } catch {
-        // لا حاجة لإيقاف التنظيف إذا انتهى الالتقاط تلقائياً.
+        // قد يكون المتصفح قد أنهى الالتقاط تلقائياً.
       }
 
       lockDrag?.(false);
