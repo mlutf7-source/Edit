@@ -562,7 +562,6 @@ export function OutdoorElement3D({
     }
 
     event.stopPropagation();
-    event.preventDefault();
 
     const canvas = gl.domElement;
     const id = event.pointerId;
