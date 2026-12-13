@@ -423,23 +423,92 @@ useEffect(() => {
     setCalibratingImageScale(true);
     void (async () => {
       try {
-        const groups=new Map<string,Wall[]>();
-        for(const wall of filteredWalls){
-          if(wall.rasterImageId!==image.id||!wall.rasterPathId)continue;
-          const group=groups.get(wall.rasterPathId)??[];group.push(wall);groups.set(wall.rasterPathId,group);
-        }
-        const tolerance=Math.max(.08,20/(PX_PER_METER*view.zoom));
-        let best:{walls:Wall[];distance:number;length:number;straightness:number}|null=null;
-        for(const walls of groups.values()){
-          const start=walls[0].start,end=walls[walls.length-1].end;
-          let distance=Infinity,length=0;
-          for(const wall of walls){distance=Math.min(distance,distanceToSegment(point,wall.start,wall.end));length+=Math.hypot(wall.end.x-wall.start.x,wall.end.y-wall.start.y);}
-          const endpointDistance=Math.hypot(end.x-start.x,end.y-start.y),straightness=length?endpointDistance/length:0;
-          if(length>=Math.max(.2,image.width*.025)&&straightness>=.88&&distance<=tolerance&&(!best||distance<best.distance))best={walls,distance,length,straightness};
-        }
-        if(!best){setCalibrationPoints([]);setImageToolMode(null);studioNotify('لم أجد خطاً مستقيماً محفوظاً قريباً من موضع النقر. انقر فوق منتصف أحد الخطوط التي أبقيتها بعد التنقية.');return;}
-        const endpoints=[best.walls[0].start,best.walls[best.walls.length-1].end];
-        const currentLength=Math.hypot(endpoints[1].x-endpoints[0].x,endpoints[1].y-endpoints[0].y);
+        // ✅ 1. جمع المرشحين: فقط helper-lines من نفس الصورة
+const tolerance = Math.max(.08, 20 / (PX_PER_METER * view.zoom));
+const candidates = filteredWalls.filter(w =>
+  w.rasterImageId === image.id &&
+  !!w.rasterPathId &&
+  w.kind === 'helper-line'
+);
+
+// ✅ 2. إيجاد المقطع الذي نقر عليه المستخدم
+let clickedSeg: Wall | null = null;
+let bestDist = Infinity;
+for (const wall of candidates) {
+  const len = Math.hypot(wall.end.x - wall.start.x, wall.end.y - wall.start.y);
+  if (len < 0.01) continue; // تجاهل المقاطع التالفة فقط (وليس القصيرة)
+  const d = distanceToSegment(point, wall.start, wall.end);
+  if (d <= tolerance && d < bestDist) {
+    bestDist = d;
+    clickedSeg = wall;
+  }
+}
+
+if (!clickedSeg) {
+  setCalibrationPoints([]);
+  setImageToolMode(null);
+  studioNotify('لم أجد خطاً محاذياً لموضع النقر. انقر فوق منتصف أحد الخطوط.');
+  return;
+}
+
+// ✅ 3. توسيع النقر إلى "سلسلة" من القطع المتصلة والمتوازية
+//    (لأن الضلع الطويل قد يكون مقسماً إلى عدة قطع)
+const chain: Wall[] = [clickedSeg];
+let chainChanged = true;
+while (chainChanged) {
+  chainChanged = false;
+  for (const wall of candidates) {
+    if (chain.includes(wall)) continue;
+    if (wall.rasterPathId !== clickedSeg.rasterPathId) continue;
+
+    let canAttach = false;
+    for (const g of chain) {
+      // فحص التلاصق (المسافة بين أي طرفين < 5 سم)
+      const adjacency = Math.min(
+        Math.hypot(g.end.x - wall.start.x, g.end.y - wall.start.y),
+        Math.hypot(g.end.x - wall.end.x, g.end.y - wall.end.y),
+        Math.hypot(g.start.x - wall.start.x, g.start.y - wall.start.y),
+        Math.hypot(g.start.x - wall.end.x, g.start.y - wall.end.y)
+      );
+      if (adjacency > 0.05) continue;
+
+      // فحص التوازي (فرق الزاوية < 5.7°)
+      const ang1 = Math.atan2(g.end.y - g.start.y, g.end.x - g.start.x);
+      const ang2 = Math.atan2(wall.end.y - wall.start.y, wall.end.x - wall.start.x);
+      let diff = Math.abs(ang1 - ang2);
+      if (diff > Math.PI) diff = 2 * Math.PI - diff;
+      if (Math.min(diff, Math.PI - diff) < 0.1) {
+        canAttach = true;
+        break;
+      }
+    }
+    if (canAttach) {
+      chain.push(wall);
+      chainChanged = true;
+    }
+  }
+}
+
+// ✅ 4. إيجاد أقصى نقطتين على امتداد السلسلة (بداية ونهاية الخط البصري)
+const dirX = clickedSeg.end.x - clickedSeg.start.x;
+const dirY = clickedSeg.end.y - clickedSeg.start.y;
+const dirLen = Math.hypot(dirX, dirY) || 1;
+const ux = dirX / dirLen;
+const uy = dirY / dirLen;
+
+let minT = Infinity, maxT = -Infinity;
+let startPt: Point = clickedSeg.start;
+let endPt: Point = clickedSeg.end;
+for (const seg of chain) {
+  for (const p of [seg.start, seg.end]) {
+    const t = p.x * ux + p.y * uy;
+    if (t < minT) { minT = t; startPt = p; }
+    if (t > maxT) { maxT = t; endPt = p; }
+  }
+}
+
+const currentLength = Math.hypot(endPt.x - startPt.x, endPt.y - startPt.y);
+const endpoints: [Point, Point] = [startPt, endPt];
         setCalibrationPoints(endpoints);
         setImageToolMode(null);
         const values=await studioFields('معايرة مقياس الصورة',[
