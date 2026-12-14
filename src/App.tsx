@@ -40,6 +40,36 @@ export default function App() {
   // 🔧 اختيار ملف مشروع من داخل التطبيق
   const [showProjectPicker, setShowProjectPicker] = useState(false);
   const [showView3D, setShowView3D] = useState(false);
+    // نافذة مستقلة لتحديد حدود الأرض؛ لا تستخدم مسار استيراد الصور القديم.
+  const [showBoundaryWindow, setShowBoundaryWindow] = useState(false);
+  const [boundaryImageUrl, setBoundaryImageUrl] = useState<string | null>(null);
+  const [boundaryImageName, setBoundaryImageName] = useState('');
+
+  const handleBoundaryImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.currentTarget.files?.[0];
+    e.currentTarget.value = '';
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      handleError('يرجى اختيار ملف صورة صالح');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onerror = () => handleError('تعذر قراءة صورة تحديد الحدود');
+
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') {
+        handleError('تعذر فتح الصورة');
+        return;
+      }
+
+      setBoundaryImageUrl(reader.result);
+      setBoundaryImageName(file.name);
+    };
+
+    reader.readAsDataURL(file);
+  };
   const canvasRef = useRef<HTMLDivElement>(null);
   const headerActionsRef = useRef<HTMLElement>(null);
   const [headerScrollEdges, setHeaderScrollEdges] = useState({
@@ -820,6 +850,15 @@ const sidebar = isSidebarOpen && (
 >
   {state.currentProjectName || 'لا يوجد مشروع حالي'}
 </div>
+                        <button
+              type="button"
+              onClick={() => setShowBoundaryWindow(true)}
+              title="فتح أداة مستقلة لتحديد حدود الأرض"
+              aria-haspopup="dialog"
+            >
+              <span aria-hidden="true">⌖</span>
+              تحديد الحدود
+            </button>
 
             <button
               type="button"
@@ -848,7 +887,84 @@ const sidebar = isSidebarOpen && (
       </header>
 
       {sidebar}
+      {showBoundaryWindow && (
+        <div
+          className="studio-ui-modal-backdrop"
+          role="presentation"
+          onMouseDown={e => {
+            if (e.target === e.currentTarget) setShowBoundaryWindow(false);
+          }}
+          style={{
+            position: 'fixed', inset: 0, zIndex: 12000,
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            padding: 12, boxSizing: 'border-box', background: 'rgba(0,0,0,0.72)',
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label="تحديد حدود الأرض"
+            dir="rtl"
+            onMouseDown={e => e.stopPropagation()}
+            style={{
+              width: 'min(1100px, 100%)', height: 'min(850px, 94dvh)',
+              minHeight: 0, display: 'flex', flexDirection: 'column',
+              overflow: 'hidden', borderRadius: 16, background: 'var(--sd-bg, #fff)',
+              color: 'var(--sd-text, #173247)', boxShadow: '0 18px 60px rgba(0,0,0,.4)',
+            }}
+          >
+            <header style={{
+              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+              gap: 12, padding: '12px 16px', borderBottom: '1px solid rgba(128,128,128,.25)',
+            }}>
+              <strong style={{ fontSize: 17 }}>تحديد حدود الأرض</strong>
+              <button type="button" onClick={() => setShowBoundaryWindow(false)}
+                aria-label="إغلاق نافذة تحديد الحدود" style={{ fontSize: 22, minWidth: 36 }}>
+                ×
+              </button>
+            </header>
 
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, padding: 12,
+              borderBottom: '1px solid rgba(128,128,128,.2)' }}>
+              <label style={{
+                display: 'inline-flex', alignItems: 'center', gap: 7, padding: '9px 13px',
+                borderRadius: 9, background: '#087f8c', color: '#fff', cursor: 'pointer', fontWeight: 700,
+              }}>
+                🖼️ استيراد صورة
+                <input type="file" accept="image/*" onChange={handleBoundaryImageUpload}
+                  style={{ display: 'none' }} />
+              </label>
+
+              <span style={{ alignSelf: 'center', fontSize: 12, opacity: .72 }}>
+                {boundaryImageName || 'لم يتم استيراد صورة بعد'}
+              </span>
+            </div>
+
+            <div style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: 12,
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              background: 'repeating-conic-gradient(#e8edf0 0% 25%, #f5f7f8 0% 50%) 50% / 22px 22px' }}>
+              {boundaryImageUrl ? (
+                <img src={boundaryImageUrl} alt="صورة المخطط المراد تحديد حدوده"
+                  style={{ display: 'block', maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+              ) : (
+                <div style={{ textAlign: 'center', padding: 24, maxWidth: 440 }}>
+                  <div aria-hidden="true" style={{ fontSize: 42 }}>▧</div>
+                  <h3 style={{ margin: '12px 0 6px' }}>مساحة عمل مستقلة</h3>
+                  <p style={{ margin: 0, lineHeight: 1.8, fontSize: 13, opacity: .75 }}>
+                    استورد صورة المخطط هنا. هذه النافذة منفصلة عن استيراد الصورة المستخدم في مساحة الرسم الرئيسية.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <footer style={{ padding: '10px 14px', borderTop: '1px solid rgba(128,128,128,.25)',
+              display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <small style={{ opacity: .7 }}>هذه هي مرحلة تأسيس النافذة؛ أدوات التحليل والرسم والمعايرة ستضاف في الخطوات التالية.</small>
+              <button type="button" onClick={() => setShowBoundaryWindow(false)}>إغلاق</button>
+            </footer>
+          </section>
+        </div>
+      )}
       {showStudioSettings&&<div className="studio-settings-overlay" onClick={()=>setShowStudioSettings(false)}>
         <div className="studio-settings-panel" dir="rtl" role="dialog" aria-label="إعدادات التطبيق" onClick={e=>e.stopPropagation()}>
           <div className="studio-settings-heading"><strong><StudioIcon name="settings" size={20}/> إعدادات التطبيق</strong><button type="button" onClick={()=>setShowStudioSettings(false)} aria-label="إغلاق">×</button></div>
