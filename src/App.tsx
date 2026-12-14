@@ -44,6 +44,21 @@ export default function App() {
   const [showBoundaryWindow, setShowBoundaryWindow] = useState(false);
   const [boundaryImageUrl, setBoundaryImageUrl] = useState<string | null>(null);
   const [boundaryImageName, setBoundaryImageName] = useState('');
+    // التحكم في التكبير والتحريك داخل نافذة تحديد الحدود
+  const [boundaryZoom, setBoundaryZoom] = useState(1);
+
+  const [boundaryPan, setBoundaryPan] = useState({
+    x: 0,
+    y: 0,
+  });
+
+  const boundaryDragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+  } | null>(null);
 
   const handleBoundaryImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.currentTarget.files?.[0];
@@ -64,8 +79,12 @@ export default function App() {
         return;
       }
 
-      setBoundaryImageUrl(reader.result);
+            setBoundaryImageUrl(reader.result);
       setBoundaryImageName(file.name);
+
+      // إعادة التكبير والتحريك إلى الوضع الافتراضي
+      setBoundaryZoom(1);
+      setBoundaryPan({ x: 0, y: 0 });
     };
 
     reader.readAsDataURL(file);
@@ -938,23 +957,171 @@ const sidebar = isSidebarOpen && (
               <span style={{ alignSelf: 'center', fontSize: 12, opacity: .72 }}>
                 {boundaryImageName || 'لم يتم استيراد صورة بعد'}
               </span>
+                            <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                marginRight: 'auto',
+              }}>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setBoundaryZoom(v => Math.min(5, v * 1.25))
+                  }
+                  title="تكبير الصورة"
+                >
+                  +
+                </button>
+
+                <span style={{
+                  minWidth: 48,
+                  textAlign: 'center',
+                  fontSize: 12,
+                  direction: 'ltr',
+                }}>
+                  {Math.round(boundaryZoom * 100)}%
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setBoundaryZoom(v => Math.max(0.25, v / 1.25))
+                  }
+                  title="تصغير الصورة"
+                >
+                  −
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBoundaryZoom(1);
+                    setBoundaryPan({ x: 0, y: 0 });
+                  }}
+                  title="إعادة ضبط العرض"
+                >
+                  إعادة ضبط
+                </button>
+
+              </div>
             </div>
 
-            <div style={{ flex: 1, minHeight: 0, overflow: 'auto', padding: 12,
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              background: 'repeating-conic-gradient(#e8edf0 0% 25%, #f5f7f8 0% 50%) 50% / 22px 22px' }}>
+                       <div
+              onPointerDown={e => {
+                if (!boundaryImageUrl) return;
+
+                boundaryDragRef.current = {
+                  pointerId: e.pointerId,
+                  startX: e.clientX,
+                  startY: e.clientY,
+                  originX: boundaryPan.x,
+                  originY: boundaryPan.y,
+                };
+
+                e.currentTarget.setPointerCapture(e.pointerId);
+              }}
+
+              onPointerMove={e => {
+                const drag = boundaryDragRef.current;
+
+                if (!drag || drag.pointerId !== e.pointerId) return;
+
+                setBoundaryPan({
+                  x: drag.originX + e.clientX - drag.startX,
+                  y: drag.originY + e.clientY - drag.startY,
+                });
+              }}
+
+              onPointerUp={e => {
+                if (boundaryDragRef.current?.pointerId === e.pointerId) {
+                  boundaryDragRef.current = null;
+                }
+              }}
+
+              onPointerCancel={() => {
+                boundaryDragRef.current = null;
+              }}
+
+              onWheel={e => {
+                if (!boundaryImageUrl) return;
+
+                e.preventDefault();
+
+                setBoundaryZoom(v =>
+                  Math.max(
+                    0.25,
+                    Math.min(5, v * (e.deltaY < 0 ? 1.12 : 0.89))
+                  )
+                );
+              }}
+
+              style={{
+                flex: 1,
+                minHeight: 0,
+                overflow: 'hidden',
+                padding: 12,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                position: 'relative',
+                touchAction: 'none',
+                cursor: boundaryImageUrl ? 'grab' : 'default',
+
+                background:
+                  'repeating-conic-gradient(#e8edf0 0% 25%, #f5f7f8 0% 50%) 50% / 22px 22px',
+              }}
+            >
+
               {boundaryImageUrl ? (
-                <img src={boundaryImageUrl} alt="صورة المخطط المراد تحديد حدوده"
-                  style={{ display: 'block', maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+
+                <img
+                  src={boundaryImageUrl}
+                  alt="صورة المخطط المراد تحديد حدوده"
+                  draggable={false}
+                  style={{
+                    display: 'block',
+                    maxWidth: '100%',
+                    maxHeight: '100%',
+                    objectFit: 'contain',
+
+                    transform: `translate(${boundaryPan.x}px, ${boundaryPan.y}px) scale(${boundaryZoom})`,
+
+                    transformOrigin: 'center center',
+                    userSelect: 'none',
+                    pointerEvents: 'none',
+                  }}
+                />
+
               ) : (
-                <div style={{ textAlign: 'center', padding: 24, maxWidth: 440 }}>
-                  <div aria-hidden="true" style={{ fontSize: 42 }}>▧</div>
-                  <h3 style={{ margin: '12px 0 6px' }}>مساحة عمل مستقلة</h3>
-                  <p style={{ margin: 0, lineHeight: 1.8, fontSize: 13, opacity: .75 }}>
+
+                <div style={{
+                  textAlign: 'center',
+                  padding: 24,
+                  maxWidth: 440,
+                }}>
+
+                  <div aria-hidden="true" style={{ fontSize: 42 }}>
+                    ▧
+                  </div>
+
+                  <h3 style={{ margin: '12px 0 6px' }}>
+                    مساحة عمل مستقلة
+                  </h3>
+
+                  <p style={{
+                    margin: 0,
+                    lineHeight: 1.8,
+                    fontSize: 13,
+                    opacity: .75,
+                  }}>
                     استورد صورة المخطط هنا. هذه النافذة منفصلة عن استيراد الصورة المستخدم في مساحة الرسم الرئيسية.
                   </p>
+
                 </div>
+
               )}
+
             </div>
 
             <footer style={{ padding: '10px 14px', borderTop: '1px solid rgba(128,128,128,.25)',
