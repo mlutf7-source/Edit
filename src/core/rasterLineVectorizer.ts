@@ -539,6 +539,167 @@ function dedupeJunctions(
   return result;
 }
 
+/**
+ * تنقية مكونات الصورة قبل تحويلها إلى خطوط مركزية.
+ *
+ * يحتفظ بالخطوط الطويلة والمتصلة، ويستبعد غالباً:
+ * - علامات التهشير القصيرة والمتكررة.
+ * - الحروف والأرقام الصغيرة المنفصلة.
+ * - العلامات والنقاط الصغيرة.
+ *
+ * لا يعتمد على لون الخط.
+ */
+function filterTextAndHatchComponents(
+  input: Uint8Array,
+  width: number,
+  height: number,
+  minStrokeLength: number,
+): Uint8Array {
+  const output = new Uint8Array(input.length);
+  const visited = new Uint8Array(input.length);
+
+  const largeStructureSpan = Math.max(
+    70,
+    Math.round(Math.max(width, height) * 0.07),
+  );
+
+  const largeStructurePixels = Math.max(
+    120,
+    Math.round(Math.max(width, height) * 0.08),
+  );
+
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const start = y * width + x;
+
+      if (!input[start] || visited[start]) continue;
+
+      const stack = [start];
+      const component: number[] = [];
+
+      visited[start] = 1;
+
+      let minX = x;
+      let maxX = x;
+      let minY = y;
+      let maxY = y;
+
+      let sumX = 0;
+      let sumY = 0;
+      let sumXX = 0;
+      let sumYY = 0;
+      let sumXY = 0;
+
+      while (stack.length) {
+        const current = stack.pop()!;
+        const px = current % width;
+        const py = Math.floor(current / width);
+
+        component.push(current);
+
+        minX = Math.min(minX, px);
+        maxX = Math.max(maxX, px);
+        minY = Math.min(minY, py);
+        maxY = Math.max(maxY, py);
+
+        sumX += px;
+        sumY += py;
+        sumXX += px * px;
+        sumYY += py * py;
+        sumXY += px * py;
+
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            if (dx === 0 && dy === 0) continue;
+
+            const nx = px + dx;
+            const ny = py + dy;
+
+            if (
+              nx <= 0 ||
+              ny <= 0 ||
+              nx >= width - 1 ||
+              ny >= height - 1
+            ) {
+              continue;
+            }
+
+            const next = ny * width + nx;
+
+            if (input[next] && !visited[next]) {
+              visited[next] = 1;
+              stack.push(next);
+            }
+          }
+        }
+      }
+
+      const count = component.length;
+
+      if (count < 8) continue;
+
+      const spanX = maxX - minX + 1;
+      const spanY = maxY - minY + 1;
+      const span = Math.max(spanX, spanY);
+
+      const meanX = sumX / count;
+      const meanY = sumY / count;
+
+      const varianceX = Math.max(
+        0,
+        sumXX / count - meanX * meanX,
+      );
+
+      const varianceY = Math.max(
+        0,
+        sumYY / count - meanY * meanY,
+      );
+
+      const covariance =
+        sumXY / count - meanX * meanY;
+
+      const discriminant = Math.sqrt(
+        Math.max(
+          0,
+          Math.pow(varianceX - varianceY, 2) +
+          4 * covariance * covariance,
+        ),
+      );
+
+      const majorVariance =
+        (varianceX + varianceY + discriminant) / 2;
+
+      const minorVariance =
+        (varianceX + varianceY - discriminant) / 2;
+
+      const elongation = Math.sqrt(
+        majorVariance / Math.max(minorVariance, 0.25),
+      );
+
+      // الخط الطويل الرفيع، حتى لو كان مائلاً.
+      const isLongStroke =
+        span >= minStrokeLength &&
+        elongation >= 2.3 &&
+        count >= 12;
+
+      // المكونات الكبيرة قد تمثل محيطاً مغلقاً.
+      const isLargeStructure =
+        span >= largeStructureSpan &&
+        count >= largeStructurePixels;
+
+      if (!isLongStroke && !isLargeStructure) {
+        continue;
+      }
+
+      for (const index of component) {
+        output[index] = 1;
+      }
+    }
+  }
+
+  return output;
+                }
+
 export async function extractRasterLinePaths(
   url: string,
   options: RasterLineExtractionOptions = {},
@@ -601,7 +762,8 @@ export async function extractRasterLinePaths(
 
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = 'high';
-
+context.fillStyle = '#ffffff';
+context.fillRect(0, 0, width, height);
   context.drawImage(
     image,
     region.x,
@@ -621,30 +783,44 @@ export async function extractRasterLinePaths(
     height,
   ).data;
 
-  const gray = new Uint8Array(width * height);
+  
+  // استخراج قوة الحبر دون افتراض لون محدد.
+  // يلتقط الأسود والأزرق والأحمر والأخضر وغيرها.
+  const inkStrength = new Uint8Array(width * height);
 
   for (
     let i = 0, p = 0;
-    i < gray.length;
+    i < inkStrength.length;
     i++, p += 4
   ) {
-    gray[i] = Math.round(
-      rgba[p] * 0.299 +
-      rgba[p + 1] * 0.587 +
-      rgba[p + 2] * 0.114,
+    inkStrength[i] = 255 - Math.min(
+      rgba[p],
+      rgba[p + 1],
+      rgba[p + 2],
     );
   }
 
-  const threshold = otsuThreshold(gray);
+  const threshold = otsuThreshold(inkStrength);
 
-  const binary = new Uint8Array(gray.length);
+  const binary = new Uint8Array(inkStrength.length);
 
-  for (let i = 0; i < gray.length; i++) {
-    binary[i] = gray[i] <= threshold ? 1 : 0;
+  for (let i = 0; i < inkStrength.length; i++) {
+    binary[i] =
+      inkStrength[i] >= threshold ? 1 : 0;
   }
 
-  const closed = closeTinyGaps(
+  // إزالة التهشيرات والمكونات النصية الصغيرة.
+  const filtered = filterTextAndHatchComponents(
     binary,
+    width,
+    height,
+    options.minStrokeLengthPx ??
+      Math.max(24, Math.round(Math.max(width, height) * 0.022)),
+  );
+
+
+  const closed = closeTinyGaps(
+  filtered,
     width,
     height,
     clamp(
