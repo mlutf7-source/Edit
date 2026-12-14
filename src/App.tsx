@@ -12,6 +12,10 @@ import { StairSettingsDialog } from './components/Stair/StairSettingsDialog';
 import { RoundedCornerDialog } from './components/Canvas/RoundedCornerDialog';
 import { View3DPanel } from './components/View3D/View3DPanel';
 import { ProjectFolderPicker } from './components/Common/ProjectFolderPicker';
+import {
+  extractRasterLinePaths,
+  type RasterLineExtraction,
+} from './core/rasterLineVectorizer';
 
 const handleError = (msg: string) => studioNotify(msg);
 
@@ -44,6 +48,12 @@ export default function App() {
   const [showBoundaryWindow, setShowBoundaryWindow] = useState(false);
   const [boundaryImageUrl, setBoundaryImageUrl] = useState<string | null>(null);
   const [boundaryImageName, setBoundaryImageName] = useState('');
+  // نتائج محرك اكتشاف الخطوط والتقاطعات
+const [boundaryExtraction, setBoundaryExtraction] =
+  useState<RasterLineExtraction | null>(null);
+
+const [boundaryAnalyzing, setBoundaryAnalyzing] =
+  useState(false);
     // التحكم في التكبير والتحريك داخل نافذة تحديد الحدود
   const [boundaryZoom, setBoundaryZoom] = useState(1);
 
@@ -89,6 +99,41 @@ export default function App() {
 
     reader.readAsDataURL(file);
   };
+  // تحليل صورة الحدود باستخدام المحرك المستقل
+const handleAnalyzeBoundary = async () => {
+  if (!boundaryImageUrl || boundaryAnalyzing) return;
+
+  setBoundaryAnalyzing(true);
+  setBoundaryExtraction(null);
+
+  try {
+    const result = await extractRasterLinePaths(
+      boundaryImageUrl,
+      {
+        maxSide: 1500,
+        gapClosingPx: 1,
+        minComponentPixels: 12,
+        sensitivity: 65,
+      }
+    );
+
+    setBoundaryExtraction(result);
+
+    studioNotify(
+      `اكتمل التحليل: ${result.paths.length} مسار، و${result.junctions.length} نقطة مرشحة.`
+    );
+  } catch (error) {
+    console.error('[Boundary Analysis]', error);
+
+    handleError(
+      error instanceof Error
+        ? error.message
+        : 'تعذر تحليل صورة الحدود'
+    );
+  } finally {
+    setBoundaryAnalyzing(false);
+  }
+};
   const canvasRef = useRef<HTMLDivElement>(null);
   const headerActionsRef = useRef<HTMLElement>(null);
   const [headerScrollEdges, setHeaderScrollEdges] = useState({
@@ -957,6 +1002,25 @@ const sidebar = isSidebarOpen && (
               <span style={{ alignSelf: 'center', fontSize: 12, opacity: .72 }}>
                 {boundaryImageName || 'لم يتم استيراد صورة بعد'}
               </span>
+              <button
+  type="button"
+  onClick={handleAnalyzeBoundary}
+  disabled={!boundaryImageUrl || boundaryAnalyzing}
+  style={{
+    padding: '9px 13px',
+    borderRadius: 9,
+    border: 'none',
+    background: boundaryAnalyzing ? '#718096' : '#087f8c',
+    color: '#fff',
+    fontWeight: 700,
+    cursor: boundaryImageUrl ? 'pointer' : 'not-allowed',
+    opacity: boundaryImageUrl ? 1 : 0.5,
+  }}
+>
+  {boundaryAnalyzing
+    ? 'جارٍ التحليل...'
+    : 'اكتشاف الخطوط والتقاطعات'}
+</button>
                             <div style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -1074,27 +1138,88 @@ const sidebar = isSidebarOpen && (
             >
 
               {boundaryImageUrl ? (
+  <div
+    style={{
+      position: 'relative',
+      display: 'inline-grid',
+      maxWidth: '100%',
+      maxHeight: '100%',
+      transform: `translate(${boundaryPan.x}px, ${boundaryPan.y}px) scale(${boundaryZoom})`,
+      transformOrigin: 'center center',
+    }}
+  >
+    <img
+      src={boundaryImageUrl}
+      alt="صورة المخطط المراد تحديد حدوده"
+      draggable={false}
+      style={{
+        display: 'block',
+        maxWidth: '100%',
+        maxHeight: '100%',
+        objectFit: 'contain',
+        gridArea: '1 / 1',
+        userSelect: 'none',
+        pointerEvents: 'none',
+      }}
+    />
 
-                <img
-                  src={boundaryImageUrl}
-                  alt="صورة المخطط المراد تحديد حدوده"
-                  draggable={false}
-                  style={{
-                    display: 'block',
-                    maxWidth: '100%',
-                    maxHeight: '100%',
-                    objectFit: 'contain',
+    {boundaryExtraction && (
+      <svg
+        viewBox={`0 0 ${boundaryExtraction.sourceWidth} ${boundaryExtraction.sourceHeight}`}
+        preserveAspectRatio="none"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          width: '100%',
+          height: '100%',
+          overflow: 'visible',
+          pointerEvents: 'none',
+        }}
+      >
+        {boundaryExtraction.paths.map((path, index) => (
+          <polyline
+            key={`path-${index}`}
+            points={path
+              .map(point => `${point.x},${point.y}`)
+              .join(' ')}
+            fill="none"
+            stroke="#00d084"
+            strokeWidth={Math.max(
+              2,
+              boundaryExtraction.sourceWidth / 700
+            )}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+        ))}
 
-                    transform: `translate(${boundaryPan.x}px, ${boundaryPan.y}px) scale(${boundaryZoom})`,
-
-                    transformOrigin: 'center center',
-                    userSelect: 'none',
-                    pointerEvents: 'none',
-                  }}
-                />
-
-              ) : (
-
+        {boundaryExtraction.junctions.map((point, index) => (
+          <circle
+            key={`junction-${index}`}
+            cx={point.x}
+            cy={point.y}
+            r={Math.max(
+              4,
+              boundaryExtraction.sourceWidth / 350
+            )}
+            fill={
+              point.kind === 'intersection'
+                ? '#ff3030'
+                : point.kind === 'endpoint'
+                  ? '#ffb300'
+                  : '#2196f3'
+            }
+            stroke="#ffffff"
+            strokeWidth={Math.max(
+              1.5,
+              boundaryExtraction.sourceWidth / 1500
+            )}
+          />
+        ))}
+      </svg>
+    )}
+  </div>
+) : (
                 <div style={{
                   textAlign: 'center',
                   padding: 24,
