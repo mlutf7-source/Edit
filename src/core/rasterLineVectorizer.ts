@@ -35,6 +35,7 @@ export interface RasterLineExtractionOptions {
   bendWindow?: number;
   minComponentPixels?: number;
   sensitivity?: number;
+  minStrokeLengthPx?: number;
 }
 
 const DEFAULT_MAX_SIDE = 1500;
@@ -155,6 +156,149 @@ function otsuThreshold(gray: Uint8Array): number {
 
   return threshold;
 }
+
+/**
+ * فلترة المكونات المنفصلة:
+ * - الاحتفاظ بالخطوط الطويلة الرفيعة.
+ * - الاحتفاظ بالمكونات الكبيرة ذات الامتداد الهندسي.
+ * - استبعاد أغلب العلامات والحروف والتهشيرات القصيرة.
+ *
+ * لا يعتمد على لون الخط.
+ */
+function filterRasterComponents(
+  input: Uint8Array,
+  width: number,
+  height: number,
+  minStrokeLength: number,
+): Uint8Array {
+  const output = new Uint8Array(input.length);
+  const visited = new Uint8Array(input.length);
+
+  const neighbors = [
+    [-1, -1], [0, -1], [1, -1],
+    [-1, 0], [1, 0],
+    [-1, 1], [0, 1], [1, 1],
+  ];
+
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const start = y * width + x;
+
+      if (!input[start] || visited[start]) continue;
+
+      const stack = [start];
+      const component: number[] = [];
+
+      visited[start] = 1;
+
+      let minX = x;
+      let maxX = x;
+      let minY = y;
+      let maxY = y;
+
+      let sumX = 0;
+      let sumY = 0;
+      let sumXX = 0;
+      let sumYY = 0;
+      let sumXY = 0;
+
+      while (stack.length) {
+        const index = stack.pop()!;
+        const px = index % width;
+        const py = Math.floor(index / width);
+
+        component.push(index);
+
+        minX = Math.min(minX, px);
+        maxX = Math.max(maxX, px);
+        minY = Math.min(minY, py);
+        maxY = Math.max(maxY, py);
+
+        sumX += px;
+        sumY += py;
+        sumXX += px * px;
+        sumYY += py * py;
+        sumXY += px * py;
+
+        for (const [dx, dy] of neighbors) {
+          const nx = px + dx;
+          const ny = py + dy;
+
+          if (
+            nx <= 0 || ny <= 0 ||
+            nx >= width - 1 || ny >= height - 1
+          ) continue;
+
+          const next = ny * width + nx;
+
+          if (input[next] && !visited[next]) {
+            visited[next] = 1;
+            stack.push(next);
+          }
+        }
+      }
+
+      const count = component.length;
+      const spanX = maxX - minX + 1;
+      const spanY = maxY - minY + 1;
+      const span = Math.max(spanX, spanY);
+
+      if (count < 8) continue;
+
+      const meanX = sumX / count;
+      const meanY = sumY / count;
+
+      const vx = Math.max(
+        0,
+        sumXX / count - meanX * meanX,
+      );
+
+      const vy = Math.max(
+        0,
+        sumYY / count - meanY * meanY,
+      );
+
+      const covariance =
+        sumXY / count - meanX * meanY;
+
+      const discriminant = Math.sqrt(
+        Math.max(
+          0,
+          (vx - vy) ** 2 + 4 * covariance ** 2,
+        ),
+      );
+
+      const major =
+        (vx + vy + discriminant) / 2;
+
+      const minor =
+        (vx + vy - discriminant) / 2;
+
+      const elongation = Math.sqrt(
+        major / Math.max(minor, 0.25),
+      );
+
+      // خط طويل ورفيع، مهما كان اتجاهه.
+      const isLongLine =
+        span >= minStrokeLength &&
+        elongation >= 2.5 &&
+        count >= 12;
+
+      // محيط كبير: عدد بكسلاته يتناسب مع امتداده.
+      const isLargeOutline =
+        span >= minStrokeLength * 2 &&
+        count >= span * 3.2;
+
+      if (!isLongLine && !isLargeOutline) continue;
+
+      for (const index of component) {
+        output[index] = 1;
+      }
+    }
+  }
+
+  return output;
+        }
 
 function closeTinyGaps(
   input: Uint8Array,
