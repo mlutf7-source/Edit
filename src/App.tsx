@@ -99,6 +99,18 @@ const [boundaryAnalyzing, setBoundaryAnalyzing] =
 
     reader.readAsDataURL(file);
   };
+  // حذف صورة الحدود ونتائج التحليل وإعادة ضبط مساحة العمل
+const clearBoundaryImage = () => {
+  setBoundaryImageUrl(null);
+  setBoundaryImageName('');
+  setBoundaryExtraction(null);
+  setBoundaryAnalyzing(false);
+
+  setBoundaryZoom(1);
+  setBoundaryPan({ x: 0, y: 0 });
+
+  boundaryDragRef.current = null;
+};
   // تحليل صورة الحدود باستخدام المحرك المستقل
 const handleAnalyzeBoundary = async () => {
   if (!boundaryImageUrl || boundaryAnalyzing) return;
@@ -410,9 +422,13 @@ const load = async (id: string) => {
     }
   }
   state.handleLoadProject(id);
-  state.setAllLayersLocked(true);
-  setIsSidebarOpen(false);
-  requestFit();
+
+// عدم الاحتفاظ بصورة الحدود الخاصة بالمشروع السابق
+clearBoundaryImage();
+
+state.setAllLayersLocked(true);
+setIsSidebarOpen(false);
+requestFit();
 };
 
 const del = async (id: string) => {
@@ -437,8 +453,12 @@ const newProject = async () => {
     }
   }
   state.handleNewProject();
-  setIsSidebarOpen(false);
-  requestFit();
+
+// كل مشروع جديد يبدأ دون صورة حدود سابقة
+clearBoundaryImage();
+
+setIsSidebarOpen(false);
+requestFit();
 };
 
 const toggleClip = () => {
@@ -1002,6 +1022,23 @@ const sidebar = isSidebarOpen && (
               <span style={{ alignSelf: 'center', fontSize: 12, opacity: .72 }}>
                 {boundaryImageName || 'لم يتم استيراد صورة بعد'}
               </span>
+              {boundaryImageUrl && (
+  <button
+    type="button"
+    onClick={clearBoundaryImage}
+    style={{
+      padding: '9px 13px',
+      borderRadius: 9,
+      border: '1px solid #dc3545',
+      background: '#fff',
+      color: '#dc3545',
+      fontWeight: 700,
+      cursor: 'pointer',
+    }}
+  >
+    🗑️ حذف الصورة
+  </button>
+)}
               <button
   type="button"
   onClick={handleAnalyzeBoundary}
