@@ -1038,15 +1038,17 @@ context.fillRect(0, 0, width, height);
 
   const visitedEdges = new Set<string>();
 
-  const toOriginal = (index: number): Point => {
-    const x = index % width;
-    const y = Math.floor(index / width);
+  // تحويل إحداثيات لوحة التحليل إلى إحداثيات الصورة الأصلية.
+// نستخدم النسب الفعلية بعد تقريب أبعاد لوحة التحليل.
+const toOriginal = (index: number): Point => {
+  const x = index % width;
+  const y = Math.floor(index / width);
 
-    return {
-      x: region.x + x / scale,
-      y: region.y + y / scale,
-    };
+  return {
+    x: region.x + (x * region.width) / width,
+    y: region.y + (y * region.height) / height,
   };
+};
 
   // اكتشاف المكونات الصغيرة ونقاط التقاطع والنهايات
   for (const seed of activePixels) {
