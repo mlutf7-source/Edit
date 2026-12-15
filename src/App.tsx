@@ -1176,28 +1176,32 @@ const sidebar = isSidebarOpen && (
 
               {boundaryImageUrl ? (
   <div
-    style={{
-      position: 'relative',
-      display: 'inline-grid',
-      maxWidth: '100%',
-      maxHeight: '100%',
-      transform: `translate(${boundaryPan.x}px, ${boundaryPan.y}px) scale(${boundaryZoom})`,
-      transformOrigin: 'center center',
-    }}
-  >
+  style={{
+    position: 'relative',
+    display: 'inline-block',
+    width: 'fit-content',
+    height: 'fit-content',
+    maxWidth: '100%',
+    maxHeight: '100%',
+    lineHeight: 0,
+    transform: `translate(${boundaryPan.x}px, ${boundaryPan.y}px) scale(${boundaryZoom})`,
+    transformOrigin: 'center center',
+  }}
+>
     <img
       src={boundaryImageUrl}
       alt="صورة المخطط المراد تحديد حدوده"
       draggable={false}
       style={{
-        display: 'block',
-        maxWidth: '100%',
-        maxHeight: '100%',
-        objectFit: 'contain',
-        gridArea: '1 / 1',
-        userSelect: 'none',
-        pointerEvents: 'none',
-      }}
+  display: 'block',
+  width: 'auto',
+  height: 'auto',
+  maxWidth: '100%',
+  maxHeight: '100%',
+  objectFit: 'contain',
+  userSelect: 'none',
+  pointerEvents: 'none',
+}}
     />
 
     {boundaryExtraction && (
