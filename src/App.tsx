@@ -91,6 +91,21 @@ const [boundaryCalibration, setBoundaryCalibration] = useState<{
   realDistance: number;
   pixelsPerMeter: number;
 } | null>(null);
+  
+const [boundaryCalibrationCollapsed, setBoundaryCalibrationCollapsed] =
+  useState(false);
+
+const [boundaryCalibrationPosition, setBoundaryCalibrationPosition] =
+  useState({ x: 12, y: 66 });
+
+const boundaryCalibrationDragRef = useRef<{
+  pointerId: number;
+  startX: number;
+  startY: number;
+  originX: number;
+  originY: number;
+} | null>(null);
+  
 
 const boundaryImageStageRef = useRef<HTMLDivElement | null>(null);
   const boundaryDragRef = useRef<{
@@ -1616,65 +1631,157 @@ const sidebar = isSidebarOpen && (
               </div>
             </div>
 
-            {boundaryDrawingMode === 'calibrate' && (
+            
+{boundaryDrawingMode === 'calibrate' && (
   <div
     style={{
       position: 'absolute',
-      top: 66,
-      left: 12,
-      right: 12,
-      zIndex: 20,
-      display: 'flex',
-      alignItems: 'center',
-      gap: 8,
-      flexWrap: 'wrap',
-      padding: 10,
+      top: boundaryCalibrationPosition.y,
+      left: boundaryCalibrationPosition.x,
+      zIndex: 30,
+      width: 'min(520px, calc(100% - 24px))',
       borderRadius: 10,
-      background: 'rgba(255,255,255,0.96)',
+      background: 'rgba(255,255,255,0.97)',
       border: '1px solid #087f8c',
-      boxShadow: '0 4px 16px rgba(0,0,0,0.18)',
+      boxShadow: '0 4px 16px rgba(0,0,0,0.22)',
       color: '#173247',
+      overflow: 'hidden',
     }}
   >
-    <span>
-      اختر نقطتي طرف الضلع على الصورة، ثم أدخل طوله الحقيقي بالمتر:
-    </span>
+    {/* شريط العنوان القابل للسحب */}
+    <div
+      onPointerDown={e => {
+        e.currentTarget.setPointerCapture(e.pointerId);
 
-    <input
-      type="number"
-      min="0"
-      step="any"
-      value={boundaryCalibrationDistance}
-      onChange={e =>
-        setBoundaryCalibrationDistance(e.target.value)
-      }
-      placeholder="طول الضلع بالمتر"
-    />
+        boundaryCalibrationDragRef.current = {
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          originX: boundaryCalibrationPosition.x,
+          originY: boundaryCalibrationPosition.y,
+        };
+      }}
+      onPointerMove={e => {
+        const drag = boundaryCalibrationDragRef.current;
 
-    <button
-      type="button"
-      onClick={saveBoundaryCalibration}
-      disabled={
-        boundaryCalibrationPoints.length !== 2 ||
-        !boundaryCalibrationDistance ||
-        Number(boundaryCalibrationDistance) <= 0
-      }
-    >
-      اعتماد المعايرة
-    </button>
+        if (!drag || drag.pointerId !== e.pointerId) return;
 
-    <button
-      type="button"
-      onClick={() => {
-        setBoundaryCalibrationPoints([]);
-        setBoundaryCalibrationDistance('');
-        setBoundaryCalibration(null);
+        setBoundaryCalibrationPosition({
+          x: Math.max(
+            0,
+            Math.min(
+              e.currentTarget.parentElement!.parentElement!.clientWidth - 100,
+              drag.originX + e.clientX - drag.startX
+            )
+          ),
+          y: Math.max(
+            0,
+            Math.min(
+              e.currentTarget.parentElement!.parentElement!.clientHeight - 45,
+              drag.originY + e.clientY - drag.startY
+            )
+          ),
+        });
+      }}
+      onPointerUp={e => {
+        if (
+          boundaryCalibrationDragRef.current?.pointerId === e.pointerId
+        ) {
+          boundaryCalibrationDragRef.current = null;
+        }
+      }}
+      onPointerCancel={() => {
+        boundaryCalibrationDragRef.current = null;
+      }}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 8,
+        padding: '10px 12px',
+        background: '#087f8c',
+        color: '#fff',
+        cursor: 'grab',
+        touchAction: 'none',
+        userSelect: 'none',
+        fontWeight: 700,
       }}
     >
-      إعادة اختيار النقطتين
-    </button>
+      <span>📏 معايرة المقياس — اسحب لتحريك النافذة</span>
+
+      <button
+        type="button"
+        onPointerDown={e => e.stopPropagation()}
+        onClick={() =>
+          setBoundaryCalibrationCollapsed(v => !v)
+        }
+        style={{
+          border: '1px solid rgba(255,255,255,0.6)',
+          borderRadius: 6,
+          background: 'transparent',
+          color: '#fff',
+          padding: '4px 10px',
+          cursor: 'pointer',
+          fontWeight: 700,
+        }}
+      >
+        {boundaryCalibrationCollapsed ? '＋' : '−'}
+      </button>
+    </div>
+
+    {/* محتوى المعايرة القابل للطي */}
+    {!boundaryCalibrationCollapsed && (
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          flexWrap: 'wrap',
+          padding: 10,
+        }}
+      >
+        <span>
+          اختر نقطتي طرف الضلع على الصورة، ثم أدخل طوله الحقيقي بالمتر:
+        </span>
+
+        <input
+          type="number"
+          min="0"
+          step="any"
+          value={boundaryCalibrationDistance}
+          onChange={e =>
+            setBoundaryCalibrationDistance(e.target.value)
+          }
+          placeholder="طول الضلع بالمتر"
+        />
+
+        <button
+          type="button"
+          onClick={saveBoundaryCalibration}
+          disabled={
+            boundaryCalibrationPoints.length !== 2 ||
+            !boundaryCalibrationDistance ||
+            Number(boundaryCalibrationDistance) <= 0
+          }
+        >
+          اعتماد المعايرة
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setBoundaryCalibrationPoints([]);
+            setBoundaryCalibrationDistance('');
+            setBoundaryCalibration(null);
+          }}
+        >
+          إعادة اختيار النقطتين
+        </button>
+      </div>
+    )}
   </div>
 )}
+
                                    <div
               onPointerDown={e => {
   if (!boundaryImageUrl) return;
