@@ -1373,6 +1373,7 @@ const sidebar = isSidebarOpen && (
             dir="rtl"
             onMouseDown={e => e.stopPropagation()}
             style={{
+              position: 'relative',
               width: 'min(1100px, 100%)', height: 'min(850px, 94dvh)',
               minHeight: 0, display: 'flex', flexDirection: 'column',
               overflow: 'hidden', borderRadius: 16, background: 'var(--sd-bg, #fff)',
@@ -1616,54 +1617,64 @@ const sidebar = isSidebarOpen && (
             </div>
 
             {boundaryDrawingMode === 'calibrate' && (
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  flexWrap: 'wrap',
-                  padding: 8,
-                }}
-              >
-                <span>
-                  اختر نقطتي طرف الضلع على الصورة، ثم أدخل طوله الحقيقي بالمتر:
-                </span>
+  <div
+    style={{
+      position: 'absolute',
+      top: 66,
+      left: 12,
+      right: 12,
+      zIndex: 20,
+      display: 'flex',
+      alignItems: 'center',
+      gap: 8,
+      flexWrap: 'wrap',
+      padding: 10,
+      borderRadius: 10,
+      background: 'rgba(255,255,255,0.96)',
+      border: '1px solid #087f8c',
+      boxShadow: '0 4px 16px rgba(0,0,0,0.18)',
+      color: '#173247',
+    }}
+  >
+    <span>
+      اختر نقطتي طرف الضلع على الصورة، ثم أدخل طوله الحقيقي بالمتر:
+    </span>
 
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  value={boundaryCalibrationDistance}
-                  onChange={e =>
-                    setBoundaryCalibrationDistance(e.target.value)
-                  }
-                  placeholder="طول الضلع بالمتر"
-                />
+    <input
+      type="number"
+      min="0"
+      step="any"
+      value={boundaryCalibrationDistance}
+      onChange={e =>
+        setBoundaryCalibrationDistance(e.target.value)
+      }
+      placeholder="طول الضلع بالمتر"
+    />
 
-                <button
-                  type="button"
-                  onClick={saveBoundaryCalibration}
-                  disabled={
-                    boundaryCalibrationPoints.length !== 2 ||
-                    !boundaryCalibrationDistance ||
-                    Number(boundaryCalibrationDistance) <= 0
-                  }
-                >
-                  اعتماد المعايرة
-                </button>
+    <button
+      type="button"
+      onClick={saveBoundaryCalibration}
+      disabled={
+        boundaryCalibrationPoints.length !== 2 ||
+        !boundaryCalibrationDistance ||
+        Number(boundaryCalibrationDistance) <= 0
+      }
+    >
+      اعتماد المعايرة
+    </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBoundaryCalibrationPoints([]);
-                    setBoundaryCalibrationDistance('');
-                    setBoundaryCalibration(null);
-                  }}
-                >
-                  إعادة اختيار النقطتين
-                </button>
-              </div>
-            )}
+    <button
+      type="button"
+      onClick={() => {
+        setBoundaryCalibrationPoints([]);
+        setBoundaryCalibrationDistance('');
+        setBoundaryCalibration(null);
+      }}
+    >
+      إعادة اختيار النقطتين
+    </button>
+  </div>
+)}
                                    <div
               onPointerDown={e => {
   if (!boundaryImageUrl) return;
