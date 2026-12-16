@@ -133,11 +133,24 @@ const boundaryPinchRef = useRef<{
       }
 
             setBoundaryImageUrl(reader.result);
-      setBoundaryImageName(file.name);
+setBoundaryImageName(file.name);
 
-      // إعادة التكبير والتحريك إلى الوضع الافتراضي
-      setBoundaryZoom(1);
-      setBoundaryPan({ x: 0, y: 0 });
+// إلغاء نتائج تحليل الصورة السابقة.
+setBoundaryExtraction(null);
+setBoundaryAnalyzing(false);
+
+// تصفير بيانات الرسم والمعايرة للصورة الجديدة.
+setBoundaryDraftPoints([]);
+setBoundaryPolygons([]);
+setBoundaryOpenPaths([]);
+setBoundaryCalibrationPoints([]);
+setBoundaryCalibrationDistance('');
+setBoundaryCalibration(null);
+
+// إعادة وضع العرض إلى الوضع الافتراضي.
+setBoundaryZoom(1);
+setBoundaryPan({ x: 0, y: 0 });
+setBoundaryDrawingMode('pan');
     };
 
     reader.readAsDataURL(file);
@@ -1483,18 +1496,26 @@ const sidebar = isSidebarOpen && (
   </button>
 
   <button
-    type="button"
-    onClick={() => {
-      setBoundaryDrawingMode('calibrate');
-      setBoundaryCalibrationPoints([]);
-      setBoundaryCalibrationDistance('');
-      setBoundaryCalibration(null);
-    }}
-    disabled={!boundaryExtraction}
-  >
-    📏 معايرة المقياس
-  </button>
-
+  type="button"
+  onClick={() => {
+    // تغيير وضع العمل فقط، مع الاحتفاظ بنقاط المعايرة.
+    setBoundaryDrawingMode('calibrate');
+  }}
+  disabled={!boundaryExtraction}
+  style={{
+    padding: '9px 13px',
+    borderRadius: 8,
+    border: '1px solid #888',
+    background:
+      boundaryDrawingMode === 'calibrate' ? '#087f8c' : '#fff',
+    color:
+      boundaryDrawingMode === 'calibrate' ? '#fff' : '#333',
+    fontWeight: 700,
+    opacity: boundaryExtraction ? 1 : 0.5,
+  }}
+>
+  📏 معايرة المقياس
+</button>
   {boundaryDrawingMode === 'open-path' && (
     <button
       type="button"
