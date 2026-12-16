@@ -1207,7 +1207,7 @@ const sidebar = isSidebarOpen && (
     {boundaryExtraction && (
       <svg
         viewBox={`0 0 ${boundaryExtraction.sourceWidth} ${boundaryExtraction.sourceHeight}`}
-        preserveAspectRatio="none"
+        preserveAspectRatio="xMidYMid meet"
         style={{
           position: 'absolute',
           inset: 0,
