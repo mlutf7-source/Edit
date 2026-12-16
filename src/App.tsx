@@ -62,7 +62,11 @@ const [boundaryAnalyzing, setBoundaryAnalyzing] =
     x: 0,
     y: 0,
   });
-type BoundaryDrawingMode = 'pan' | 'polygon' | 'open-path';
+type BoundaryDrawingMode =
+  | 'pan'
+  | 'polygon'
+  | 'open-path'
+  | 'calibrate';
 
 const [boundaryDrawingMode, setBoundaryDrawingMode] =
   useState<BoundaryDrawingMode>('pan');
@@ -76,6 +80,18 @@ const [boundaryPolygons, setBoundaryPolygons] =
 const [boundaryOpenPaths, setBoundaryOpenPaths] =
   useState<Point[][]>([]);
 
+const [boundaryCalibrationPoints, setBoundaryCalibrationPoints] =
+  useState<Point[]>([]);
+
+const [boundaryCalibrationDistance, setBoundaryCalibrationDistance] =
+  useState('');
+
+const [boundaryCalibration, setBoundaryCalibration] = useState<{
+  pixelDistance: number;
+  realDistance: number;
+  pixelsPerMeter: number;
+} | null>(null);
+
 const boundaryImageStageRef = useRef<HTMLDivElement | null>(null);
   const boundaryDragRef = useRef<{
     pointerId: number;
@@ -84,6 +100,18 @@ const boundaryImageStageRef = useRef<HTMLDivElement | null>(null);
     originX: number;
     originY: number;
   } | null>(null);
+
+const activePointersRef = useRef(
+  new Map<number, { x: number; y: number }>()
+);
+
+const boundaryPinchRef = useRef<{
+  startDistance: number;
+  startZoom: number;
+  startPan: { x: number; y: number };
+  startMidpoint: { x: number; y: number };
+  center: { x: number; y: number };
+} | null>(null);
 
   const handleBoundaryImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.currentTarget.files?.[0];
@@ -127,6 +155,12 @@ setBoundaryDrawingMode('pan');
 setBoundaryDraftPoints([]);
 setBoundaryPolygons([]);
 setBoundaryOpenPaths([]);
+setBoundaryCalibrationPoints([]);
+setBoundaryCalibrationDistance('');
+setBoundaryCalibration(null);
+
+activePointersRef.current.clear();
+boundaryPinchRef.current = null;
   boundaryDragRef.current = null;
 };
   // تحليل صورة الحدود باستخدام المحرك المستقل
@@ -255,6 +289,32 @@ const handleAnalyzeBoundary = async () => {
     return;
   }
 
+  if (boundaryDrawingMode === 'calibrate') {
+    setBoundaryCalibrationPoints(previous => {
+      if (previous.length >= 2) {
+        return previous;
+      }
+
+      if (
+        previous.length === 1 &&
+        previous[0].x === nearestPoint!.x &&
+        previous[0].y === nearestPoint!.y
+      ) {
+        return previous;
+      }
+
+      return [
+        ...previous,
+        {
+          x: nearestPoint!.x,
+          y: nearestPoint!.y,
+        },
+      ];
+    });
+
+    return;
+  }
+
   setBoundaryDraftPoints(previous => {
     const lastPoint = previous[previous.length - 1];
 
@@ -275,8 +335,7 @@ const handleAnalyzeBoundary = async () => {
     ];
   });
 };
-
-const finishBoundaryOpenPath = () => {
+  const finishBoundaryOpenPath = () => {
   if (boundaryDraftPoints.length < 2) {
     studioNotify('يجب اختيار نقطتين على الأقل للمسار المفتوح.');
     return;
@@ -298,6 +357,41 @@ const undoBoundaryPoint = () => {
 const cancelBoundaryDraft = () => {
   setBoundaryDraftPoints([]);
 };
+
+const saveBoundaryCalibration = () => {
+  if (boundaryCalibrationPoints.length !== 2) {
+    studioNotify('اختر نقطتي بداية ونهاية الضلع أولاً.');
+    return;
+  }
+
+  const realDistance = Number(boundaryCalibrationDistance);
+
+  if (!Number.isFinite(realDistance) || realDistance <= 0) {
+    handleError('أدخل طولاً صحيحاً بالمتر.');
+    return;
+  }
+
+  const [first, second] = boundaryCalibrationPoints;
+
+  const pixelDistance = Math.hypot(
+    second.x - first.x,
+    second.y - first.y
+  );
+
+  if (!pixelDistance) {
+    handleError('المسافة بين النقطتين غير صالحة.');
+    return;
+  }
+
+  setBoundaryCalibration({
+    pixelDistance,
+    realDistance,
+    pixelsPerMeter: pixelDistance / realDistance,
+  });
+
+  studioNotify('تم ضبط مقياس الرسم بنجاح.');
+};
+
   const canvasRef = useRef<HTMLDivElement>(null);
   const headerActionsRef = useRef<HTMLElement>(null);
   const [headerScrollEdges, setHeaderScrollEdges] = useState({
@@ -612,8 +706,7 @@ clearBoundaryImage();
 setIsSidebarOpen(false);
 requestFit();
 };
-
-const toggleClip = () => {
+  const toggleClip = () => {
   state.setClipFrame(state.clipFrame ? null : {
     id: 'clip-main',
     x: state.walls[0] ? (state.walls[0].start.x + state.walls[0].end.x) / 2 : 5,
@@ -1022,7 +1115,7 @@ const sidebar = isSidebarOpen && (
     </section>
   </div>
 );
-          return (
+            return (
     <div className="app edit-studio-app" style={{height:'100dvh',overflow:'hidden',display:'flex',flexDirection:'column',minWidth:0,position:'relative'}}>
 
       <header className="header edit-studio-app-header" dir="ltr">
@@ -1265,6 +1358,19 @@ const sidebar = isSidebarOpen && (
     ／ مسار مفتوح
   </button>
 
+  <button
+    type="button"
+    onClick={() => {
+      setBoundaryDrawingMode('calibrate');
+      setBoundaryCalibrationPoints([]);
+      setBoundaryCalibrationDistance('');
+      setBoundaryCalibration(null);
+    }}
+    disabled={!boundaryExtraction}
+  >
+    📏 معايرة المقياس
+  </button>
+
   {boundaryDrawingMode === 'open-path' && (
     <button
       type="button"
@@ -1290,6 +1396,22 @@ const sidebar = isSidebarOpen && (
   >
     إلغاء الرسم
   </button>
+
+  {boundaryCalibration && (
+    <span
+      style={{
+        fontSize: 12,
+        color: '#087f8c',
+        fontWeight: 600,
+      }}
+    >
+      المقياس:
+      {' '}
+      {boundaryCalibration.pixelsPerMeter.toFixed(2)}
+      {' '}
+      بكسل/متر
+    </span>
+  )}
                             <div style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -1331,6 +1453,9 @@ const sidebar = isSidebarOpen && (
                   onClick={() => {
                     setBoundaryZoom(1);
                     setBoundaryPan({ x: 0, y: 0 });
+                    activePointersRef.current.clear();
+                    boundaryPinchRef.current = null;
+                    boundaryDragRef.current = null;
                   }}
                   title="إعادة ضبط العرض"
                 >
@@ -1340,51 +1465,256 @@ const sidebar = isSidebarOpen && (
               </div>
             </div>
 
-                       <div
+            {boundaryDrawingMode === 'calibrate' && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  flexWrap: 'wrap',
+                  padding: 8,
+                }}
+              >
+                <span>
+                  اختر نقطتي طرف الضلع على الصورة، ثم أدخل طوله الحقيقي بالمتر:
+                </span>
+
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={boundaryCalibrationDistance}
+                  onChange={e =>
+                    setBoundaryCalibrationDistance(e.target.value)
+                  }
+                  placeholder="طول الضلع بالمتر"
+                />
+
+                <button
+                  type="button"
+                  onClick={saveBoundaryCalibration}
+                  disabled={
+                    boundaryCalibrationPoints.length !== 2 ||
+                    !boundaryCalibrationDistance ||
+                    Number(boundaryCalibrationDistance) <= 0
+                  }
+                >
+                  اعتماد المعايرة
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBoundaryCalibrationPoints([]);
+                    setBoundaryCalibrationDistance('');
+                    setBoundaryCalibration(null);
+                  }}
+                >
+                  إعادة اختيار النقطتين
+                </button>
+              </div>
+            )}
+                                   <div
               onPointerDown={e => {
   if (!boundaryImageUrl) return;
 
+  // في أوضاع الرسم والمعايرة، نسمح بلمسة واحدة فقط.
   if (boundaryDrawingMode !== 'pan') {
-    if (!boundaryExtraction) {
-      studioNotify('اكتشف الخطوط والنقاط أولاً.');
-      return;
+    if (activePointersRef.current.size > 0) return;
+
+    activePointersRef.current.set(e.pointerId, {
+      x: e.clientX,
+      y: e.clientY,
+    });
+
+    if (e.currentTarget instanceof HTMLElement) {
+      e.currentTarget.setPointerCapture(e.pointerId);
     }
 
     handleBoundaryDrawingClick(e.clientX, e.clientY);
+
     return;
   }
 
-  boundaryDragRef.current = {
-    pointerId: e.pointerId,
-    startX: e.clientX,
-    startY: e.clientY,
-    originX: boundaryPan.x,
-    originY: boundaryPan.y,
-  };
+  activePointersRef.current.set(e.pointerId, {
+    x: e.clientX,
+    y: e.clientY,
+  });
 
-  e.currentTarget.setPointerCapture(e.pointerId);
+  if (e.currentTarget instanceof HTMLElement) {
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+
+  const pointers = Array.from(
+    activePointersRef.current.values()
+  );
+
+  if (pointers.length === 1) {
+    boundaryDragRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      originX: boundaryPan.x,
+      originY: boundaryPan.y,
+    };
+
+    return;
+  }
+
+  if (pointers.length === 2) {
+    boundaryDragRef.current = null;
+
+    const [first, second] = pointers;
+
+    const dx = second.x - first.x;
+    const dy = second.y - first.y;
+
+    const distance = Math.hypot(dx, dy);
+
+    const midpoint = {
+      x: (first.x + second.x) / 2,
+      y: (first.y + second.y) / 2,
+    };
+
+    const stageRect =
+      boundaryImageStageRef.current?.getBoundingClientRect();
+
+    if (!stageRect || !distance) return;
+
+    boundaryPinchRef.current = {
+      startDistance: distance,
+      startZoom: boundaryZoom,
+      startPan: { ...boundaryPan },
+      startMidpoint: midpoint,
+      center: {
+        x: stageRect.width / 2,
+        y: stageRect.height / 2,
+      },
+    };
+  }
 }}
 
               onPointerMove={e => {
-                const drag = boundaryDragRef.current;
+  const active = activePointersRef.current;
 
-                if (!drag || drag.pointerId !== e.pointerId) return;
+  if (!active.has(e.pointerId)) return;
 
-                setBoundaryPan({
-                  x: drag.originX + e.clientX - drag.startX,
-                  y: drag.originY + e.clientY - drag.startY,
-                });
-              }}
+  active.set(e.pointerId, {
+    x: e.clientX,
+    y: e.clientY,
+  });
+
+  const pointers = Array.from(active.values());
+
+  if (pointers.length === 2 && boundaryPinchRef.current) {
+    const pinch = boundaryPinchRef.current;
+
+    const [first, second] = pointers;
+
+    const dx = second.x - first.x;
+    const dy = second.y - first.y;
+
+    const distance = Math.hypot(dx, dy);
+
+    if (!distance || !pinch.startDistance) return;
+
+    const midpoint = {
+      x: (first.x + second.x) / 2,
+      y: (first.y + second.y) / 2,
+    };
+
+    const nextZoom = Math.max(
+      0.25,
+      Math.min(
+        5,
+        pinch.startZoom * (distance / pinch.startDistance)
+      )
+    );
+
+    const stageRect =
+      boundaryImageStageRef.current?.getBoundingClientRect();
+
+    if (!stageRect) return;
+
+    const currentMidpoint = {
+      x: midpoint.x - stageRect.left,
+      y: midpoint.y - stageRect.top,
+    };
+
+    const startMidpoint = {
+      x: pinch.startMidpoint.x - stageRect.left,
+      y: pinch.startMidpoint.y - stageRect.top,
+    };
+
+    const imageOffset = {
+      x:
+        (startMidpoint.x -
+          pinch.center.x -
+          pinch.startPan.x) / pinch.startZoom,
+      y:
+        (startMidpoint.y -
+          pinch.center.y -
+          pinch.startPan.y) / pinch.startZoom,
+    };
+
+    const nextPan = {
+      x:
+        currentMidpoint.x -
+        pinch.center.x -
+        imageOffset.x * nextZoom,
+      y:
+        currentMidpoint.y -
+        pinch.center.y -
+        imageOffset.y * nextZoom,
+    };
+
+    setBoundaryZoom(nextZoom);
+    setBoundaryPan(nextPan);
+
+    return;
+  }
+
+  if (pointers.length === 1 && boundaryDragRef.current) {
+    const drag = boundaryDragRef.current;
+
+    if (drag.pointerId !== e.pointerId) return;
+
+    setBoundaryPan({
+      x: drag.originX + (e.clientX - drag.startX),
+      y: drag.originY + (e.clientY - drag.startY),
+    });
+  }
+}}
 
               onPointerUp={e => {
-                if (boundaryDragRef.current?.pointerId === e.pointerId) {
-                  boundaryDragRef.current = null;
-                }
-              }}
+  activePointersRef.current.delete(e.pointerId);
 
-              onPointerCancel={() => {
-                boundaryDragRef.current = null;
-              }}
+  boundaryPinchRef.current = null;
+  boundaryDragRef.current = null;
+
+  const remaining = Array.from(
+    activePointersRef.current.entries()
+  );
+
+  if (remaining.length === 1) {
+    const [pointerId, position] = remaining[0];
+
+    boundaryDragRef.current = {
+      pointerId,
+      startX: position.x,
+      startY: position.y,
+      originX: boundaryPan.x,
+      originY: boundaryPan.y,
+    };
+  }
+}}
+
+              onPointerCancel={e => {
+  activePointersRef.current.delete(e.pointerId);
+
+  boundaryPinchRef.current = null;
+  boundaryDragRef.current = null;
+}}
 
               onWheel={e => {
                 if (!boundaryImageUrl) return;
@@ -1573,6 +1903,30 @@ style={{
             ))}
           </>
         )}
+
+        {boundaryCalibrationPoints.length === 2 && (
+          <line
+            x1={boundaryCalibrationPoints[0].x}
+            y1={boundaryCalibrationPoints[0].y}
+            x2={boundaryCalibrationPoints[1].x}
+            y2={boundaryCalibrationPoints[1].y}
+            stroke="#e91e63"
+            strokeWidth={4}
+            strokeDasharray="10 6"
+          />
+        )}
+
+        {boundaryCalibrationPoints.map((point, index) => (
+          <circle
+            key={`boundary-calibration-${index}`}
+            cx={point.x}
+            cy={point.y}
+            r={9}
+            fill="#e91e63"
+            stroke="#ffffff"
+            strokeWidth={3}
+          />
+        ))}
       </svg>
     )}
   </div>
@@ -1614,7 +1968,7 @@ style={{
           </section>
         </div>
       )}
-      {showStudioSettings&&<div className="studio-settings-overlay" onClick={()=>setShowStudioSettings(false)}>
+            {showStudioSettings&&<div className="studio-settings-overlay" onClick={()=>setShowStudioSettings(false)}>
         <div className="studio-settings-panel" dir="rtl" role="dialog" aria-label="إعدادات التطبيق" onClick={e=>e.stopPropagation()}>
           <div className="studio-settings-heading"><strong><StudioIcon name="settings" size={20}/> إعدادات التطبيق</strong><button type="button" onClick={()=>setShowStudioSettings(false)} aria-label="إغلاق">×</button></div>
           <div className="studio-settings-row"><div><strong>الوضع الليلي</strong><small>تغيير مظهر الواجهة وشاشة الرسم</small></div><button type="button" className={'studio-settings-switch'+(studioDark?' is-on':'')} role="switch" aria-checked={studioDark} onClick={changeStudioAppearance}><span/></button></div>
