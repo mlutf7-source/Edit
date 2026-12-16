@@ -16,6 +16,7 @@ import {
   extractRasterLinePaths,
   type RasterLineExtraction,
 } from './core/rasterLineVectorizer';
+import type { Point } from './core/types';
 
 const handleError = (msg: string) => studioNotify(msg);
 
@@ -61,7 +62,21 @@ const [boundaryAnalyzing, setBoundaryAnalyzing] =
     x: 0,
     y: 0,
   });
+type BoundaryDrawingMode = 'pan' | 'polygon' | 'open-path';
 
+const [boundaryDrawingMode, setBoundaryDrawingMode] =
+  useState<BoundaryDrawingMode>('pan');
+
+const [boundaryDraftPoints, setBoundaryDraftPoints] =
+  useState<Point[]>([]);
+
+const [boundaryPolygons, setBoundaryPolygons] =
+  useState<Point[][]>([]);
+
+const [boundaryOpenPaths, setBoundaryOpenPaths] =
+  useState<Point[][]>([]);
+
+const boundaryImageStageRef = useRef<HTMLDivElement | null>(null);
   const boundaryDragRef = useRef<{
     pointerId: number;
     startX: number;
@@ -108,7 +123,10 @@ const clearBoundaryImage = () => {
 
   setBoundaryZoom(1);
   setBoundaryPan({ x: 0, y: 0 });
-
+setBoundaryDrawingMode('pan');
+setBoundaryDraftPoints([]);
+setBoundaryPolygons([]);
+setBoundaryOpenPaths([]);
   boundaryDragRef.current = null;
 };
   // تحليل صورة الحدود باستخدام المحرك المستقل
@@ -145,6 +163,140 @@ const handleAnalyzeBoundary = async () => {
   } finally {
     setBoundaryAnalyzing(false);
   }
+};
+  const handleBoundaryDrawingClick = (
+  clientX: number,
+  clientY: number
+) => {
+  if (
+    !boundaryExtraction ||
+    !boundaryImageStageRef.current ||
+    boundaryDrawingMode === 'pan'
+  ) {
+    return;
+  }
+
+  const rect =
+    boundaryImageStageRef.current.getBoundingClientRect();
+
+  if (!rect.width || !rect.height) return;
+
+  const imageX =
+    ((clientX - rect.left) / rect.width) *
+    boundaryExtraction.sourceWidth;
+
+  const imageY =
+    ((clientY - rect.top) / rect.height) *
+    boundaryExtraction.sourceHeight;
+
+  // إغلاق المضلع عند الاقتراب من نقطة البداية.
+  if (
+    boundaryDrawingMode === 'polygon' &&
+    boundaryDraftPoints.length >= 3
+  ) {
+    const firstPoint = boundaryDraftPoints[0];
+
+    const firstScreenX =
+      rect.left +
+      (firstPoint.x / boundaryExtraction.sourceWidth) *
+        rect.width;
+
+    const firstScreenY =
+      rect.top +
+      (firstPoint.y / boundaryExtraction.sourceHeight) *
+        rect.height;
+
+    const distanceToFirst = Math.hypot(
+      clientX - firstScreenX,
+      clientY - firstScreenY
+    );
+
+    if (distanceToFirst <= 20) {
+      setBoundaryPolygons(previous => [
+        ...previous,
+        [...boundaryDraftPoints],
+      ]);
+
+      setBoundaryDraftPoints([]);
+      studioNotify('تم إغلاق المضلع بنجاح.');
+      return;
+    }
+  }
+
+  // البحث عن أقرب نقطة تقاطع أو نهاية مستخرجة.
+  let nearestPoint: Point | null = null;
+  let nearestDistance = Infinity;
+
+  for (const junction of boundaryExtraction.junctions) {
+    const screenX =
+      rect.left +
+      (junction.x / boundaryExtraction.sourceWidth) *
+        rect.width;
+
+    const screenY =
+      rect.top +
+      (junction.y / boundaryExtraction.sourceHeight) *
+        rect.height;
+
+    const distance = Math.hypot(
+      clientX - screenX,
+      clientY - screenY
+    );
+
+    if (distance < nearestDistance) {
+      nearestDistance = distance;
+      nearestPoint = junction;
+    }
+  }
+
+  // لا نضيف نقطة إلا إذا كانت قريبة من نقطة مستخرجة.
+  if (!nearestPoint || nearestDistance > 20) {
+    studioNotify('اقترب أكثر من إحدى النقاط المرشحة.');
+    return;
+  }
+
+  setBoundaryDraftPoints(previous => {
+    const lastPoint = previous[previous.length - 1];
+
+    if (
+      lastPoint &&
+      lastPoint.x === nearestPoint!.x &&
+      lastPoint.y === nearestPoint!.y
+    ) {
+      return previous;
+    }
+
+    return [
+      ...previous,
+      {
+        x: nearestPoint!.x,
+        y: nearestPoint!.y,
+      },
+    ];
+  });
+};
+
+const finishBoundaryOpenPath = () => {
+  if (boundaryDraftPoints.length < 2) {
+    studioNotify('يجب اختيار نقطتين على الأقل للمسار المفتوح.');
+    return;
+  }
+
+  setBoundaryOpenPaths(previous => [
+    ...previous,
+    [...boundaryDraftPoints],
+  ]);
+
+  setBoundaryDraftPoints([]);
+  studioNotify('تم حفظ المسار المفتوح.');
+};
+
+const undoBoundaryPoint = () => {
+  setBoundaryDraftPoints(previous => previous.slice(0, -1));
+};
+
+const cancelBoundaryDraft = () => {
+  setBoundaryDraftPoints([]);
 };
   const canvasRef = useRef<HTMLDivElement>(null);
   const headerActionsRef = useRef<HTMLElement>(null);
@@ -1058,6 +1210,86 @@ const sidebar = isSidebarOpen && (
     ? 'جارٍ التحليل...'
     : 'اكتشاف الخطوط والتقاطعات'}
 </button>
+                <button
+    type="button"
+    onClick={() => setBoundaryDrawingMode('pan')}
+    style={{
+      padding: '9px 13px',
+      borderRadius: 8,
+      border: '1px solid #888',
+      background:
+        boundaryDrawingMode === 'pan' ? '#087f8c' : '#fff',
+      color:
+        boundaryDrawingMode === 'pan' ? '#fff' : '#333',
+      fontWeight: 700,
+    }}
+  >
+    ✋ تحريك
+  </button>
+
+  <button
+    type="button"
+    onClick={() => setBoundaryDrawingMode('polygon')}
+    disabled={!boundaryExtraction}
+    style={{
+      padding: '9px 13px',
+      borderRadius: 8,
+      border: '1px solid #888',
+      background:
+        boundaryDrawingMode === 'polygon' ? '#087f8c' : '#fff',
+      color:
+        boundaryDrawingMode === 'polygon' ? '#fff' : '#333',
+      fontWeight: 700,
+      opacity: boundaryExtraction ? 1 : 0.5,
+    }}
+  >
+    ▱ رسم مضلع
+  </button>
+
+  <button
+    type="button"
+    onClick={() => setBoundaryDrawingMode('open-path')}
+    disabled={!boundaryExtraction}
+    style={{
+      padding: '9px 13px',
+      borderRadius: 8,
+      border: '1px solid #888',
+      background:
+        boundaryDrawingMode === 'open-path' ? '#087f8c' : '#fff',
+      color:
+        boundaryDrawingMode === 'open-path' ? '#fff' : '#333',
+      fontWeight: 700,
+      opacity: boundaryExtraction ? 1 : 0.5,
+    }}
+  >
+    ／ مسار مفتوح
+  </button>
+
+  {boundaryDrawingMode === 'open-path' && (
+    <button
+      type="button"
+      onClick={finishBoundaryOpenPath}
+      disabled={boundaryDraftPoints.length < 2}
+    >
+      إنهاء المسار
+    </button>
+  )}
+
+  <button
+    type="button"
+    onClick={undoBoundaryPoint}
+    disabled={boundaryDraftPoints.length === 0}
+  >
+    ↶ تراجع
+  </button>
+
+  <button
+    type="button"
+    onClick={cancelBoundaryDraft}
+    disabled={boundaryDraftPoints.length === 0}
+  >
+    إلغاء الرسم
+  </button>
                             <div style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -1110,18 +1342,28 @@ const sidebar = isSidebarOpen && (
 
                        <div
               onPointerDown={e => {
-                if (!boundaryImageUrl) return;
+  if (!boundaryImageUrl) return;
 
-                boundaryDragRef.current = {
-                  pointerId: e.pointerId,
-                  startX: e.clientX,
-                  startY: e.clientY,
-                  originX: boundaryPan.x,
-                  originY: boundaryPan.y,
-                };
+  if (boundaryDrawingMode !== 'pan') {
+    if (!boundaryExtraction) {
+      studioNotify('اكتشف الخطوط والنقاط أولاً.');
+      return;
+    }
 
-                e.currentTarget.setPointerCapture(e.pointerId);
-              }}
+    handleBoundaryDrawingClick(e.clientX, e.clientY);
+    return;
+  }
+
+  boundaryDragRef.current = {
+    pointerId: e.pointerId,
+    startX: e.clientX,
+    startY: e.clientY,
+    originX: boundaryPan.x,
+    originY: boundaryPan.y,
+  };
+
+  e.currentTarget.setPointerCapture(e.pointerId);
+}}
 
               onPointerMove={e => {
                 const drag = boundaryDragRef.current;
@@ -1177,6 +1419,7 @@ const sidebar = isSidebarOpen && (
               {boundaryImageUrl ? (
 
 <div
+  ref={boundaryImageStageRef}
   style={{
     position: 'relative',
     display: 'block',
@@ -1262,6 +1505,74 @@ style={{
             )}
           />
         ))}
+                {/* المضلعات المكتملة */}
+        {boundaryPolygons.map((polygon, index) => (
+          <polygon
+            key={`boundary-polygon-${index}`}
+            points={polygon
+              .map(point => `${point.x},${point.y}`)
+              .join(' ')}
+            fill="rgba(46,125,50,0.12)"
+            stroke="#2e7d32"
+            strokeWidth={Math.max(
+              3,
+              boundaryExtraction.sourceWidth / 600
+            )}
+            strokeLinejoin="round"
+          />
+        ))}
+
+        {/* المسارات المفتوحة المكتملة */}
+        {boundaryOpenPaths.map((path, index) => (
+          <polyline
+            key={`boundary-open-${index}`}
+            points={path
+              .map(point => `${point.x},${point.y}`)
+              .join(' ')}
+            fill="none"
+            stroke="#2196f3"
+            strokeWidth={Math.max(
+              3,
+              boundaryExtraction.sourceWidth / 600
+            )}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+        ))}
+
+        {/* المسار الجاري رسمه */}
+        {boundaryDraftPoints.length > 0 && (
+          <>
+            <polyline
+              points={boundaryDraftPoints
+                .map(point => `${point.x},${point.y}`)
+                .join(' ')}
+              fill="none"
+              stroke="#ff9800"
+              strokeWidth={Math.max(
+                3,
+                boundaryExtraction.sourceWidth / 600
+              )}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
+
+            {boundaryDraftPoints.map((point, index) => (
+              <circle
+                key={`draft-point-${index}`}
+                cx={point.x}
+                cy={point.y}
+                r={Math.max(
+                  6,
+                  boundaryExtraction.sourceWidth / 250
+                )}
+                fill="#ff9800"
+                stroke="#ffffff"
+                strokeWidth={2}
+              />
+            ))}
+          </>
+        )}
       </svg>
     )}
   </div>
