@@ -499,6 +499,202 @@ function neighborIndices(
   return result;
 }
 
+/**
+ * إزالة فروع التهشير القصيرة المتكررة والمتصلة بالشبكة.
+ *
+ * لا يحذف الفرع القصير منفرداً.
+ * يشترط وجود مجموعة فروع متقاربة في:
+ * - الطول
+ * - الاتجاه
+ * - الموقع المكاني
+ *
+ * يُبقي نقطة اتصال الفرع بالشبكة حتى لا يقطع الخط الرئيسي.
+ */
+function pruneRepeatedShortBranches(
+  skeleton: Uint8Array,
+  width: number,
+  height: number,
+  maxBranchLength: number,
+): Uint8Array {
+  const degree = new Uint8Array(skeleton.length);
+
+  // حساب درجات اتصال كل نقطة في الهيكل العظمي.
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      const index = y * width + x;
+
+      if (!skeleton[index]) continue;
+
+      degree[index] = neighborIndices(
+        index,
+        skeleton,
+        width,
+        height,
+      ).length;
+    }
+  }
+
+  type BranchCandidate = {
+    pixels: number[];
+    length: number;
+    angle: number;
+    centerX: number;
+    centerY: number;
+  };
+
+  const candidates: BranchCandidate[] = [];
+
+  // الفروع المرشحة تبدأ من نقطة نهاية وتنتهي عند تقاطع.
+  for (let start = 0; start < skeleton.length; start++) {
+    if (!skeleton[start] || degree[start] !== 1) {
+      continue;
+    }
+
+    const branchPixels = [start];
+
+    let previous = -1;
+    let current = start;
+    let length = 0;
+    let terminalJunction = false;
+
+    for (let guard = 0; guard < maxBranchLength + 3; guard++) {
+      const nexts = neighborIndices(
+        current,
+        skeleton,
+        width,
+        height,
+      ).filter(next => next !== previous);
+
+      if (nexts.length !== 1) break;
+
+      const next = nexts[0];
+
+      const dx = (next % width) - (current % width);
+      const dy =
+        Math.floor(next / width) -
+        Math.floor(current / width);
+
+      length += Math.hypot(dx, dy);
+
+      if (degree[next] >= 3) {
+        terminalJunction = true;
+
+        const startX = start % width;
+        const startY = Math.floor(start / width);
+        const endX = next % width;
+        const endY = Math.floor(next / width);
+
+        const rawAngle = Math.atan2(
+          endY - startY,
+          endX - startX,
+        );
+
+        // توحيد الاتجاه لأن الخط غير موجه.
+        const angle =
+          ((rawAngle % Math.PI) + Math.PI) % Math.PI;
+
+        candidates.push({
+          pixels: branchPixels,
+          length,
+          angle,
+          centerX: (startX + endX) / 2,
+          centerY: (startY + endY) / 2,
+        });
+
+        break;
+      }
+
+      if (degree[next] !== 2) break;
+
+      branchPixels.push(next);
+      previous = current;
+      current = next;
+
+      if (length > maxBranchLength) break;
+    }
+
+    // لا نعتمد الفروع التي لا تنتهي عند تقاطع.
+    if (!terminalJunction) continue;
+  }
+
+  if (candidates.length < 4) {
+    return skeleton;
+  }
+
+  const removePixels = new Set<number>();
+  const clusterRadius = Math.max(
+    70,
+    Math.round(Math.min(width, height) * 0.10),
+  );
+
+  const angleTolerance = 18 * Math.PI / 180;
+  const lengthTolerance = Math.max(
+    3,
+    maxBranchLength * 0.35,
+  );
+
+  for (let i = 0; i < candidates.length; i++) {
+    const current = candidates[i];
+    let similarCount = 0;
+
+    for (let j = 0; j < candidates.length; j++) {
+      const other = candidates[j];
+
+      if (
+        Math.hypot(
+          current.centerX - other.centerX,
+          current.centerY - other.centerY,
+        ) > clusterRadius
+      ) {
+        continue;
+      }
+
+      const angleDifference = Math.abs(
+        current.angle - other.angle,
+      );
+
+      const normalizedAngleDifference = Math.min(
+        angleDifference,
+        Math.PI - angleDifference,
+      );
+
+      if (
+        normalizedAngleDifference > angleTolerance
+      ) {
+        continue;
+      }
+
+      if (
+        Math.abs(current.length - other.length) >
+        lengthTolerance
+      ) {
+        continue;
+      }
+
+      similarCount++;
+    }
+
+    // لا نحذف إلا الفروع التي تنتمي إلى نمط متكرر.
+    if (similarCount >= 4) {
+      for (const pixel of current.pixels) {
+        removePixels.add(pixel);
+      }
+    }
+  }
+
+  if (!removePixels.size) {
+    return skeleton;
+  }
+
+  const output = skeleton.slice();
+
+  for (const index of removePixels) {
+    output[index] = 0;
+  }
+
+  return output;
+        }
+
 function angleChange(
   a: Point,
   b: Point,
@@ -953,33 +1149,48 @@ context.fillRect(0, 0, width, height);
       inkStrength[i] >= threshold ? 1 : 0;
   }
 
-  // إزالة التهشيرات والمكونات النصية الصغيرة.
-  const filtered = filterTextAndHatchComponents(
-    binary,
-    width,
-    height,
-    options.minStrokeLengthPx ??
-      Math.max(24, Math.round(Math.max(width, height) * 0.022)),
-  );
+  // الحد الأدنى لطول الخط المستخدم في مرحلة التنقية.
+const minStrokeLength =
+  options.minStrokeLengthPx ??
+  Math.max(24, Math.round(Math.max(width, height) * 0.022));
 
+// إزالة المكونات النصية والتهشيرات المنفصلة.
+const filtered = filterTextAndHatchComponents(
+  binary,
+  width,
+  height,
+  minStrokeLength,
+);
 
-  const closed = closeTinyGaps(
+const closed = closeTinyGaps(
   filtered,
-    width,
-    height,
-    clamp(
-      Math.floor(options.gapClosingPx ?? 1),
-      0,
-      2,
-    ),
-  );
+  width,
+  height,
+  clamp(
+    Math.floor(options.gapClosingPx ?? 1),
+    0,
+    2,
+  ),
+);
 
-  const skeleton = skeletonize(
-    closed,
-    width,
-    height,
-  );
+const initialSkeleton = skeletonize(
+  closed,
+  width,
+  height,
+);
 
+// تنقية فروع التهشير المتكررة بعد استخراج الخطوط المركزية.
+const skeleton = pruneRepeatedShortBranches(
+  initialSkeleton,
+  width,
+  height,
+  clamp(
+    Math.round(minStrokeLength * 0.65),
+    8,
+    24,
+  ),
+);
+  
   const minComponentPixels = Math.max(
     8,
     Math.floor(options.minComponentPixels ?? 12),
