@@ -2848,21 +2848,7 @@ style={{
 
             </div>
 
-            <footer
-  style={{
-    padding: '6px 12px',
-    borderTop: '1px solid rgba(128,128,128,.25)',
-    display: 'flex',
-    justifyContent: 'flex-end',
-  }}
->
-  <button
-    type="button"
-    onClick={() => setShowBoundaryWindow(false)}
-  >
-    إغلاق
-  </button>
-</footer>
+
           </section>
         </div>
       )}
