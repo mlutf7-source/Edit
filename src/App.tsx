@@ -1480,321 +1480,596 @@ const pdf = async () => {
                 ×
               </button>
             </header>
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, padding: 12,
-              borderBottom: '1px solid rgba(128,128,128,.2)' }}>
-              <label style={{
-                display: 'inline-flex', alignItems: 'center', gap: 7, padding: '9px 13px',
-                borderRadius: 9, background: '#087f8c', color: '#fff', cursor: 'pointer', fontWeight: 700,
-              }}>
-                🖼️ استيراد صورة
-                <input type="file" accept="image/*" onChange={handleBoundaryImageUpload}
-                  style={{ display: 'none' }} />
-              </label>
-
-              <span style={{ alignSelf: 'center', fontSize: 12, opacity: .72 }}>
-                {boundaryImageName || 'لم يتم استيراد صورة بعد'}
-              </span>
-              {boundaryImageUrl && (
-  <button
-    type="button"
-    onClick={clearBoundaryImage}
-    style={{
-      padding: '9px 13px',
-      borderRadius: 9,
-      border: '1px solid #dc3545',
-      background: '#fff',
-      color: '#dc3545',
-      fontWeight: 700,
-      cursor: 'pointer',
-    }}
-  >
-    🗑️ حذف الصورة
-  </button>
-)}
-              <button
-  type="button"
-  onClick={handleAnalyzeBoundary}
-  disabled={!boundaryImageUrl || boundaryAnalyzing}
+{/* شريط الأدوات — ثلاثة صفوف مدمجة */}
+<div
   style={{
-    padding: '9px 13px',
-    borderRadius: 9,
-    border: 'none',
-    background: boundaryAnalyzing ? '#718096' : '#087f8c',
-    color: '#fff',
-    fontWeight: 700,
-    cursor: boundaryImageUrl ? 'pointer' : 'not-allowed',
-    opacity: boundaryImageUrl ? 1 : 0.5,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 6,
+    padding: 8,
+    borderBottom: '1px solid rgba(128,128,128,.2)',
   }}
 >
-  {boundaryAnalyzing
-    ? 'جارٍ التحليل...'
-    : 'اكتشاف الخطوط والتقاطعات'}
-</button>
-                <button
-    type="button"
-    onClick={() => {
-      setBoundaryPointMode(null);
-      setBoundaryDrawingMode('pan');
-    }}
+  {/* الصف الأول: استيراد وتحليل وتحريك ومعايرة */}
+  <div
     style={{
-      padding: '9px 13px',
-      borderRadius: 8,
-      border: '1px solid #888',
-      background:
-        boundaryDrawingMode === 'pan' ? '#087f8c' : '#fff',
-      color:
-        boundaryDrawingMode === 'pan' ? '#fff' : '#333',
-      fontWeight: 700,
+      display: 'grid',
+      gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+      gap: 6,
     }}
   >
-    ✋ تحريك
-  </button>
+    <div style={{ display: 'flex', gap: 3 }}>
+      <label
+        title={boundaryImageName || 'استيراد صورة'}
+        style={{
+          flex: 1,
+          minWidth: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 4,
+          padding: '8px 3px',
+          borderRadius: 7,
+          background: '#087f8c',
+          color: '#fff',
+          cursor: 'pointer',
+          fontSize: 12,
+          fontWeight: 700,
+          whiteSpace: 'nowrap',
+        }}
+      >
+        🖼️ استيراد
+        <input
+          type="file"
+          accept="image/*"
+          onChange={handleBoundaryImageUpload}
+          style={{ display: 'none' }}
+        />
+      </label>
 
-  <button
-    type="button"
-    onClick={() => {
-      setBoundaryPointMode(null);
-      setBoundaryDrawingMode('polygon');
-    }}
-    disabled={!boundaryExtraction}
-    style={{
-      padding: '9px 13px',
-      borderRadius: 8,
-      border: '1px solid #888',
-      background:
-        boundaryDrawingMode === 'polygon' ? '#087f8c' : '#fff',
-      color:
-        boundaryDrawingMode === 'polygon' ? '#fff' : '#333',
-      fontWeight: 700,
-      opacity: boundaryExtraction ? 1 : 0.5,
-    }}
-  >
-    ▱ رسم مضلع
-  </button>
+      {boundaryImageUrl && (
+        <button
+          type="button"
+          onClick={clearBoundaryImage}
+          title="حذف الصورة"
+          style={{
+            width: 32,
+            flexShrink: 0,
+            borderRadius: 7,
+            border: '1px solid #dc3545',
+            background: '#fff',
+            color: '#dc3545',
+            cursor: 'pointer',
+          }}
+        >
+          🗑️
+        </button>
+      )}
+    </div>
 
-  <button
-    type="button"
-    onClick={() => {
-      setBoundaryPointMode(null);
-      setBoundaryDrawingMode('open-path');
-    }}
-    disabled={!boundaryExtraction}
-    style={{
-      padding: '9px 13px',
-      borderRadius: 8,
-      border: '1px solid #888',
-      background:
-        boundaryDrawingMode === 'open-path' ? '#087f8c' : '#fff',
-      color:
-        boundaryDrawingMode === 'open-path' ? '#fff' : '#333',
-      fontWeight: 700,
-      opacity: boundaryExtraction ? 1 : 0.5,
-    }}
-  >
-    ／ مسار مفتوح
-  </button>
+    <button
+      type="button"
+      onClick={handleAnalyzeBoundary}
+      disabled={!boundaryImageUrl || boundaryAnalyzing}
+      style={{
+        padding: '8px 3px',
+        borderRadius: 7,
+        border: 'none',
+        background: boundaryAnalyzing ? '#718096' : '#087f8c',
+        color: '#fff',
+        fontSize: 12,
+        fontWeight: 700,
+        cursor: boundaryImageUrl ? 'pointer' : 'not-allowed',
+        opacity: boundaryImageUrl ? 1 : 0.5,
+        whiteSpace: 'nowrap',
+      }}
+    >
+      {boundaryAnalyzing ? 'جارٍ التحليل...' : 'تحليل'}
+    </button>
 
-  <button
-  type="button"
-  onClick={() => {
-    // تغيير وضع العمل فقط، مع الاحتفاظ بنقاط المعايرة.
-    setBoundaryPointMode(null);
-    setBoundaryDrawingMode('calibrate');
-  }}
-  disabled={!boundaryExtraction}
-  style={{
-    padding: '9px 13px',
-    borderRadius: 8,
-    border: '1px solid #888',
-    background:
-      boundaryDrawingMode === 'calibrate' ? '#087f8c' : '#fff',
-    color:
-      boundaryDrawingMode === 'calibrate' ? '#fff' : '#333',
-    fontWeight: 700,
-    opacity: boundaryExtraction ? 1 : 0.5,
-  }}
->
-  📏 معايرة المقياس
-</button>
-
-<button
-  type="button"
-  onClick={() => {
-    setBoundaryDrawingMode('pan');
-    setBoundaryPointMode(
-      boundaryPointMode === 'select-points'
-        ? null
-        : 'select-points'
-    );
-    setBoundarySelectedJunctions([]);
-  }}
-  disabled={!boundaryExtraction}
->
-  ✓ اختيار النقاط المرجعية
-</button>
-
-<button
-  type="button"
-  onClick={() => {
-    setBoundaryDrawingMode('pan');
-    setBoundaryPointMode(
-      boundaryPointMode === 'edit-points'
-        ? null
-        : 'edit-points'
-    );
-    setBoundarySelectedJunctions([]);
-  }}
-  disabled={!boundaryExtraction}
->
-  ✥ تعديل مواقع النقاط
-</button>
-
-{boundaryPointMode === 'select-points' && (
-  <>
     <button
       type="button"
       onClick={() => {
-        if (!boundarySelectedJunctions.length) {
-          studioNotify('اختر النقاط التي تريد الاحتفاظ بها أولاً.');
-          return;
-        }
-
-        setBoundaryRetainedJunctions(
-          [...boundarySelectedJunctions].sort((a, b) => a - b)
-        );
-
-        setBoundarySelectedJunctions([]);
         setBoundaryPointMode(null);
-
-        studioNotify('تم اعتماد النقاط المرجعية المختارة.');
+        setBoundaryDrawingMode('pan');
       }}
-      disabled={!boundarySelectedJunctions.length}
+      style={{
+        padding: '8px 3px',
+        borderRadius: 7,
+        border: '1px solid #888',
+        background:
+          boundaryDrawingMode === 'pan' && boundaryPointMode === null
+            ? '#087f8c'
+            : '#fff',
+        color:
+          boundaryDrawingMode === 'pan' && boundaryPointMode === null
+            ? '#fff'
+            : '#333',
+        fontSize: 12,
+        fontWeight: 700,
+      }}
     >
-      اعتماد المختارة وحذف البقية
+      ✋ تحريك
     </button>
 
     <button
       type="button"
-      onClick={() => setBoundarySelectedJunctions([])}
+      onClick={() => {
+        setBoundaryPointMode(null);
+        setBoundaryDrawingMode('calibrate');
+      }}
+      disabled={!boundaryExtraction}
+      style={{
+        padding: '8px 3px',
+        borderRadius: 7,
+        border: '1px solid #888',
+        background:
+          boundaryDrawingMode === 'calibrate' ? '#087f8c' : '#fff',
+        color:
+          boundaryDrawingMode === 'calibrate' ? '#fff' : '#333',
+        fontSize: 12,
+        fontWeight: 700,
+        opacity: boundaryExtraction ? 1 : 0.5,
+      }}
     >
-      إلغاء التحديد
+      📏 معايرة
     </button>
-  </>
-)}
+  </div>
 
-{boundaryRetainedJunctions !== null && (
-  <button
-    type="button"
-    onClick={() => {
-      setBoundaryRetainedJunctions(null);
-      setBoundarySelectedJunctions([]);
-      studioNotify('تم إظهار جميع النقاط المرشحة.');
+  {/* الصف الثاني: قوائم الرسم والنقاط ومساحة مستقبلية */}
+  <div
+    style={{
+      display: 'flex',
+      alignItems: 'stretch',
+      gap: 6,
+      minHeight: 38,
     }}
   >
-    إظهار جميع النقاط
-  </button>
-)}
+    {/* قائمة الرسم */}
+    <details style={{ position: 'relative', flex: '0 0 76px' }}>
+      <summary
+        style={{
+          listStyle: 'none',
+          height: '100%',
+          minHeight: 38,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 4,
+          border: '1px solid #888',
+          borderRadius: 7,
+          background:
+            boundaryDrawingMode === 'polygon' ||
+            boundaryDrawingMode === 'open-path'
+              ? '#087f8c'
+              : '#fff',
+          color:
+            boundaryDrawingMode === 'polygon' ||
+            boundaryDrawingMode === 'open-path'
+              ? '#fff'
+              : '#333',
+          fontSize: 12,
+          fontWeight: 700,
+          cursor: 'pointer',
+        }}
+      >
+        ✏️ رسم ▾
+      </summary>
 
-  {boundaryDrawingMode === 'open-path' && (
-    <button
-      type="button"
-      onClick={finishBoundaryOpenPath}
-      disabled={boundaryDraftPoints.length < 2}
-    >
-      إنهاء المسار
-    </button>
-  )}
+      <div
+        style={{
+          position: 'absolute',
+          top: 'calc(100% + 5px)',
+          right: 0,
+          zIndex: 50,
+          width: 160,
+          padding: 5,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 4,
+          border: '1px solid #bbb',
+          borderRadius: 8,
+          background: '#fff',
+          boxShadow: '0 4px 14px rgba(0,0,0,.18)',
+        }}
+      >
+        <button
+          type="button"
+          disabled={!boundaryExtraction}
+          onClick={e => {
+            setBoundaryPointMode(null);
+            setBoundaryDrawingMode('polygon');
+            e.currentTarget.closest('details')?.removeAttribute('open');
+          }}
+          style={{
+            padding: 9,
+            border: 'none',
+            borderRadius: 6,
+            background:
+              boundaryDrawingMode === 'polygon' ? '#e0f2f1' : '#fff',
+            color: '#333',
+            textAlign: 'right',
+            cursor: 'pointer',
+          }}
+        >
+          ▱ رسم مضلع
+        </button>
 
-  <button
-    type="button"
-    onClick={undoBoundaryPoint}
-    disabled={
-      boundaryDraftPoints.length === 0 &&
-      boundaryOpenPaths.length === 0 &&
-      boundaryPolygons.length === 0 &&
-      boundaryCalibrationPoints.length === 0
-    }
-  >
-    ↶ تراجع
-  </button>
+        <button
+          type="button"
+          disabled={!boundaryExtraction}
+          onClick={e => {
+            setBoundaryPointMode(null);
+            setBoundaryDrawingMode('open-path');
+            e.currentTarget.closest('details')?.removeAttribute('open');
+          }}
+          style={{
+            padding: 9,
+            border: 'none',
+            borderRadius: 6,
+            background:
+              boundaryDrawingMode === 'open-path' ? '#e0f2f1' : '#fff',
+            color: '#333',
+            textAlign: 'right',
+            cursor: 'pointer',
+          }}
+        >
+          ／ رسم مسار مفتوح
+        </button>
 
-  <button
-    type="button"
-    onClick={cancelBoundaryDraft}
-    disabled={boundaryDraftPoints.length === 0}
-  >
-    إلغاء الرسم
-  </button>
+        {boundaryDrawingMode === 'open-path' && (
+          <button
+            type="button"
+            disabled={boundaryDraftPoints.length < 2}
+            onClick={e => {
+              finishBoundaryOpenPath();
+              e.currentTarget.closest('details')?.removeAttribute('open');
+            }}
+            style={{
+              padding: 9,
+              border: 'none',
+              borderRadius: 6,
+              background: '#e0f2f1',
+              color: '#087f8c',
+              textAlign: 'right',
+              cursor: 'pointer',
+            }}
+          >
+            إنهاء المسار
+          </button>
+        )}
+      </div>
+    </details>
 
-  {boundaryCalibration && (
-    <span
-      style={{
-        fontSize: 12,
-        color: '#087f8c',
-        fontWeight: 600,
-      }}
-    >
-      المقياس:
-      {' '}
-      {boundaryCalibration.pixelsPerMeter.toFixed(2)}
-      {' '}
-      بكسل/متر
-    </span>
-  )}
-                            <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                marginRight: 'auto',
-              }}>
+    {/* قائمة النقاط */}
+    <details style={{ position: 'relative', flex: '0 0 76px' }}>
+      <summary
+        style={{
+          listStyle: 'none',
+          height: '100%',
+          minHeight: 38,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 4,
+          border: '1px solid #888',
+          borderRadius: 7,
+          background: boundaryPointMode ? '#087f8c' : '#fff',
+          color: boundaryPointMode ? '#fff' : '#333',
+          fontSize: 12,
+          fontWeight: 700,
+          cursor: 'pointer',
+        }}
+      >
+        📍 النقاط ▾
+      </summary>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    setBoundaryZoom(v => Math.min(5, v * 1.25))
-                  }
-                  title="تكبير الصورة"
-                >
-                  +
-                </button>
+      <div
+        style={{
+          position: 'absolute',
+          top: 'calc(100% + 5px)',
+          right: 0,
+          zIndex: 50,
+          width: 190,
+          padding: 5,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 4,
+          border: '1px solid #bbb',
+          borderRadius: 8,
+          background: '#fff',
+          boxShadow: '0 4px 14px rgba(0,0,0,.18)',
+        }}
+      >
+        <button
+          type="button"
+          disabled={!boundaryExtraction}
+          onClick={e => {
+            setBoundaryDrawingMode('pan');
+            setBoundaryPointMode(
+              boundaryPointMode === 'select-points'
+                ? null
+                : 'select-points'
+            );
+            setBoundarySelectedJunctions([]);
+            e.currentTarget.closest('details')?.removeAttribute('open');
+          }}
+          style={{
+            padding: 9,
+            border: 'none',
+            borderRadius: 6,
+            background:
+              boundaryPointMode === 'select-points' ? '#e0f2f1' : '#fff',
+            color: '#333',
+            textAlign: 'right',
+            cursor: 'pointer',
+          }}
+        >
+          ✓ اختيار النقاط المرجعية
+        </button>
 
-                <span style={{
-                  minWidth: 48,
-                  textAlign: 'center',
-                  fontSize: 12,
-                  direction: 'ltr',
-                }}>
-                  {Math.round(boundaryZoom * 100)}%
-                </span>
+        <button
+          type="button"
+          disabled={!boundaryExtraction}
+          onClick={e => {
+            setBoundaryDrawingMode('pan');
+            setBoundaryPointMode(
+              boundaryPointMode === 'edit-points'
+                ? null
+                : 'edit-points'
+            );
+            setBoundarySelectedJunctions([]);
+            e.currentTarget.closest('details')?.removeAttribute('open');
+          }}
+          style={{
+            padding: 9,
+            border: 'none',
+            borderRadius: 6,
+            background:
+              boundaryPointMode === 'edit-points' ? '#e0f2f1' : '#fff',
+            color: '#333',
+            textAlign: 'right',
+            cursor: 'pointer',
+          }}
+        >
+          ✥ تعديل مواقع النقاط
+        </button>
 
-                <button
-                  type="button"
-                  onClick={() =>
-                    setBoundaryZoom(v => Math.max(0.25, v / 1.25))
-                  }
-                  title="تصغير الصورة"
-                >
-                  −
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBoundaryZoom(1);
-                    setBoundaryPan({ x: 0, y: 0 });
-                    activePointersRef.current.clear();
-                    boundaryPinchRef.current = null;
-                    boundaryDragRef.current = null;
-                  }}
-                  title="إعادة ضبط العرض"
-                >
-                  إعادة ضبط
-                </button>
-
-              </div>
+        {boundaryPointMode === 'select-points' && (
+          <>
+            <div
+              style={{
+                padding: '5px 8px',
+                fontSize: 11,
+                color: '#666',
+              }}
+            >
+              النقاط المختارة: {boundarySelectedJunctions.length}
             </div>
 
+            <button
+              type="button"
+              disabled={!boundarySelectedJunctions.length}
+              onClick={e => {
+                if (!boundarySelectedJunctions.length) {
+                  studioNotify('اختر النقاط التي تريد الاحتفاظ بها أولاً.');
+                  return;
+                }
+
+                setBoundaryRetainedJunctions(
+                  [...boundarySelectedJunctions].sort((a, b) => a - b)
+                );
+
+                setBoundarySelectedJunctions([]);
+                setBoundaryPointMode(null);
+
+                studioNotify('تم اعتماد النقاط المرجعية المختارة.');
+                e.currentTarget.closest('details')?.removeAttribute('open');
+              }}
+              style={{
+                padding: 9,
+                border: 'none',
+                borderRadius: 6,
+                background: '#087f8c',
+                color: '#fff',
+                textAlign: 'right',
+                cursor: 'pointer',
+                opacity: boundarySelectedJunctions.length ? 1 : 0.5,
+              }}
+            >
+              اعتماد المختارة وحذف البقية
+            </button>
+
+            <button
+              type="button"
+              onClick={e => {
+                setBoundarySelectedJunctions([]);
+                e.currentTarget.closest('details')?.removeAttribute('open');
+              }}
+              style={{
+                padding: 9,
+                border: 'none',
+                borderRadius: 6,
+                background: '#fff',
+                color: '#333',
+                textAlign: 'right',
+                cursor: 'pointer',
+              }}
+            >
+              إلغاء التحديد
+            </button>
+          </>
+        )}
+
+        {boundaryRetainedJunctions !== null && (
+          <button
+            type="button"
+            onClick={e => {
+              setBoundaryRetainedJunctions(null);
+              setBoundarySelectedJunctions([]);
+              studioNotify('تم إظهار جميع النقاط المرشحة.');
+              e.currentTarget.closest('details')?.removeAttribute('open');
+            }}
+            style={{
+              padding: 9,
+              border: 'none',
+              borderRadius: 6,
+              background: '#fff',
+              color: '#087f8c',
+              textAlign: 'right',
+              cursor: 'pointer',
+            }}
+          >
+            إظهار جميع النقاط
+          </button>
+        )}
+      </div>
+    </details>
+
+    {/* مساحة محجوزة للأدوات المستقبلية */}
+    <div
+      style={{
+        flex: 1,
+        minWidth: 0,
+        border: '1px dashed rgba(128,128,128,.35)',
+        borderRadius: 7,
+      }}
+    />
+  </div>
+
+  {/* الصف الثالث: إعادة الضبط والإلغاء والتراجع والتكبير */}
+  <div
+    style={{
+      display: 'grid',
+      gridTemplateColumns: '1fr 1fr 1fr 1.5fr',
+      gap: 6,
+    }}
+  >
+    <button
+      type="button"
+      onClick={() => {
+        setBoundaryZoom(1);
+        setBoundaryPan({ x: 0, y: 0 });
+        activePointersRef.current.clear();
+        boundaryPinchRef.current = null;
+        boundaryDragRef.current = null;
+      }}
+      title="إعادة ضبط العرض"
+      style={{
+        padding: '8px 3px',
+        border: '1px solid #888',
+        borderRadius: 7,
+        background: '#fff',
+        fontSize: 11,
+        fontWeight: 700,
+        whiteSpace: 'nowrap',
+      }}
+    >
+      ↺ إعادة الضبط
+    </button>
+
+    <button
+      type="button"
+      onClick={cancelBoundaryDraft}
+      disabled={boundaryDraftPoints.length === 0}
+      style={{
+        padding: '8px 3px',
+        border: '1px solid #888',
+        borderRadius: 7,
+        background: '#fff',
+        fontSize: 11,
+        fontWeight: 700,
+        opacity: boundaryDraftPoints.length ? 1 : 0.5,
+        whiteSpace: 'nowrap',
+      }}
+    >
+      ✕ إلغاء الرسم
+    </button>
+
+    <button
+      type="button"
+      onClick={undoBoundaryPoint}
+      disabled={
+        boundaryDraftPoints.length === 0 &&
+        boundaryOpenPaths.length === 0 &&
+        boundaryPolygons.length === 0 &&
+        boundaryCalibrationPoints.length === 0
+      }
+      style={{
+        padding: '8px 3px',
+        border: '1px solid #888',
+        borderRadius: 7,
+        background: '#fff',
+        fontSize: 11,
+        fontWeight: 700,
+        whiteSpace: 'nowrap',
+      }}
+    >
+      ↶ تراجع
+    </button>
+
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 4,
+        minWidth: 0,
+      }}
+    >
+      <button
+        type="button"
+        onClick={() =>
+          setBoundaryZoom(v => Math.min(5, v * 1.25))
+        }
+        title="تكبير الصورة"
+        style={{
+          flex: 1,
+          minWidth: 0,
+          padding: '7px 2px',
+          border: '1px solid #888',
+          borderRadius: 7,
+          background: '#fff',
+          fontSize: 17,
+          fontWeight: 700,
+        }}
+      >
+        +
+      </button>
+
+      <span
+        style={{
+          minWidth: 38,
+          textAlign: 'center',
+          fontSize: 11,
+          direction: 'ltr',
+        }}
+      >
+        {Math.round(boundaryZoom * 100)}%
+      </span>
+
+      <button
+        type="button"
+        onClick={() =>
+          setBoundaryZoom(v => Math.max(0.25, v / 1.25))
+        }
+        title="تصغير الصورة"
+        style={{
+          flex: 1,
+          minWidth: 0,
+          padding: '7px 2px',
+          border: '1px solid #888',
+          borderRadius: 7,
+          background: '#fff',
+          fontSize: 17,
+          fontWeight: 700,
+        }}
+      >
+        −
+      </button>
+    </div>
+  </div>
+</div>
             
 {boundaryDrawingMode === 'calibrate' && (
   <div
@@ -2573,11 +2848,21 @@ style={{
 
             </div>
 
-            <footer style={{ padding: '10px 14px', borderTop: '1px solid rgba(128,128,128,.25)',
-              display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-              <small style={{ opacity: .7 }}>هذه هي مرحلة تأسيس النافذة؛ أدوات التحليل والرسم والمعايرة ستضاف في الخطوات التالية.</small>
-              <button type="button" onClick={() => setShowBoundaryWindow(false)}>إغلاق</button>
-            </footer>
+            <footer
+  style={{
+    padding: '6px 12px',
+    borderTop: '1px solid rgba(128,128,128,.25)',
+    display: 'flex',
+    justifyContent: 'flex-end',
+  }}
+>
+  <button
+    type="button"
+    onClick={() => setShowBoundaryWindow(false)}
+  >
+    إغلاق
+  </button>
+</footer>
           </section>
         </div>
       )}
