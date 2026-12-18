@@ -520,7 +520,7 @@ const saveBoundaryCalibration = () => {
     realDistance,
     pixelsPerMeter: pixelDistance / realDistance,
   });
-
+setBoundaryCalibrationPoints([]);
   studioNotify('تم ضبط مقياس الرسم بنجاح.');
 };
 
