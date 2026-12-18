@@ -105,6 +105,25 @@ const boundaryCalibrationDragRef = useRef<{
   originX: number;
   originY: number;
 } | null>(null);
+
+type BoundaryPointMode = 'select-points' | 'edit-points';
+
+const [boundaryPointMode, setBoundaryPointMode] =
+  useState<BoundaryPointMode | null>(null);
+
+const [boundaryRetainedJunctions, setBoundaryRetainedJunctions] =
+  useState<number[] | null>(null);
+
+const [boundarySelectedJunctions, setBoundarySelectedJunctions] =
+  useState<number[]>([]);
+
+const [boundaryEditedJunctions, setBoundaryEditedJunctions] =
+  useState<Record<number, Point>>({});
+
+const boundaryJunctionDragRef = useRef<{
+  pointerId: number;
+  index: number;
+} | null>(null);
   
 
 const boundaryImageStageRef = useRef<HTMLDivElement | null>(null);
@@ -166,6 +185,12 @@ setBoundaryCalibration(null);
 setBoundaryZoom(1);
 setBoundaryPan({ x: 0, y: 0 });
 setBoundaryDrawingMode('pan');
+
+setBoundaryPointMode(null);
+setBoundaryRetainedJunctions(null);
+setBoundarySelectedJunctions([]);
+setBoundaryEditedJunctions({});
+boundaryJunctionDragRef.current = null;
     };
 
     reader.readAsDataURL(file);
@@ -189,6 +214,12 @@ const clearBoundaryImage = () => {
   setBoundaryCalibrationPoints([]);
   setBoundaryCalibrationDistance('');
   setBoundaryCalibration(null);
+
+  setBoundaryPointMode(null);
+  setBoundaryRetainedJunctions(null);
+  setBoundarySelectedJunctions([]);
+  setBoundaryEditedJunctions({});
+  boundaryJunctionDragRef.current = null;
 
   activePointersRef.current.clear();
 
@@ -313,6 +344,43 @@ const boundaryImageToClient = (
   };
 };
 
+const findNearestBoundaryJunction = (
+  clientX: number,
+  clientY: number
+): number | null => {
+  if (!boundaryExtraction) return null;
+
+  let nearestIndex: number | null = null;
+  let nearestDistance = Infinity;
+
+  boundaryExtraction.junctions.forEach((originalPoint, index) => {
+    if (
+      boundaryRetainedJunctions !== null &&
+      !boundaryRetainedJunctions.includes(index)
+    ) {
+      return;
+    }
+
+    const point =
+      boundaryEditedJunctions[index] ?? originalPoint;
+
+    const screenPoint = boundaryImageToClient(point);
+    if (!screenPoint) return;
+
+    const distance = Math.hypot(
+      clientX - screenPoint.x,
+      clientY - screenPoint.y
+    );
+
+    if (distance < nearestDistance) {
+      nearestDistance = distance;
+      nearestIndex = index;
+    }
+  });
+
+  return nearestDistance <= 24 ? nearestIndex : null;
+};
+
 const handleBoundaryDrawingClick = (
   clientX: number,
   clientY: number
@@ -365,10 +433,19 @@ const handleBoundaryDrawingClick = (
   let nearestPoint: Point | null = null;
   let nearestDistance = Infinity;
 
-  for (const junction of boundaryExtraction.junctions) {
-    const screenPoint = boundaryImageToClient(junction);
+  boundaryExtraction.junctions.forEach((originalPoint, index) => {
+    if (
+      boundaryRetainedJunctions !== null &&
+      !boundaryRetainedJunctions.includes(index)
+    ) {
+      return;
+    }
 
-    if (!screenPoint) continue;
+    const junction =
+      boundaryEditedJunctions[index] ?? originalPoint;
+
+    const screenPoint = boundaryImageToClient(junction);
+    if (!screenPoint) return;
 
     const distance = Math.hypot(
       clientX - screenPoint.x,
@@ -379,7 +456,7 @@ const handleBoundaryDrawingClick = (
       nearestDistance = distance;
       nearestPoint = junction;
     }
-  }
+  });
 
   if (!nearestPoint || nearestDistance > 20) {
     studioNotify('اقترب أكثر من إحدى النقاط المرشحة.');
@@ -523,8 +600,7 @@ const saveBoundaryCalibration = () => {
 setBoundaryCalibrationPoints([]);
   studioNotify('تم ضبط مقياس الرسم بنجاح.');
 };
-
-  const canvasRef = useRef<HTMLDivElement>(null);
+    const canvasRef = useRef<HTMLDivElement>(null);
   const headerActionsRef = useRef<HTMLElement>(null);
   const [headerScrollEdges, setHeaderScrollEdges] = useState({
     left: false,
@@ -1164,8 +1240,7 @@ const pdf = async () => {
       onResetColors={state.resetColorTheme}
     />
   );
-
-const sidebar = isSidebarOpen && (
+  const sidebar = isSidebarOpen && (
   <div
     className="studio-project-modal-backdrop"
     onClick={() => setIsSidebarOpen(false)}
@@ -1458,7 +1533,10 @@ const sidebar = isSidebarOpen && (
 </button>
                 <button
     type="button"
-    onClick={() => setBoundaryDrawingMode('pan')}
+    onClick={() => {
+      setBoundaryPointMode(null);
+      setBoundaryDrawingMode('pan');
+    }}
     style={{
       padding: '9px 13px',
       borderRadius: 8,
@@ -1475,7 +1553,10 @@ const sidebar = isSidebarOpen && (
 
   <button
     type="button"
-    onClick={() => setBoundaryDrawingMode('polygon')}
+    onClick={() => {
+      setBoundaryPointMode(null);
+      setBoundaryDrawingMode('polygon');
+    }}
     disabled={!boundaryExtraction}
     style={{
       padding: '9px 13px',
@@ -1494,7 +1575,10 @@ const sidebar = isSidebarOpen && (
 
   <button
     type="button"
-    onClick={() => setBoundaryDrawingMode('open-path')}
+    onClick={() => {
+      setBoundaryPointMode(null);
+      setBoundaryDrawingMode('open-path');
+    }}
     disabled={!boundaryExtraction}
     style={{
       padding: '9px 13px',
@@ -1515,6 +1599,7 @@ const sidebar = isSidebarOpen && (
   type="button"
   onClick={() => {
     // تغيير وضع العمل فقط، مع الاحتفاظ بنقاط المعايرة.
+    setBoundaryPointMode(null);
     setBoundaryDrawingMode('calibrate');
   }}
   disabled={!boundaryExtraction}
@@ -1532,6 +1617,85 @@ const sidebar = isSidebarOpen && (
 >
   📏 معايرة المقياس
 </button>
+
+<button
+  type="button"
+  onClick={() => {
+    setBoundaryDrawingMode('pan');
+    setBoundaryPointMode(
+      boundaryPointMode === 'select-points'
+        ? null
+        : 'select-points'
+    );
+    setBoundarySelectedJunctions([]);
+  }}
+  disabled={!boundaryExtraction}
+>
+  ✓ اختيار النقاط المرجعية
+</button>
+
+<button
+  type="button"
+  onClick={() => {
+    setBoundaryDrawingMode('pan');
+    setBoundaryPointMode(
+      boundaryPointMode === 'edit-points'
+        ? null
+        : 'edit-points'
+    );
+    setBoundarySelectedJunctions([]);
+  }}
+  disabled={!boundaryExtraction}
+>
+  ✥ تعديل مواقع النقاط
+</button>
+
+{boundaryPointMode === 'select-points' && (
+  <>
+    <button
+      type="button"
+      onClick={() => {
+        if (!boundarySelectedJunctions.length) {
+          studioNotify('اختر النقاط التي تريد الاحتفاظ بها أولاً.');
+          return;
+        }
+
+        setBoundaryRetainedJunctions(
+          [...boundarySelectedJunctions].sort((a, b) => a - b)
+        );
+
+        setBoundarySelectedJunctions([]);
+        setBoundaryPointMode(null);
+
+        studioNotify('تم اعتماد النقاط المرجعية المختارة.');
+      }}
+      disabled={!boundarySelectedJunctions.length}
+    >
+      اعتماد المختارة وحذف البقية
+    </button>
+
+    <button
+      type="button"
+      onClick={() => setBoundarySelectedJunctions([])}
+    >
+      إلغاء التحديد
+    </button>
+  </>
+)}
+
+{boundaryRetainedJunctions !== null && (
+  <button
+    type="button"
+    onClick={() => {
+      setBoundaryRetainedJunctions(null);
+      setBoundarySelectedJunctions([]);
+      studioNotify('تم إظهار جميع النقاط المرشحة.');
+    }}
+  >
+    إظهار جميع النقاط
+  </button>
+)}
+
   {boundaryDrawingMode === 'open-path' && (
     <button
       type="button"
@@ -1781,10 +1945,46 @@ const sidebar = isSidebarOpen && (
     )}
   </div>
 )}
-
-                                   <div
+                                               <div
               onPointerDown={e => {
   if (!boundaryImageUrl) return;
+
+  // وضع اختيار النقاط المرجعية أو تعديل مواقعها.
+  if (boundaryPointMode !== null) {
+    if (activePointersRef.current.size > 0) return;
+
+    const index = findNearestBoundaryJunction(
+      e.clientX,
+      e.clientY
+    );
+
+    if (index === null) {
+      studioNotify('اقترب من إحدى النقاط المرشحة.');
+      return;
+    }
+
+    e.currentTarget.setPointerCapture(e.pointerId);
+
+    if (boundaryPointMode === 'select-points') {
+      setBoundarySelectedJunctions(previous =>
+        previous.includes(index)
+          ? previous.filter(item => item !== index)
+          : [...previous, index]
+      );
+    } else {
+      boundaryJunctionDragRef.current = {
+        pointerId: e.pointerId,
+        index,
+      };
+
+      activePointersRef.current.set(e.pointerId, {
+        x: e.clientX,
+        y: e.clientY,
+      });
+    }
+
+    return;
+  }
 
   // أوضاع الرسم والمعايرة تسمح بإصبع واحد فقط.
   if (boundaryDrawingMode !== 'pan') {
@@ -1846,20 +2046,44 @@ const sidebar = isSidebarOpen && (
 
     if (!rect) return;
 
+    const centerClient = {
+      x: rect.left + rect.width / 2 - boundaryPan.x,
+      y: rect.top + rect.height / 2 - boundaryPan.y,
+    };
+
     boundaryPinchRef.current = {
       startDistance: distance,
       startZoom: boundaryZoom,
       startPan: { ...boundaryPan },
       startMidpoint: midpoint,
-      centerClient: {
-        x: rect.left + rect.width / 2,
-        y: rect.top + rect.height / 2,
-      },
+      centerClient,
     };
   }
 }}
 
               onPointerMove={e => {
+  // تحريك النقطة المحددة إلى الموقع الجديد.
+  const junctionDrag = boundaryJunctionDragRef.current;
+
+  if (
+    junctionDrag &&
+    junctionDrag.pointerId === e.pointerId
+  ) {
+    const newPoint = boundaryClientToImage(
+      e.clientX,
+      e.clientY
+    );
+
+    if (newPoint) {
+      setBoundaryEditedJunctions(previous => ({
+        ...previous,
+        [junctionDrag.index]: newPoint,
+      }));
+    }
+
+    return;
+  }
+
   const active = activePointersRef.current;
 
   if (!active.has(e.pointerId)) return;
@@ -1946,6 +2170,14 @@ const sidebar = isSidebarOpen && (
 }}
 
               onPointerUp={e => {
+  if (
+    boundaryJunctionDragRef.current?.pointerId === e.pointerId
+  ) {
+    boundaryJunctionDragRef.current = null;
+    activePointersRef.current.delete(e.pointerId);
+    return;
+  }
+
   activePointersRef.current.delete(e.pointerId);
 
   boundaryPinchRef.current = null;
@@ -1969,6 +2201,14 @@ const sidebar = isSidebarOpen && (
 }}
 
               onPointerCancel={e => {
+  if (
+    boundaryJunctionDragRef.current?.pointerId === e.pointerId
+  ) {
+    boundaryJunctionDragRef.current = null;
+    activePointersRef.current.delete(e.pointerId);
+    return;
+  }
+
   activePointersRef.current.delete(e.pointerId);
 
   boundaryPinchRef.current = null;
@@ -2071,29 +2311,41 @@ style={{
           />
         ))}
 
-        {boundaryExtraction.junctions.map((point, index) => (
-          <circle
-            key={`junction-${index}`}
-            cx={point.x}
-            cy={point.y}
-            r={Math.max(
-              4,
-              boundaryExtraction.sourceWidth / 350
-            )}
-            fill={
-              point.kind === 'intersection'
-                ? '#ff3030'
-                : point.kind === 'endpoint'
-                  ? '#ffb300'
-                  : '#2196f3'
-            }
-            stroke="#ffffff"
-            strokeWidth={Math.max(
-              1.5,
-              boundaryExtraction.sourceWidth / 1500
-            )}
-          />
-        ))}
+        {boundaryExtraction.junctions.map((originalPoint, index) => {
+          if (
+            boundaryRetainedJunctions !== null &&
+            !boundaryRetainedJunctions.includes(index)
+          ) {
+            return null;
+          }
+
+          const point =
+            boundaryEditedJunctions[index] ?? originalPoint;
+
+          const isSelected =
+            boundarySelectedJunctions.includes(index);
+
+          const isEdited =
+            boundaryEditedJunctions[index] !== undefined;
+
+          return (
+            <circle
+              key={`junction-${index}`}
+              cx={point.x}
+              cy={point.y}
+              r={Math.max(4, boundaryExtraction.sourceWidth / 350)}
+              fill={
+                isSelected ? '#00c853'
+                : isEdited ? '#9c27b0'
+                : point.kind === 'intersection' ? '#ff3030'
+                : point.kind === 'endpoint' ? '#ffb300'
+                : '#2196f3'
+              }
+              stroke="#ffffff"
+              strokeWidth={Math.max(1.5, boundaryExtraction.sourceWidth / 1500)}
+            />
+          );
+        })}
                 {/* المضلعات المكتملة */}
         {boundaryPolygons.map((polygon, index) => (
           <polygon
@@ -2329,7 +2581,7 @@ style={{
           </section>
         </div>
       )}
-            {showStudioSettings&&<div className="studio-settings-overlay" onClick={()=>setShowStudioSettings(false)}>
+                  {showStudioSettings&&<div className="studio-settings-overlay" onClick={()=>setShowStudioSettings(false)}>
         <div className="studio-settings-panel" dir="rtl" role="dialog" aria-label="إعدادات التطبيق" onClick={e=>e.stopPropagation()}>
           <div className="studio-settings-heading"><strong><StudioIcon name="settings" size={20}/> إعدادات التطبيق</strong><button type="button" onClick={()=>setShowStudioSettings(false)} aria-label="إغلاق">×</button></div>
           <div className="studio-settings-row"><div><strong>الوضع الليلي</strong><small>تغيير مظهر الواجهة وشاشة الرسم</small></div><button type="button" className={'studio-settings-switch'+(studioDark?' is-on':'')} role="switch" aria-checked={studioDark} onClick={changeStudioAppearance}><span/></button></div>
@@ -2712,3 +2964,4 @@ const btnStyles = {
     fontSize: 14,
   },
 };
+            
