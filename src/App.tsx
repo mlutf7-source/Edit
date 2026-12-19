@@ -610,9 +610,28 @@ const undoBoundaryPoint = () => {
   studioNotify('لا توجد نقطة أو عنصر للتراجع عنه.');
 };
 
+
 const cancelBoundaryDraft = () => {
+  const confirmed = window.confirm(
+    'هل تريد حذف جميع المضلعات والمسارات التي قمت برسمها؟'
+  );
+
+  if (!confirmed) {
+    return;
+  }
+
+  // حذف جميع المضلعات المحفوظة
+  setBoundaryPolygons([]);
+
+  // حذف جميع المسارات المفتوحة المحفوظة
+  setBoundaryOpenPaths([]);
+
+  // حذف الرسم الجاري
   setBoundaryDraftPoints([]);
+
+  studioNotify('تم حذف جميع المضلعات والمسارات المرسومة.');
 };
+
 
 const saveBoundaryCalibration = () => {
   if (boundaryCalibrationPoints.length !== 2) {
