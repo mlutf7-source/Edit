@@ -2033,6 +2033,7 @@ e.currentTarget.closest('details')?.removeAttribute('open');
       </button>
     </div>
   </div>
+      </details>
 </div>
             
 {boundaryDrawingMode === 'calibrate' && (
