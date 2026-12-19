@@ -1855,7 +1855,7 @@ const pdf = async () => {
           ✓ اختيار النقاط المرجعية
         </button>
 
-        <button
+            <button
           type="button"
           disabled={!boundaryExtraction}
           onClick={e => {
@@ -1866,8 +1866,8 @@ const pdf = async () => {
                 : 'edit-points'
             );
             setBoundarySelectedJunctions([]);
-setBoundarySelectionHistory([]);
-e.currentTarget.closest('details')?.removeAttribute('open');
+            setBoundarySelectionHistory([]);
+            e.currentTarget.closest('details')?.removeAttribute('open');
           }}
           style={{
             padding: 9,
@@ -1882,9 +1882,8 @@ e.currentTarget.closest('details')?.removeAttribute('open');
         >
           ✥ تعديل مواقع النقاط
         </button>
-
-
-      
+      </div>
+    </details>
 
     {/* مساحة محجوزة للأدوات المستقبلية */}
     <div
@@ -1950,14 +1949,14 @@ e.currentTarget.closest('details')?.removeAttribute('open');
       type="button"
       onClick={undoBoundaryPoint}
       disabled={
-  boundaryPointMode === 'select-points'
-    ? boundarySelectionHistory.length === 0
-    : (
-        boundaryDraftPoints.length === 0 &&
-        boundaryOpenPaths.length === 0 &&
-        boundaryPolygons.length === 0 &&
-        boundaryCalibrationPoints.length === 0
-      )
+        boundaryPointMode === 'select-points'
+          ? boundarySelectionHistory.length === 0
+          : (
+              boundaryDraftPoints.length === 0 &&
+              boundaryOpenPaths.length === 0 &&
+              boundaryPolygons.length === 0 &&
+              boundaryCalibrationPoints.length === 0
+            )
       }
       style={{
         padding: '8px 3px',
@@ -2033,8 +2032,8 @@ e.currentTarget.closest('details')?.removeAttribute('open');
       </button>
     </div>
   </div>
-      </details>
-</div>
+</div>    
+
             
 {boundaryDrawingMode === 'calibrate' && (
   <div
