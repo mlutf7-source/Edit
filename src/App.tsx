@@ -117,6 +117,25 @@ const [boundaryRetainedJunctions, setBoundaryRetainedJunctions] =
 const [boundarySelectedJunctions, setBoundarySelectedJunctions] =
   useState<number[]>([]);
 
+// سجل التغييرات في اختيار النقاط لاستخدامه عند التراجع.
+const [boundarySelectionHistory, setBoundarySelectionHistory] =
+  useState<number[][]>([]);
+
+// حالات نافذة إدارة النقاط المرجعية العائمة.
+const [boundaryPointManagerCollapsed, setBoundaryPointManagerCollapsed] =
+  useState(false);
+
+const [boundaryPointManagerPosition, setBoundaryPointManagerPosition] =
+  useState({ x: 12, y: 12 });
+
+const boundaryPointManagerDragRef = useRef<{
+  pointerId: number;
+  startX: number;
+  startY: number;
+  originX: number;
+  originY: number;
+} | null>(null);
+
 const [boundaryEditedJunctions, setBoundaryEditedJunctions] =
   useState<Record<number, Point>>({});
 
@@ -189,8 +208,11 @@ setBoundaryDrawingMode('pan');
 setBoundaryPointMode(null);
 setBoundaryRetainedJunctions(null);
 setBoundarySelectedJunctions([]);
+setBoundarySelectionHistory([]);
+setBoundaryPointManagerCollapsed(false);
 setBoundaryEditedJunctions({});
 boundaryJunctionDragRef.current = null;
+boundaryPointManagerDragRef.current = null;
     };
 
     reader.readAsDataURL(file);
@@ -216,10 +238,13 @@ const clearBoundaryImage = () => {
   setBoundaryCalibration(null);
 
   setBoundaryPointMode(null);
-  setBoundaryRetainedJunctions(null);
-  setBoundarySelectedJunctions([]);
-  setBoundaryEditedJunctions({});
-  boundaryJunctionDragRef.current = null;
+setBoundaryRetainedJunctions(null);
+setBoundarySelectedJunctions([]);
+setBoundarySelectionHistory([]);
+setBoundaryPointManagerCollapsed(false);
+setBoundaryEditedJunctions({});
+boundaryJunctionDragRef.current = null;
+boundaryPointManagerDragRef.current = null;
 
   activePointersRef.current.clear();
 
@@ -526,6 +551,28 @@ const handleBoundaryDrawingClick = (
 };
 
 const undoBoundaryPoint = () => {
+
+  // التراجع عن آخر تغيير في اختيار النقاط المرجعية.
+  if (boundaryPointMode === 'select-points') {
+    if (boundarySelectionHistory.length > 0) {
+      const previousSelection =
+        boundarySelectionHistory[
+          boundarySelectionHistory.length - 1
+        ];
+
+      setBoundarySelectedJunctions(previousSelection);
+
+      setBoundarySelectionHistory(previous =>
+        previous.slice(0, -1)
+      );
+
+      return;
+    }
+
+    studioNotify('لا توجد تغييرات في تحديد النقاط للتراجع عنها.');
+    return;
+  }
+
   // التراجع عن آخر نقطة في الرسم الجاري.
   if (boundaryDraftPoints.length > 0) {
     setBoundaryDraftPoints(previous => previous.slice(0, -1));
@@ -1791,7 +1838,7 @@ const pdf = async () => {
                 ? null
                 : 'select-points'
             );
-            setBoundarySelectedJunctions([]);
+            
             e.currentTarget.closest('details')?.removeAttribute('open');
           }}
           style={{
@@ -1819,7 +1866,8 @@ const pdf = async () => {
                 : 'edit-points'
             );
             setBoundarySelectedJunctions([]);
-            e.currentTarget.closest('details')?.removeAttribute('open');
+setBoundarySelectionHistory([]);
+e.currentTarget.closest('details')?.removeAttribute('open');
           }}
           style={{
             padding: 9,
@@ -1835,96 +1883,8 @@ const pdf = async () => {
           ✥ تعديل مواقع النقاط
         </button>
 
-        {boundaryPointMode === 'select-points' && (
-          <>
-            <div
-              style={{
-                padding: '5px 8px',
-                fontSize: 11,
-                color: '#666',
-              }}
-            >
-              النقاط المختارة: {boundarySelectedJunctions.length}
-            </div>
 
-            <button
-              type="button"
-              disabled={!boundarySelectedJunctions.length}
-              onClick={e => {
-                if (!boundarySelectedJunctions.length) {
-                  studioNotify('اختر النقاط التي تريد الاحتفاظ بها أولاً.');
-                  return;
-                }
-
-                setBoundaryRetainedJunctions(
-                  [...boundarySelectedJunctions].sort((a, b) => a - b)
-                );
-
-                setBoundarySelectedJunctions([]);
-                setBoundaryPointMode(null);
-
-                studioNotify('تم اعتماد النقاط المرجعية المختارة.');
-                e.currentTarget.closest('details')?.removeAttribute('open');
-              }}
-              style={{
-                padding: 9,
-                border: 'none',
-                borderRadius: 6,
-                background: '#087f8c',
-                color: '#fff',
-                textAlign: 'right',
-                cursor: 'pointer',
-                opacity: boundarySelectedJunctions.length ? 1 : 0.5,
-              }}
-            >
-              اعتماد المختارة وحذف البقية
-            </button>
-
-            <button
-              type="button"
-              onClick={e => {
-                setBoundarySelectedJunctions([]);
-                e.currentTarget.closest('details')?.removeAttribute('open');
-              }}
-              style={{
-                padding: 9,
-                border: 'none',
-                borderRadius: 6,
-                background: '#fff',
-                color: '#333',
-                textAlign: 'right',
-                cursor: 'pointer',
-              }}
-            >
-              إلغاء التحديد
-            </button>
-          </>
-        )}
-
-        {boundaryRetainedJunctions !== null && (
-          <button
-            type="button"
-            onClick={e => {
-              setBoundaryRetainedJunctions(null);
-              setBoundarySelectedJunctions([]);
-              studioNotify('تم إظهار جميع النقاط المرشحة.');
-              e.currentTarget.closest('details')?.removeAttribute('open');
-            }}
-            style={{
-              padding: 9,
-              border: 'none',
-              borderRadius: 6,
-              background: '#fff',
-              color: '#087f8c',
-              textAlign: 'right',
-              cursor: 'pointer',
-            }}
-          >
-            إظهار جميع النقاط
-          </button>
-        )}
-      </div>
-    </details>
+      
 
     {/* مساحة محجوزة للأدوات المستقبلية */}
     <div
@@ -1990,10 +1950,14 @@ const pdf = async () => {
       type="button"
       onClick={undoBoundaryPoint}
       disabled={
+  boundaryPointMode === 'select-points'
+    ? boundarySelectionHistory.length === 0
+    : (
         boundaryDraftPoints.length === 0 &&
         boundaryOpenPaths.length === 0 &&
         boundaryPolygons.length === 0 &&
         boundaryCalibrationPoints.length === 0
+      )
       }
       style={{
         padding: '8px 3px',
@@ -2241,12 +2205,21 @@ const pdf = async () => {
     e.currentTarget.setPointerCapture(e.pointerId);
 
     if (boundaryPointMode === 'select-points') {
-      setBoundarySelectedJunctions(previous =>
-        previous.includes(index)
-          ? previous.filter(item => item !== index)
-          : [...previous, index]
-      );
-    } else {
+
+  // حفظ حالة الاختيار السابقة قبل تغييرها.
+  setBoundarySelectionHistory(previous => [
+    ...previous,
+    [...boundarySelectedJunctions],
+  ]);
+
+  // إضافة النقطة أو إلغاء اختيارها.
+  setBoundarySelectedJunctions(previous =>
+    previous.includes(index)
+      ? previous.filter(item => item !== index)
+      : [...previous, index]
+  );
+
+} else {
       boundaryJunctionDragRef.current = {
         pointerId: e.pointerId,
         index,
@@ -2845,7 +2818,277 @@ style={{
                 </div>
 
               )}
+{/* نافذة إدارة النقاط المرجعية العائمة */}
+{boundaryPointMode === 'select-points' && boundaryExtraction && (
+  <div
+    onPointerDown={e => {
+      e.stopPropagation();
+    }}
+    onPointerMove={e => {
+      e.stopPropagation();
 
+      const drag = boundaryPointManagerDragRef.current;
+
+      if (!drag || drag.pointerId !== e.pointerId) return;
+
+      const parent = e.currentTarget.parentElement;
+      if (!parent) return;
+
+      const parentRect = parent.getBoundingClientRect();
+      const panelRect = e.currentTarget.getBoundingClientRect();
+
+      const maxX = Math.max(
+        0,
+        parentRect.width - panelRect.width - 8
+      );
+
+      const maxY = Math.max(
+        0,
+        parentRect.height - panelRect.height - 8
+      );
+
+      const nextX = Math.max(
+        0,
+        Math.min(
+          maxX,
+          drag.originX + e.clientX - drag.startX
+        )
+      );
+
+      const nextY = Math.max(
+        0,
+        Math.min(
+          maxY,
+          drag.originY + e.clientY - drag.startY
+        )
+      );
+
+      setBoundaryPointManagerPosition({
+        x: nextX,
+        y: nextY,
+      });
+    }}
+    onPointerUp={e => {
+      e.stopPropagation();
+
+      if (
+        boundaryPointManagerDragRef.current?.pointerId ===
+        e.pointerId
+      ) {
+        boundaryPointManagerDragRef.current = null;
+      }
+    }}
+    onPointerCancel={e => {
+      e.stopPropagation();
+      boundaryPointManagerDragRef.current = null;
+    }}
+    style={{
+      position: 'absolute',
+      left: boundaryPointManagerPosition.x,
+      top: boundaryPointManagerPosition.y,
+      zIndex: 40,
+      width: 250,
+      maxWidth: 'calc(100% - 24px)',
+      boxSizing: 'border-box',
+      direction: 'rtl',
+      background: '#ffffff',
+      color: '#222222',
+      border: '1px solid #087f8c',
+      borderRadius: 9,
+      boxShadow: '0 4px 18px rgba(0,0,0,.25)',
+      overflow: 'hidden',
+      touchAction: 'none',
+    }}
+  >
+
+    {/* رأس النافذة: منطقة السحب */}
+    <div
+      onPointerDown={e => {
+        e.stopPropagation();
+
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+
+        e.preventDefault();
+
+        boundaryPointManagerDragRef.current = {
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          originX: boundaryPointManagerPosition.x,
+          originY: boundaryPointManagerPosition.y,
+        };
+
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 8,
+        padding: '9px 10px',
+        background: '#087f8c',
+        color: '#ffffff',
+        cursor: 'grab',
+        userSelect: 'none',
+        touchAction: 'none',
+      }}
+    >
+      <strong style={{ fontSize: 12 }}>
+        إدارة النقاط المرجعية
+      </strong>
+
+      <span style={{ fontSize: 11, whiteSpace: 'nowrap' }}>
+        {boundarySelectedJunctions.length} محددة
+      </span>
+
+      <button
+        type="button"
+        onPointerDown={e => e.stopPropagation()}
+        onClick={e => {
+          e.stopPropagation();
+
+          setBoundaryPointManagerCollapsed(previous => !previous);
+        }}
+        title={
+          boundaryPointManagerCollapsed
+            ? 'توسيع النافذة'
+            : 'طي النافذة'
+        }
+        style={{
+          width: 25,
+          height: 25,
+          padding: 0,
+          border: '1px solid rgba(255,255,255,.6)',
+          borderRadius: 5,
+          background: 'rgba(255,255,255,.15)',
+          color: '#ffffff',
+          fontSize: 17,
+          fontWeight: 700,
+          cursor: 'pointer',
+        }}
+      >
+        {boundaryPointManagerCollapsed ? '+' : '−'}
+      </button>
+    </div>
+
+    {/* محتويات النافذة */}
+    {!boundaryPointManagerCollapsed && (
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 7,
+          padding: 9,
+        }}
+      >
+
+        <div
+          style={{
+            padding: '7px 8px',
+            borderRadius: 6,
+            background: '#eef6f7',
+            color: '#333333',
+            fontSize: 12,
+            textAlign: 'center',
+          }}
+        >
+          عدد النقاط المختارة:
+          {' '}
+          <strong>
+            {boundarySelectedJunctions.length}
+          </strong>
+        </div>
+
+        {/* الإبقاء على المحددة وحذف البقية */}
+        <button
+          type="button"
+          disabled={boundarySelectedJunctions.length === 0}
+          onClick={() => {
+            if (!boundarySelectedJunctions.length) {
+              studioNotify('اختر النقاط التي تريد الاحتفاظ بها أولاً.');
+              return;
+            }
+
+            setBoundaryRetainedJunctions(
+              [...boundarySelectedJunctions].sort(
+                (a, b) => a - b
+              )
+            );
+
+            setBoundarySelectedJunctions([]);
+            setBoundarySelectionHistory([]);
+            setBoundaryPointMode(null);
+
+            studioNotify(
+              'تم الاحتفاظ بالنقاط المحددة وإخفاء بقية النقاط.'
+            );
+          }}
+          style={{
+            padding: '9px 7px',
+            border: 'none',
+            borderRadius: 6,
+            background: '#087f8c',
+            color: '#ffffff',
+            fontSize: 12,
+            fontWeight: 700,
+            cursor: 'pointer',
+            opacity: boundarySelectedJunctions.length ? 1 : 0.5,
+          }}
+        >
+          ✓ الإبقاء على المحددة وحذف البقية
+        </button>
+
+        {/* إلغاء التحديد */}
+        <button
+          type="button"
+          onClick={() => {
+            setBoundarySelectedJunctions([]);
+            setBoundarySelectionHistory([]);
+          }}
+          style={{
+            padding: '9px 7px',
+            border: '1px solid #bbbbbb',
+            borderRadius: 6,
+            background: '#ffffff',
+            color: '#333333',
+            fontSize: 12,
+            cursor: 'pointer',
+          }}
+        >
+          إلغاء التحديد
+        </button>
+
+        {/* إظهار جميع النقاط */}
+        {boundaryRetainedJunctions !== null && (
+          <button
+            type="button"
+            onClick={() => {
+              setBoundaryRetainedJunctions(null);
+              setBoundarySelectedJunctions([]);
+              setBoundarySelectionHistory([]);
+
+              studioNotify('تم إظهار جميع النقاط المرشحة.');
+            }}
+            style={{
+              padding: '9px 7px',
+              border: '1px solid #087f8c',
+              borderRadius: 6,
+              background: '#ffffff',
+              color: '#087f8c',
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            إظهار جميع النقاط
+          </button>
+        )}
+
+      </div>
+    )}
+
+  </div>
+)}
             </div>
 
 
