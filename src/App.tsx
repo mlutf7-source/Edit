@@ -176,6 +176,21 @@ const boundaryExportPanelDragRef = useRef<{
   originY: number;
 } | null>(null);
   
+// === نافذة إنهاء رسم المسار المفتوح العائمة ===
+const [boundaryFinishPathCollapsed, setBoundaryFinishPathCollapsed] =
+  useState(false);
+
+const [boundaryFinishPathPosition, setBoundaryFinishPathPosition] =
+  useState({ x: 12, y: 12 });
+
+const boundaryFinishPathDragRef = useRef<{
+  pointerId: number;
+  startX: number;
+  startY: number;
+  originX: number;
+  originY: number;
+} | null>(null);
+  
 
 const boundaryImageStageRef = useRef<HTMLDivElement | null>(null);
   const boundaryDragRef = useRef<{
@@ -251,6 +266,8 @@ setBoundarySelectedAdjacentPolygons([]);
 setBoundarySelectedAdjacentPaths([]);
 setBoundaryExportPanelCollapsed(false);
 boundaryExportPanelDragRef.current = null;
+      setBoundaryFinishPathCollapsed(false);
+boundaryFinishPathDragRef.current = null;
     };
 
     reader.readAsDataURL(file);
@@ -289,6 +306,8 @@ setBoundarySelectedAdjacentPolygons([]);
 setBoundarySelectedAdjacentPaths([]);
 setBoundaryExportPanelCollapsed(false);
 boundaryExportPanelDragRef.current = null;
+  setBoundaryFinishPathCollapsed(false);
+boundaryFinishPathDragRef.current = null;
 
   activePointersRef.current.clear();
 
@@ -1997,9 +2016,11 @@ const pdf = async () => {
       type="button"
       disabled={!boundaryExtraction}
       onClick={() => {
-        setBoundaryPointMode(null);
-        setBoundaryDrawingMode('open-path');
-      }}
+  setBoundaryPointMode(null);
+  setBoundaryDrawingMode('open-path');
+  setBoundaryFinishPathCollapsed(false);
+  setBoundaryFinishPathPosition({ x: 12, y: 12 });
+}}
       style={{
         minWidth: 0,
         minHeight: 38,
@@ -2293,33 +2314,39 @@ maxWidth: 'none',
   >
     {/* تحريك */}
     <button
-      type="button"
-      onClick={() => {
-        setBoundaryPointMode(null);
-        setBoundaryDrawingMode('pan');
-      }}
-      style={{
-        minWidth: 0,
-        minHeight: 38,
-        padding: '7px 2px',
-        border: '1px solid #087f8c',
-        borderRadius: 7,
-        background:
-          boundaryDrawingMode === 'pan' && boundaryPointMode === null
-            ? '#087f8c'
-            : '#fff',
-        color:
-          boundaryDrawingMode === 'pan' && boundaryPointMode === null
-            ? '#fff'
-            : '#087f8c',
-        fontSize: 11,
-        fontWeight: 700,
-        cursor: 'pointer',
-        whiteSpace: 'nowrap',
-      }}
-    >
-      ✋ تحريك
-    </button>
+    <button
+  type="button"
+  onClick={() => {
+    setBoundaryPointMode(null);
+    setBoundaryDrawingMode('pan');
+    setBoundaryExportMode(null);
+  }}
+  style={{
+    minWidth: 0,
+    minHeight: 38,
+    padding: '7px 2px',
+    border: '1px solid #087f8c',
+    borderRadius: 7,
+    background:
+      boundaryDrawingMode === 'pan' &&
+      boundaryPointMode === null &&
+      boundaryExportMode === null
+        ? '#087f8c'
+        : '#fff',
+    color:
+      boundaryDrawingMode === 'pan' &&
+      boundaryPointMode === null &&
+      boundaryExportMode === null
+        ? '#fff'
+        : '#087f8c',
+    fontSize: 11,
+    fontWeight: 700,
+    cursor: 'pointer',
+    whiteSpace: 'nowrap',
+  }}
+>
+  ✋ تحريك
+</button>
 
     {/* تكبير */}
     <button
@@ -3763,6 +3790,185 @@ style={{
           }}
         >
           إغلاق
+        </button>
+      </div>
+    )}
+  </div>
+)}
+      
+{/* نافذة إنهاء رسم المسار المفتوح العائمة */}
+{boundaryDrawingMode === 'open-path' && (
+  <div
+    onPointerDown={e => e.stopPropagation()}
+    onPointerMove={e => {
+      e.stopPropagation();
+      const drag = boundaryFinishPathDragRef.current;
+      if (!drag || drag.pointerId !== e.pointerId) return;
+      const parent = e.currentTarget.parentElement;
+      if (!parent) return;
+      const parentRect = parent.getBoundingClientRect();
+      const panelRect = e.currentTarget.getBoundingClientRect();
+      const maxX = Math.max(0, parentRect.width - panelRect.width - 8);
+      const maxY = Math.max(0, parentRect.height - panelRect.height - 8);
+      const nextX = Math.max(0, Math.min(maxX, drag.originX + e.clientX - drag.startX));
+      const nextY = Math.max(0, Math.min(maxY, drag.originY + e.clientY - drag.startY));
+      setBoundaryFinishPathPosition({ x: nextX, y: nextY });
+    }}
+    onPointerUp={e => {
+      e.stopPropagation();
+      if (boundaryFinishPathDragRef.current?.pointerId === e.pointerId) {
+        boundaryFinishPathDragRef.current = null;
+      }
+    }}
+    onPointerCancel={e => {
+      e.stopPropagation();
+      boundaryFinishPathDragRef.current = null;
+    }}
+    style={{
+      position: 'absolute',
+      left: boundaryFinishPathPosition.x,
+      top: boundaryFinishPathPosition.y,
+      zIndex: 45,
+      width: 250,
+      maxWidth: 'calc(100% - 24px)',
+      boxSizing: 'border-box',
+      direction: 'rtl',
+      background: '#ffffff',
+      color: '#222222',
+      border: '1px solid #087f8c',
+      borderRadius: 9,
+      boxShadow: '0 4px 18px rgba(0,0,0,.25)',
+      overflow: 'hidden',
+      touchAction: 'none',
+    }}
+  >
+    {/* رأس النافذة: منطقة السحب */}
+    <div
+      onPointerDown={e => {
+        e.stopPropagation();
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        e.preventDefault();
+        boundaryFinishPathDragRef.current = {
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          originX: boundaryFinishPathPosition.x,
+          originY: boundaryFinishPathPosition.y,
+        };
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 8,
+        padding: '9px 10px',
+        background: '#087f8c',
+        color: '#ffffff',
+        cursor: 'grab',
+        userSelect: 'none',
+        touchAction: 'none',
+      }}
+    >
+      <strong style={{ fontSize: 12 }}>
+        ／ إنهاء رسم المسار المفتوح
+      </strong>
+      <button
+        type="button"
+        onPointerDown={e => e.stopPropagation()}
+        onClick={e => {
+          e.stopPropagation();
+          setBoundaryFinishPathCollapsed(prev => !prev);
+        }}
+        title={boundaryFinishPathCollapsed ? 'توسيع النافذة' : 'طي النافذة'}
+        style={{
+          width: 25,
+          height: 25,
+          padding: 0,
+          border: '1px solid rgba(255,255,255,.6)',
+          borderRadius: 5,
+          background: 'rgba(255,255,255,.15)',
+          color: '#ffffff',
+          fontSize: 17,
+          fontWeight: 700,
+          cursor: 'pointer',
+        }}
+      >
+        {boundaryFinishPathCollapsed ? '+' : '−'}
+      </button>
+    </div>
+
+    {/* محتوى النافذة */}
+    {!boundaryFinishPathCollapsed && (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 7, padding: 9 }}>
+        <div style={{
+          padding: '7px 8px',
+          borderRadius: 6,
+          background: '#eef6f7',
+          fontSize: 12,
+          textAlign: 'center',
+        }}>
+          عدد النقاط المختارة:
+          {' '}
+          <strong>{boundaryDraftPoints.length}</strong>
+        </div>
+
+        <div style={{
+          fontSize: 11,
+          color: '#555',
+          textAlign: 'center',
+          lineHeight: 1.5,
+        }}>
+          انقر على النقاط المرشحة لإضافتها، ثم اضغط «موافق» لإنهاء المسار.
+        </div>
+
+        {/* زر «موافق» — إنهاء المسار */}
+        <button
+          type="button"
+          disabled={boundaryDraftPoints.length < 2}
+          onClick={() => {
+            finishBoundaryOpenPath();
+            setBoundaryDraftPoints([]);
+            setBoundaryDrawingMode('pan');
+            setBoundaryFinishPathCollapsed(false);
+          }}
+          style={{
+            padding: '10px 7px',
+            border: 'none',
+            borderRadius: 6,
+            background:
+              boundaryDraftPoints.length >= 2 ? '#087f8c' : '#b0b8bc',
+            color: '#ffffff',
+            fontSize: 12,
+            fontWeight: 700,
+            cursor: boundaryDraftPoints.length >= 2 ? 'pointer' : 'not-allowed',
+            opacity: boundaryDraftPoints.length >= 2 ? 1 : 0.7,
+          }}
+        >
+          ✓ موافق — إنهاء وحفظ المسار
+        </button>
+
+        {/* زر «إلغاء المسار الحالي» */}
+        <button
+          type="button"
+          disabled={boundaryDraftPoints.length === 0}
+          onClick={() => {
+            setBoundaryDraftPoints([]);
+            setBoundaryDrawingMode('pan');
+            setBoundaryFinishPathCollapsed(false);
+          }}
+          style={{
+            padding: '9px 7px',
+            border: '1px solid #bbbbbb',
+            borderRadius: 6,
+            background: '#ffffff',
+            color: '#333333',
+            fontSize: 12,
+            cursor: boundaryDraftPoints.length === 0 ? 'not-allowed' : 'pointer',
+            opacity: boundaryDraftPoints.length === 0 ? 0.5 : 1,
+          }}
+        >
+          ✕ إلغاء المسار الحالي
         </button>
       </div>
     )}
