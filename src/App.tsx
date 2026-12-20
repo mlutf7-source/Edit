@@ -2314,7 +2314,6 @@ maxWidth: 'none',
   >
     {/* تحريك */}
     <button
-    <button
   type="button"
   onClick={() => {
     setBoundaryPointMode(null);
