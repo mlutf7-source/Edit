@@ -16,7 +16,7 @@ import {
   extractRasterLinePaths,
   type RasterLineExtraction,
 } from './core/rasterLineVectorizer';
-import type { Point } from './core/types';
+import type { Point, Wall } from './core/types';
 
 const handleError = (msg: string) => studioNotify(msg);
 
@@ -144,6 +144,38 @@ const boundaryJunctionDragRef = useRef<{
   index: number;
 } | null>(null);
   
+// === حالة تصدير المضلعات والمسارات إلى شاشة الرسم ===
+type BoundaryExportMode = null | 'select-land' | 'select-adjacent';
+const [boundaryExportMode, setBoundaryExportMode] =
+  useState<BoundaryExportMode>(null);
+
+// فهرس مضلع أرض البناء المختار (في boundaryPolygons)
+const [boundarySelectedLandPolygon, setBoundarySelectedLandPolygon] =
+  useState<number | null>(null);
+
+// فهارس المضلعات المجاورة المختارة (في boundaryPolygons)
+const [boundarySelectedAdjacentPolygons, setBoundarySelectedAdjacentPolygons] =
+  useState<number[]>([]);
+
+// فهارس المسارات المفتوحة المجاورة المختارة (في boundaryOpenPaths)
+const [boundarySelectedAdjacentPaths, setBoundarySelectedAdjacentPaths] =
+  useState<number[]>([]);
+
+// نافذة إدارة التصدير العائمة (للطي والتحريك)
+const [boundaryExportPanelCollapsed, setBoundaryExportPanelCollapsed] =
+  useState(false);
+
+const [boundaryExportPanelPosition, setBoundaryExportPanelPosition] =
+  useState({ x: 12, y: 12 });
+
+const boundaryExportPanelDragRef = useRef<{
+  pointerId: number;
+  startX: number;
+  startY: number;
+  originX: number;
+  originY: number;
+} | null>(null);
+  
 
 const boundaryImageStageRef = useRef<HTMLDivElement | null>(null);
   const boundaryDragRef = useRef<{
@@ -213,6 +245,12 @@ setBoundaryPointManagerCollapsed(false);
 setBoundaryEditedJunctions({});
 boundaryJunctionDragRef.current = null;
 boundaryPointManagerDragRef.current = null;
+      setBoundaryExportMode(null);
+setBoundarySelectedLandPolygon(null);
+setBoundarySelectedAdjacentPolygons([]);
+setBoundarySelectedAdjacentPaths([]);
+setBoundaryExportPanelCollapsed(false);
+boundaryExportPanelDragRef.current = null;
     };
 
     reader.readAsDataURL(file);
@@ -245,6 +283,12 @@ setBoundaryPointManagerCollapsed(false);
 setBoundaryEditedJunctions({});
 boundaryJunctionDragRef.current = null;
 boundaryPointManagerDragRef.current = null;
+  setBoundaryExportMode(null);
+setBoundarySelectedLandPolygon(null);
+setBoundarySelectedAdjacentPolygons([]);
+setBoundarySelectedAdjacentPaths([]);
+setBoundaryExportPanelCollapsed(false);
+boundaryExportPanelDragRef.current = null;
 
   activePointersRef.current.clear();
 
@@ -405,7 +449,39 @@ const findNearestBoundaryJunction = (
 
   return nearestDistance <= 24 ? nearestIndex : null;
 };
+// اختبار إذا كانت النقطة داخل مضلع
+const isPointInPolygon = (point: Point, polygon: Point[]): boolean => {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const xi = polygon[i].x, yi = polygon[i].y;
+    const xj = polygon[j].x, yj = polygon[j].y;
+    const intersect = ((yi > point.y) !== (yj > point.y)) &&
+      (point.x < (xj - xi) * (point.y - yi) / (yj - yi) + xi);
+    if (intersect) inside = !inside;
+  }
+  return inside;
+};
 
+// المسافة من نقطة إلى قطعة مستقيمة
+const boundaryDistanceToSegment = (p: Point, a: Point, b: Point): number => {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) return Math.hypot(p.x - a.x, p.y - a.y);
+  let t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+};
+
+// تحويل إحداثيات الصورة (بكسل) إلى إحداثيات العالم (متر)
+const boundaryPixelToWorld = (pixelPoint: Point): Point => {
+  if (!boundaryCalibration) return pixelPoint;
+  const metersPerPixel = 1 / boundaryCalibration.pixelsPerMeter;
+  return {
+    x: pixelPoint.x * metersPerPixel,
+    y: pixelPoint.y * metersPerPixel,
+  };
+};
 const handleBoundaryDrawingClick = (
   clientX: number,
   clientY: number
@@ -665,6 +741,128 @@ const saveBoundaryCalibration = () => {
   });
 setBoundaryCalibrationPoints([]);
   studioNotify('تم ضبط مقياس الرسم بنجاح.');
+};
+  // === دالة الاعتماد والتصدير إلى شاشة الرسم ===
+const exportBoundaryToCanvas = () => {
+  if (!boundaryCalibration) {
+    studioNotify('يجب معايرة المقياس أولاً قبل التصدير.');
+    return;
+  }
+  if (boundarySelectedLandPolygon === null ||
+      boundarySelectedLandPolygon >= boundaryPolygons.length) {
+    studioNotify('اختر مضلع أرض البناء أولاً.');
+    return;
+  }
+  if (state.activeFloor !== 0) {
+    studioNotify('انتقل إلى الدور الأرضي أولاً للتصدير.');
+    return;
+  }
+
+  const landPolygon = boundaryPolygons[boundarySelectedLandPolygon];
+  if (!landPolygon || landPolygon.length < 3) {
+    studioNotify('مضلع أرض البناء غير صالح.');
+    return;
+  }
+
+  const newWalls: Wall[] = [];
+
+  // 1) مضلع أرض البناء → kind: 'land-boundary' + contourId واحد
+  const landContourId = `boundary-land-${Date.now()}`;
+  landPolygon.forEach((pixelPoint, i) => {
+    const next = landPolygon[(i + 1) % landPolygon.length];
+    newWalls.push({
+      id: crypto.randomUUID(),
+      start: boundaryPixelToWorld(pixelPoint),
+      end: boundaryPixelToWorld(next),
+      thickness: 0.05,
+      type: 'exterior',
+      normalSign: 1,
+      lockDirection: false,
+      lockLength: false,
+      lockMove: false,
+      kind: 'land-boundary',
+      contourId: landContourId,
+      contourLockMove: false,
+      floor: 0,
+    });
+  });
+
+  // 2) المضلعات المجاورة المختارة → kind: 'helper-line' + rasterPathId لكل مضلع
+  boundarySelectedAdjacentPolygons.forEach((polyIndex) => {
+    if (polyIndex === boundarySelectedLandPolygon) return;
+    const polygon = boundaryPolygons[polyIndex];
+    if (!polygon || polygon.length < 2) return;
+    const rasterPathId = crypto.randomUUID();
+    polygon.forEach((pixelPoint, i) => {
+      const next = polygon[(i + 1) % polygon.length];
+      newWalls.push({
+        id: crypto.randomUUID(),
+        start: boundaryPixelToWorld(pixelPoint),
+        end: boundaryPixelToWorld(next),
+        thickness: 0.02,
+        type: 'interior',
+        normalSign: 1,
+        lockDirection: false,
+        lockLength: false,
+        lockMove: false,
+        kind: 'helper-line',
+        floor: 0,
+        rasterPathId,
+      });
+    });
+  });
+
+  // 3) المسارات المفتوحة المجاورة المختارة → kind: 'helper-line'
+  boundarySelectedAdjacentPaths.forEach((pathIndex) => {
+    const path = boundaryOpenPaths[pathIndex];
+    if (!path || path.length < 2) return;
+    const rasterPathId = crypto.randomUUID();
+    for (let i = 0; i < path.length - 1; i++) {
+      newWalls.push({
+        id: crypto.randomUUID(),
+        start: boundaryPixelToWorld(path[i]),
+        end: boundaryPixelToWorld(path[i + 1]),
+        thickness: 0.02,
+        type: 'interior',
+        normalSign: 1,
+        lockDirection: false,
+        lockLength: false,
+        lockMove: false,
+        kind: 'helper-line',
+        floor: 0,
+        rasterPathId,
+      });
+    }
+  });
+
+  if (newWalls.length === 0) {
+    studioNotify('لم يُنتج التصدير أي جدران.');
+    return;
+  }
+
+  // تأكيد
+  const confirmed = window.confirm(
+    `سيتم تصدير ${newWalls.length} جداراً إلى شاشة الرسم:\n` +
+    `• مضلع أرض البناء (${landPolygon.length} ضلعاً)\n` +
+    `• ${boundarySelectedAdjacentPolygons.length} مضلعاً مجاوراً\n` +
+    `• ${boundarySelectedAdjacentPaths.length} مساراً مفتوحاً\n\n` +
+    `سيتم تجاهل كل ما لم يتم اختياره والصورة.\n\nمتابعة؟`
+  );
+  if (!confirmed) return;
+
+  // كتابة الجدران إلى state.walls (callback لإضافة الجدران الجديدة فقط)
+  state.handleWallsChange(prev => [...prev, ...newWalls]);
+
+  // مسح كل شيء في النافذة (يشمل الصورة والتحليل والرسومات والحالات الجديدة)
+  clearBoundaryImage();
+
+  // إغلاق النافذة
+  setShowBoundaryWindow(false);
+
+  // تمركز الرسم على الجدران الجديدة
+  setTimeout(() => requestFit(), 100);
+
+  studioNotify(`تم تصدير ${newWalls.length} جداراً إلى شاشة الرسم بنجاح.`);
 };
     const canvasRef = useRef<HTMLDivElement>(null);
   const headerActionsRef = useRef<HTMLElement>(null);
@@ -1990,67 +2188,95 @@ maxWidth: 'none',
         }}
       >
         <button
-          type="button"
-          onClick={e => {
-            studioNotify('سيتم تنفيذ اختيار مضلع أرض البناء لاحقاً.');
-            e.currentTarget.closest('details')?.removeAttribute('open');
-          }}
-          style={{
-            padding: 10,
-            border: 'none',
-            borderRadius: 6,
-            background: '#fff',
-            color: '#333',
-            textAlign: 'right',
-            fontSize: 12,
-            fontWeight: 700,
-            cursor: 'pointer',
-          }}
-        >
-          ▱ اختيار مضلع أرض البناء
-        </button>
+  type="button"
+  disabled={!boundaryCalibration || boundaryPolygons.length === 0}
+  onClick={e => {
+    setBoundaryPointMode(null);
+    setBoundaryDrawingMode('pan');
+    setBoundaryExportMode('select-land');
+    studioNotify('انقر على المضلع الذي يمثل أرض البناء.');
+    e.currentTarget.closest('details')?.removeAttribute('open');
+  }}
+  style={{
+    padding: 10,
+    border: 'none',
+    borderRadius: 6,
+    background:
+      boundarySelectedLandPolygon !== null ? '#e0f2f1' : '#fff',
+    color: '#333',
+    textAlign: 'right',
+    fontSize: 12,
+    fontWeight: 700,
+    cursor: 'pointer',
+    opacity: (!boundaryCalibration || boundaryPolygons.length === 0) ? 0.5 : 1,
+  }}
+>
+  ▱ اختيار مضلع أرض البناء
+  {boundarySelectedLandPolygon !== null && ' ✓'}
+</button>
 
         <button
-          type="button"
-          onClick={e => {
-            studioNotify('سيتم تنفيذ اختيار المضلعات والمسارات المجاورة لاحقاً.');
-            e.currentTarget.closest('details')?.removeAttribute('open');
-          }}
-          style={{
-            padding: 10,
-            border: 'none',
-            borderRadius: 6,
-            background: '#fff',
-            color: '#333',
-            textAlign: 'right',
-            fontSize: 12,
-            fontWeight: 700,
-            cursor: 'pointer',
-          }}
-        >
-          ▱ اختيار مضلعات ومسارات مجاورة
-        </button>
+  type="button"
+  disabled={!boundaryCalibration || boundarySelectedLandPolygon === null}
+  onClick={e => {
+    setBoundaryPointMode(null);
+    setBoundaryDrawingMode('pan');
+    setBoundaryExportMode('select-adjacent');
+    setBoundaryExportPanelCollapsed(false);
+    studioNotify('انقر على المضلعات والمسارات المجاورة لتحديدها، ثم اضغط «حفظ الاختيار».');
+    e.currentTarget.closest('details')?.removeAttribute('open');
+  }}
+  style={{
+    padding: 10,
+    border: 'none',
+    borderRadius: 6,
+    background:
+      (boundarySelectedAdjacentPolygons.length > 0 ||
+       boundarySelectedAdjacentPaths.length > 0)
+        ? '#e0f2f1'
+        : '#fff',
+    color: '#333',
+    textAlign: 'right',
+    fontSize: 12,
+    fontWeight: 700,
+    cursor: 'pointer',
+    opacity: (!boundaryCalibration || boundarySelectedLandPolygon === null) ? 0.5 : 1,
+  }}
+>
+  ▱ اختيار مضلعات ومسارات مجاورة
+  {(boundarySelectedAdjacentPolygons.length > 0 ||
+    boundarySelectedAdjacentPaths.length > 0) &&
+    ` (${boundarySelectedAdjacentPolygons.length + boundarySelectedAdjacentPaths.length})`}
+</button>
 
         <button
-          type="button"
-          onClick={e => {
-            studioNotify('سيتم تنفيذ الاعتماد والتصدير لاحقاً.');
-            e.currentTarget.closest('details')?.removeAttribute('open');
-          }}
-          style={{
-            padding: 10,
-            border: 'none',
-            borderRadius: 6,
-            background: '#e0f2f1',
-            color: '#087f8c',
-            textAlign: 'right',
-            fontSize: 12,
-            fontWeight: 700,
-            cursor: 'pointer',
-          }}
-        >
-          ✓ اعتماد وتصدير إلى شاشة الرسم
-        </button>
+  type="button"
+  disabled={!boundaryCalibration || boundarySelectedLandPolygon === null}
+  onClick={e => {
+    exportBoundaryToCanvas();
+    e.currentTarget.closest('details')?.removeAttribute('open');
+  }}
+  style={{
+    padding: 10,
+    border: 'none',
+    borderRadius: 6,
+    background:
+      (boundaryCalibration && boundarySelectedLandPolygon !== null)
+        ? '#087f8c'
+        : '#e0f2f1',
+    color:
+      (boundaryCalibration && boundarySelectedLandPolygon !== null)
+        ? '#fff'
+        : '#087f8c',
+    textAlign: 'right',
+    fontSize: 12,
+    fontWeight: 700,
+    cursor: 'pointer',
+    opacity: (!boundaryCalibration || boundarySelectedLandPolygon === null) ? 0.5 : 1,
+  }}
+>
+  ✓ اعتماد وتصدير إلى شاشة الرسم
+</button>
       </div>
     </details>
   </div>
@@ -2790,21 +3016,64 @@ style={{
           );
         })}
                 {/* المضلعات المكتملة */}
-        {boundaryPolygons.map((polygon, index) => (
-          <polygon
-            key={`boundary-polygon-${index}`}
-            points={polygon
-              .map(point => `${point.x},${point.y}`)
-              .join(' ')}
-            fill="rgba(46,125,50,0.12)"
-            stroke="#2e7d32"
-            strokeWidth={Math.max(
-              3,
-              boundaryExtraction.sourceWidth / 600
-            )}
-            strokeLinejoin="round"
-          />
-        ))}
+{boundaryPolygons.map((polygon, index) => {
+  const isLand = boundarySelectedLandPolygon === index;
+  const isAdjacent = boundarySelectedAdjacentPolygons.includes(index);
+  const selectableLand = boundaryExportMode === 'select-land';
+  const selectableAdjacent = boundaryExportMode === 'select-adjacent';
+  const selectable = selectableLand || selectableAdjacent;
+
+  return (
+    <polygon
+      key={`boundary-polygon-${index}`}
+      points={polygon
+        .map(point => `${point.x},${point.y}`)
+        .join(' ')}
+      fill={
+        isLand
+          ? 'rgba(46,125,50,0.30)'
+          : isAdjacent
+          ? 'rgba(33,150,243,0.25)'
+          : 'rgba(46,125,50,0.12)'
+      }
+      stroke={
+        isLand
+          ? '#1b5e20'
+          : isAdjacent
+          ? '#1976d2'
+          : '#2e7d32'
+      }
+      strokeWidth={Math.max(
+        isLand || isAdjacent ? 5 : 3,
+        boundaryExtraction.sourceWidth / (isLand || isAdjacent ? 400 : 600)
+      )}
+      strokeLinejoin="round"
+      style={{
+        pointerEvents: selectable ? 'auto' : 'none',
+        cursor: selectable ? 'pointer' : 'default',
+      }}
+      onPointerDown={e => {
+        if (!selectable) return;
+        e.stopPropagation();
+        if (selectableLand) {
+          setBoundarySelectedLandPolygon(index);
+          setBoundaryExportMode(null);
+          studioNotify(`تم تحديد المضلع رقم ${index + 1} كمضلع أرض البناء.`);
+        } else if (selectableAdjacent) {
+          if (index === boundarySelectedLandPolygon) {
+            studioNotify('هذا هو مضلع أرض البناء، لا يمكن اختياره كمجاور.');
+            return;
+          }
+          setBoundarySelectedAdjacentPolygons(prev =>
+            prev.includes(index)
+              ? prev.filter(i => i !== index)
+              : [...prev, index]
+          );
+        }
+      }}
+    />
+  );
+})}
 
         {/* أطوال أضلاع المضلعات */}
         {boundaryPolygons.map((polygon, polygonIndex) =>
@@ -2843,22 +3112,40 @@ style={{
         )}
 
         {/* المسارات المفتوحة المكتملة */}
-        {boundaryOpenPaths.map((path, index) => (
-          <polyline
-            key={`boundary-open-${index}`}
-            points={path
-              .map(point => `${point.x},${point.y}`)
-              .join(' ')}
-            fill="none"
-            stroke="#2196f3"
-            strokeWidth={Math.max(
-              3,
-              boundaryExtraction.sourceWidth / 600
-            )}
-            strokeLinejoin="round"
-            strokeLinecap="round"
-          />
-        ))}
+{boundaryOpenPaths.map((path, index) => {
+  const isAdjacent = boundarySelectedAdjacentPaths.includes(index);
+  const selectable = boundaryExportMode === 'select-adjacent';
+
+  return (
+    <polyline
+      key={`boundary-open-${index}`}
+      points={path
+        .map(point => `${point.x},${point.y}`)
+        .join(' ')}
+      fill="none"
+      stroke={isAdjacent ? '#1976d2' : '#2196f3'}
+      strokeWidth={Math.max(
+        isAdjacent ? 5 : 3,
+        boundaryExtraction.sourceWidth / (isAdjacent ? 400 : 600)
+      )}
+      strokeLinejoin="round"
+      strokeLinecap="round"
+      style={{
+        pointerEvents: selectable ? 'auto' : 'none',
+        cursor: selectable ? 'pointer' : 'default',
+      }}
+      onPointerDown={e => {
+        if (!selectable) return;
+        e.stopPropagation();
+        setBoundarySelectedAdjacentPaths(prev =>
+          prev.includes(index)
+            ? prev.filter(i => i !== index)
+            : [...prev, index]
+        );
+      }}
+    />
+  );
+})}
 
         {/* أطوال أضلاع المسارات المفتوحة */}
         {boundaryOpenPaths.map((path, pathIndex) =>
@@ -3290,6 +3577,197 @@ style={{
           </section>
         </div>
       )}
+      {/* نافذة إدارة التصدير العائمة (اختيار المضلعات والمسارات المجاورة) */}
+{boundaryExportMode === 'select-adjacent' && boundaryExtraction && (
+  <div
+    onPointerDown={e => e.stopPropagation()}
+    onPointerMove={e => {
+      e.stopPropagation();
+      const drag = boundaryExportPanelDragRef.current;
+      if (!drag || drag.pointerId !== e.pointerId) return;
+      const parent = e.currentTarget.parentElement;
+      if (!parent) return;
+      const parentRect = parent.getBoundingClientRect();
+      const panelRect = e.currentTarget.getBoundingClientRect();
+      const maxX = Math.max(0, parentRect.width - panelRect.width - 8);
+      const maxY = Math.max(0, parentRect.height - panelRect.height - 8);
+      const nextX = Math.max(0, Math.min(maxX, drag.originX + e.clientX - drag.startX));
+      const nextY = Math.max(0, Math.min(maxY, drag.originY + e.clientY - drag.startY));
+      setBoundaryExportPanelPosition({ x: nextX, y: nextY });
+    }}
+    onPointerUp={e => {
+      e.stopPropagation();
+      if (boundaryExportPanelDragRef.current?.pointerId === e.pointerId) {
+        boundaryExportPanelDragRef.current = null;
+      }
+    }}
+    onPointerCancel={e => {
+      e.stopPropagation();
+      boundaryExportPanelDragRef.current = null;
+    }}
+    style={{
+      position: 'absolute',
+      left: boundaryExportPanelPosition.x,
+      top: boundaryExportPanelPosition.y,
+      zIndex: 40,
+      width: 260,
+      maxWidth: 'calc(100% - 24px)',
+      boxSizing: 'border-box',
+      direction: 'rtl',
+      background: '#ffffff',
+      color: '#222222',
+      border: '1px solid #087f8c',
+      borderRadius: 9,
+      boxShadow: '0 4px 18px rgba(0,0,0,.25)',
+      overflow: 'hidden',
+      touchAction: 'none',
+    }}
+  >
+    {/* رأس النافذة: منطقة السحب */}
+    <div
+      onPointerDown={e => {
+        e.stopPropagation();
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        e.preventDefault();
+        boundaryExportPanelDragRef.current = {
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          originX: boundaryExportPanelPosition.x,
+          originY: boundaryExportPanelPosition.y,
+        };
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 8,
+        padding: '9px 10px',
+        background: '#087f8c',
+        color: '#ffffff',
+        cursor: 'grab',
+        userSelect: 'none',
+        touchAction: 'none',
+      }}
+    >
+      <strong style={{ fontSize: 12 }}>
+        اختيار مضلعات ومسارات مجاورة
+      </strong>
+      <button
+        type="button"
+        onPointerDown={e => e.stopPropagation()}
+        onClick={e => {
+          e.stopPropagation();
+          setBoundaryExportPanelCollapsed(prev => !prev);
+        }}
+        title={boundaryExportPanelCollapsed ? 'توسيع النافذة' : 'طي النافذة'}
+        style={{
+          width: 25,
+          height: 25,
+          padding: 0,
+          border: '1px solid rgba(255,255,255,.6)',
+          borderRadius: 5,
+          background: 'rgba(255,255,255,.15)',
+          color: '#ffffff',
+          fontSize: 17,
+          fontWeight: 700,
+          cursor: 'pointer',
+        }}
+      >
+        {boundaryExportPanelCollapsed ? '+' : '−'}
+      </button>
+    </div>
+
+    {/* محتوى النافذة */}
+    {!boundaryExportPanelCollapsed && (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 7, padding: 9 }}>
+        <div style={{
+          padding: '7px 8px',
+          borderRadius: 6,
+          background: '#eef6f7',
+          fontSize: 12,
+          textAlign: 'center',
+        }}>
+          المضلعات المجاورة: <strong>{boundarySelectedAdjacentPolygons.length}</strong>
+        </div>
+        <div style={{
+          padding: '7px 8px',
+          borderRadius: 6,
+          background: '#eef6f7',
+          fontSize: 12,
+          textAlign: 'center',
+        }}>
+          المسارات المفتوحة: <strong>{boundarySelectedAdjacentPaths.length}</strong>
+        </div>
+
+        {/* حفظ الاختيار */}
+        <button
+          type="button"
+          onClick={() => {
+            setBoundaryExportMode(null);
+            setBoundaryExportPanelCollapsed(false);
+            studioNotify(
+              `تم حفظ ${boundarySelectedAdjacentPolygons.length} مضلعاً و${boundarySelectedAdjacentPaths.length} مساراً. اضغط «اعتماد وتصدير» للتصدير.`
+            );
+          }}
+          style={{
+            padding: '9px 7px',
+            border: 'none',
+            borderRadius: 6,
+            background: '#087f8c',
+            color: '#ffffff',
+            fontSize: 12,
+            fontWeight: 700,
+            cursor: 'pointer',
+          }}
+        >
+          ✓ حفظ الاختيار
+        </button>
+
+        {/* إلغاء تحديد الكل */}
+        <button
+          type="button"
+          onClick={() => {
+            setBoundarySelectedAdjacentPolygons([]);
+            setBoundarySelectedAdjacentPaths([]);
+          }}
+          style={{
+            padding: '9px 7px',
+            border: '1px solid #bbbbbb',
+            borderRadius: 6,
+            background: '#ffffff',
+            color: '#333333',
+            fontSize: 12,
+            cursor: 'pointer',
+          }}
+        >
+          إلغاء تحديد الكل
+        </button>
+
+        {/* إلغاء الوضع */}
+        <button
+          type="button"
+          onClick={() => {
+            setBoundaryExportMode(null);
+            setBoundaryExportPanelCollapsed(false);
+          }}
+          style={{
+            padding: '9px 7px',
+            border: '1px solid #bbbbbb',
+            borderRadius: 6,
+            background: '#ffffff',
+            color: '#333333',
+            fontSize: 12,
+            cursor: 'pointer',
+          }}
+        >
+          إغلاق
+        </button>
+      </div>
+    )}
+  </div>
+)}
                   {showStudioSettings&&<div className="studio-settings-overlay" onClick={()=>setShowStudioSettings(false)}>
         <div className="studio-settings-panel" dir="rtl" role="dialog" aria-label="إعدادات التطبيق" onClick={e=>e.stopPropagation()}>
           <div className="studio-settings-heading"><strong><StudioIcon name="settings" size={20}/> إعدادات التطبيق</strong><button type="button" onClick={()=>setShowStudioSettings(false)} aria-label="إغلاق">×</button></div>
