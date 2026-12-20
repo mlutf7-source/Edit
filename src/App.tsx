@@ -3566,7 +3566,7 @@ style={{
           إلغاء التحديد
         </button>
 
-        {/* إظهار جميع النقاط */}
+                {/* إظهار جميع النقاط */}
         {boundaryRetainedJunctions !== null && (
           <button
             type="button"
@@ -3597,13 +3597,8 @@ style={{
 
   </div>
 )}
-            </div>
 
-
-          </section>
-        </div>
-      )}
-      {/* نافذة إدارة التصدير العائمة (اختيار المضلعات والمسارات المجاورة) */}
+{/* 🟢 نافذة إدارة التصدير العائمة — تم نقلها داخل الـ modal */}
 {boundaryExportMode === 'select-adjacent' && boundaryExtraction && (
   <div
     onPointerDown={e => e.stopPropagation()}
@@ -3794,8 +3789,8 @@ style={{
     )}
   </div>
 )}
-      
-{/* نافذة إنهاء رسم المسار المفتوح العائمة */}
+
+{/* 🟢 نافذة إنهاء رسم المسار المفتوح العائمة — تم نقلها داخل الـ modal */}
 {boundaryDrawingMode === 'open-path' && (
   <div
     onPointerDown={e => e.stopPropagation()}
@@ -3973,6 +3968,12 @@ style={{
     )}
   </div>
 )}
+
+            </div>
+
+
+          </section>
+   
                   {showStudioSettings&&<div className="studio-settings-overlay" onClick={()=>setShowStudioSettings(false)}>
         <div className="studio-settings-panel" dir="rtl" role="dialog" aria-label="إعدادات التطبيق" onClick={e=>e.stopPropagation()}>
           <div className="studio-settings-heading"><strong><StudioIcon name="settings" size={20}/> إعدادات التطبيق</strong><button type="button" onClick={()=>setShowStudioSettings(false)} aria-label="إغلاق">×</button></div>
