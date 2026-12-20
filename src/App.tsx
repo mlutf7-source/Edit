@@ -3973,6 +3973,8 @@ style={{
 
 
           </section>
+  </div>
+)}
    
                   {showStudioSettings&&<div className="studio-settings-overlay" onClick={()=>setShowStudioSettings(false)}>
         <div className="studio-settings-panel" dir="rtl" role="dialog" aria-label="إعدادات التطبيق" onClick={e=>e.stopPropagation()}>
