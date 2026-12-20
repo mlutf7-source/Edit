@@ -1865,7 +1865,7 @@ const pdf = async () => {
   <div
     style={{
       display: 'grid',
-      gridTemplateColumns: '1fr 1fr 1fr',
+      gridTemplateColumns: '0.9fr 0.9fr 1.3fr',
       gap: 5,
       width: '100%',
       minWidth: 0,
@@ -1886,7 +1886,7 @@ const pdf = async () => {
       style={{
         minWidth: 0,
         minHeight: 38,
-        padding: '7px 3px',
+        padding: '6px 2px',
         border: '1px solid #087f8c',
         borderRadius: 7,
         background:
@@ -1897,7 +1897,7 @@ const pdf = async () => {
           boundaryPointMode === 'select-points'
             ? '#fff'
             : '#087f8c',
-        fontSize: 12,
+        fontSize: 11,
         fontWeight: 700,
         cursor: 'pointer',
         opacity: boundaryExtraction ? 1 : 0.5,
@@ -1924,7 +1924,7 @@ const pdf = async () => {
       style={{
         minWidth: 0,
         minHeight: 38,
-        padding: '7px 3px',
+        padding: '6px 2px',
         border: '1px solid #087f8c',
         borderRadius: 7,
         background:
@@ -1935,7 +1935,7 @@ const pdf = async () => {
           boundaryPointMode === 'edit-points'
             ? '#fff'
             : '#087f8c',
-        fontSize: 12,
+        fontSize: 11,
         fontWeight: 700,
         cursor: 'pointer',
         opacity: boundaryExtraction ? 1 : 0.5,
@@ -1973,11 +1973,12 @@ const pdf = async () => {
       <div
         style={{
           position: 'absolute',
-          top: 'calc(100% + 5px)',
-          right: 0,
-          zIndex: 100,
-          width: 220,
-          maxWidth: '85vw',
+top: 'calc(100% + 5px)',
+left: 0,
+right: 'auto',
+zIndex: 100,
+width: 'min(220px, calc(100vw - 24px))',
+maxWidth: 'none',
           padding: 5,
           display: 'flex',
           flexDirection: 'column',
@@ -2058,7 +2059,7 @@ const pdf = async () => {
   <div
     style={{
       display: 'grid',
-      gridTemplateColumns: 'repeat(6, minmax(0, 1fr))',
+      gridTemplateColumns: '1.05fr 0.55fr 0.65fr 0.55fr 0.85fr 1.35fr',
       gap: 5,
       width: '100%',
       minWidth: 0,
@@ -2217,7 +2218,7 @@ const pdf = async () => {
         borderRadius: 7,
         background: '#fff',
         color: '#087f8c',
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: 700,
         cursor: 'pointer',
         whiteSpace: 'nowrap',
