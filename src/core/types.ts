@@ -1,7 +1,7 @@
 export interface Point { x: number; y: number; }
 
 export type WallType = 'exterior' | 'interior';
-export type WallKind = 'wall' | 'land-boundary' | 'helper-line' | 'fence';
+export type WallKind = 'wall' | 'land-boundary' | 'helper-line' | 'fence' | 'balcony';
 
 export interface Wall {
   id: string;
@@ -163,6 +163,7 @@ export type DrawingType =
   | 'interior'
   | 'curved-wall'
   | 'land-boundary'
+  | 'curved-land-boundary'
   | 'helper-line'
   | null;
 
@@ -266,6 +267,7 @@ export const WALL_KIND_COLORS = {
   'land-boundary': '#2e7d32',
   'helper-line': '#2196f3',
   fence: '#444',
+  balcony: '#333',
 } as const;
 
 // ✅ ركن مقوس حقيقي (بين جدارين)
