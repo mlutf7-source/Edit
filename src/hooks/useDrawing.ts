@@ -22,7 +22,9 @@ export function getThickness(type: DrawingType): number {
   switch (type) {
     case 'exterior': return 0.3;
     case 'interior': return 0.2;
-    case 'land-boundary': return LAND_BOUNDARY_THICKNESS;
+    case 'land-boundary':
+    case 'curved-land-boundary':
+      return LAND_BOUNDARY_THICKNESS;
     case 'helper-line': return HELPER_LINE_THICKNESS;
     default: return 0.3;
   }
@@ -32,8 +34,9 @@ function getWallType(type: DrawingType): WallType {
   return type === 'interior' ? 'interior' : 'exterior';
 }
 
-function getKind(type: DrawingType): WallKind | undefined {
-  if (type === 'land-boundary') return 'land-boundary';
+function getKind(type: DrawingType, balconyMode: boolean = false): WallKind | undefined {
+  if (balconyMode) return 'balcony';
+  if (type === 'land-boundary' || type === 'curved-land-boundary') return 'land-boundary';
   if (type === 'helper-line') return 'helper-line';
   return undefined;
 }
@@ -113,6 +116,7 @@ export function useDrawing(
   axes: Axis[],
   onAdd: (w: Wall) => void,
   orthogonalMode: boolean = false,
+  balconyMode: boolean = false,
 ) {
   const [d, setD] = useState<DrawState>({
     active: false, type: null, originalStart: null, start: null, end: null,
@@ -239,7 +243,7 @@ const newState: DrawState = { active: true, type, originalStart: start, start, e
     const angle = getAngle(anchor, pt);
 
 // ✅ الجدار المنحني يتجاهل الزاوية القائمة
-const tol = (orthogonalMode && cur.type !== 'curved-wall') ? Math.PI / 4 : 0.1;
+const tol = (orthogonalMode && cur.type !== 'curved-wall' && cur.type !== 'curved-land-boundary') ? Math.PI / 4 : 0.1;
     const snappedAngle = snapAngle(angle, tol);
     const isAngleSnapped = snappedAngle !== angle;
     const isHorizontal =
@@ -281,7 +285,7 @@ const faceSnap = findSnapToFace(end, wallSnapCandidates, undefined, SNAP);
 
     const anchor = cur.originalStart ?? cur.start;
     const angle = getAngle(anchor, cur.end);
-    const tol = (orthogonalMode && (cur.type as string) !== 'curved-wall') ? Math.PI / 4 : 0.1;
+    const tol = (orthogonalMode && (cur.type as string) !== 'curved-wall' && (cur.type as string) !== 'curved-land-boundary') ? Math.PI / 4 : 0.1;
     const snapped = snapAngle(angle, tol);
     const end: Point = {
       x: anchor.x + Math.cos(snapped) * length,
@@ -301,7 +305,7 @@ const faceSnap = findSnapToFace(end, wallSnapCandidates, undefined, SNAP);
       lockDirection: false,
       lockLength: false,
       lockMove: true,
-      kind: getKind(cur.type),
+      kind: getKind(cur.type, balconyMode),
     };
 
     onAdd(newWall);
@@ -313,12 +317,14 @@ const faceSnap = findSnapToFace(end, wallSnapCandidates, undefined, SNAP);
     };
     ref.current = newState;
     setD(newState);
-  }, [onAdd, walls, orthogonalMode]);
+  }, [onAdd, walls, orthogonalMode, balconyMode]);
 
   const finish = useCallback(() => {
     const cur = ref.current;
     if (!cur.active || !cur.start || !cur.end || !cur.type) { reset(); return; }
-    if (cur.type === 'curved-wall') {
+    if (cur.type === 'curved-wall' || cur.type === 'curved-land-boundary') {
+  // يدخل وضع انتظار نصف القطر
+    }
       if (distance(cur.start, cur.end) < 0.1) { reset(); return; }
       if (!cur.curveRadius) {
         const chord = distance(cur.start, cur.end);
@@ -364,7 +370,7 @@ const faceSnap = findSnapToFace(end, wallSnapCandidates, undefined, SNAP);
       lockDirection: false,
       lockLength: false,
       lockMove: true,
-      kind: getKind(cur.type),
+      kind: getKind(cur.type, balconyMode),
     };
 
     onAdd(newWall);
@@ -376,7 +382,7 @@ const faceSnap = findSnapToFace(end, wallSnapCandidates, undefined, SNAP);
     };
     ref.current = newState;
     setD(newState);
-  }, [onAdd, reset, walls, orthogonalMode]);
+  }, [onAdd, reset, walls, orthogonalMode, balconyMode]);
 
   const updateLastWallEnd = useCallback((newEnd: Point) => {
     const cur = ref.current;
@@ -389,11 +395,11 @@ const faceSnap = findSnapToFace(end, wallSnapCandidates, undefined, SNAP);
     setD(newState);
   }, []);
 
-  const awaitingCurveRadius = d.active && d.type === 'curved-wall' && !!d.curveRadius;
+  const awaitingCurveRadius = d.active && (d.type === 'curved-wall' || d.type === 'curved-land-boundary') && !!d.curveRadius;
 
   const updateCurveRadius = useCallback((radius: number) => {
-    const cur = ref.current;
-    if (!cur.active || cur.type !== 'curved-wall' || !cur.curveRadius) return;
+  const cur = ref.current;
+  if (!cur.active || (cur.type !== 'curved-wall' && cur.type !== 'curved-land-boundary') || !cur.curveRadius) return;
     const chord = cur.start && cur.end ? distance(cur.start, cur.end) : 0;
     const minRadius = chord / 2 + 0.01;
     const clamped = Math.max(minRadius, radius);
@@ -403,28 +409,26 @@ const faceSnap = findSnapToFace(end, wallSnapCandidates, undefined, SNAP);
   }, []);
 
   const confirmCurvedWallRadius = useCallback((side: 1 | -1) => {
-    const cur = ref.current;
-    if (!cur.active || cur.type !== 'curved-wall' || !cur.curveRadius || !cur.start || !cur.end) { reset(); return; }
-    const chord = distance(cur.start, cur.end);
-    if (cur.curveRadius <= chord / 2) { reset(); return; }
-    const newWall: Wall = {
-      id: uuidv4(), start: { ...cur.start }, end: { ...cur.end }, thickness: 0.3,
-      curveRadius: cur.curveRadius, curveSide: side,
-      type: 'exterior', normalSign: side, lockDirection: false, lockLength: false, lockMove: true,
-    };
-    onAdd(newWall);
-    setLastWallId(newWall.id);
-    const newState: DrawState = {
-      active: true, type: 'curved-wall' as DrawingType,
-      originalStart: { ...cur.end }, start: { ...cur.end }, end: { ...cur.end },
-    };
-    ref.current = newState;
-    setD(newState);
-  }, [onAdd, reset]);
-
-  const cancelCurveRadius = useCallback(() => {
-    reset();
-  }, [reset]);
+  const cur = ref.current;
+  if (!cur.active || (cur.type !== 'curved-wall' && cur.type !== 'curved-land-boundary') || !cur.curveRadius || !cur.start || !cur.end) { reset(); return; }
+  const chord = distance(cur.start, cur.end);
+  if (cur.curveRadius <= chord / 2) { reset(); return; }
+  const newWall: Wall = {
+    id: uuidv4(), start: { ...cur.start }, end: { ...cur.end },
+    thickness: getThickness(cur.type),
+    curveRadius: cur.curveRadius, curveSide: side,
+    type: getWallType(cur.type), normalSign: side, lockDirection: false, lockLength: false, lockMove: true,
+    kind: getKind(cur.type, balconyMode),
+  };
+  onAdd(newWall);
+  setLastWallId(newWall.id);
+  const newState: DrawState = {
+    active: true, type: cur.type,
+    originalStart: { ...cur.end }, start: { ...cur.end }, end: { ...cur.end },
+  };
+  ref.current = newState;
+  setD(newState);
+}, [onAdd, reset, balconyMode]);
 
   return {
     isDrawing: d.active, drawingType: d.type,
