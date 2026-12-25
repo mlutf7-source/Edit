@@ -73,6 +73,7 @@ interface Props {
                                                                                                                           };
                                                                                                                             activeFloor?: number;
                                                                                                                               orthogonalMode?: boolean;
+  balconyMode?: boolean;
                                                                                                                               }
 
                                                                                                                               export function useCanvasSetup({
@@ -119,7 +120,14 @@ interface Props {
   } else {
     onWallsChange([...walls, wallWithFloor]);
   }
-}, orthogonalMode);
+}, orthogonalMode, balconyMode);
+                                                                                                                                const prevBalconyMode = useRef(balconyMode);
+useEffect(() => {
+  if (prevBalconyMode.current && !balconyMode) {
+    drawing.cancel();
+  }
+  prevBalconyMode.current = balconyMode;
+}, [balconyMode, drawing]);
 
                                                                                                                                                                                                                                                                                                                       const edit = useWallEditor(walls, onWallsChange as any, axes, orthogonalMode , setSnapIndicators);
                                                                                                                                                                                                                                                                                                                         const dimensionMode = useDimensionMode(walls, axes, onAddDimension, orthogonalMode);
