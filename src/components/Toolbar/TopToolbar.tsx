@@ -34,6 +34,8 @@ onOpenMultiStairDialog:()=>void;
 onSetDoorType:(type:'regular'|'main'|'shop')=>void;
 onSetColumnShape:(shape:'rect'|'circle')=>void;
 onStartCurvedWall:()=>void;onStartDrawingBoundary:()=>void;
+onStartCurvedLandBoundary?:()=>void;
+onStartBalconyMode?:()=>void;
 onStartDrawingHelperLine:()=>void;onBuildFenceOnBoundaries:()=>void;
 onDeleteAllHelperLines:()=>void;onStartRoundCornerMode:()=>void;
 onStartJoinWallsMode:()=>void;joinWallsMode?:boolean;joinWallsCount?:number;
@@ -368,8 +370,10 @@ const drawing:MenuItem[]=[
 {label:'رسم جدار داخلي',action:()=>p.onStartDrawing('interior')},
 {label:'رسم جدار منحني',action:p.onStartCurvedWall},
 {label:'رسم حدود الأرض',action:p.onStartDrawingBoundary},
+{label:'رسم حدود أرض منحنية',action:()=>p.onStartCurvedLandBoundary?.()},
 {label:'رسم خط مساعد',action:p.onStartDrawingHelperLine},
 {label:'إنشاء سور على الحدود',action:p.onBuildFenceOnBoundaries},
+{label:'رسم البلكونات',action:()=>p.onStartBalconyMode?.()},
 {label:'حذف الخطوط المساعدة',action:()=>{
 requestConfirmation('هل تريد حذف جميع الخطوط المساعدة؟',p.onDeleteAllHelperLines);
 },danger:true}
