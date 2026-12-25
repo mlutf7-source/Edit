@@ -14,8 +14,11 @@ interface Props {
   onDimensions: () => void;
   onAxes: () => void;
   onCancel: () => void;
-  showFloorsPanel: boolean;
+    showFloorsPanel: boolean;
   onToggleFloorsPanel: () => void;
+  balconyMode?: boolean;
+  onStartBalconyMode?: () => void;
+  onStartCurvedLandBoundary?: () => void;
 }
 type Tool = {
   id: string;
@@ -81,6 +84,13 @@ export const StudioDrawingRail: React.FC<Props> = p => {
       active: drawing('land-boundary'),
     },
     {
+  id: 'curved-boundary',
+  label: 'حدود أرض منحنية',
+  icon: 'arc',
+  action: () => p.onStartCurvedLandBoundary?.(),
+  active: drawing('curved-land-boundary'),
+},
+    {
       id: 'helper',
       label: 'خط مساعد',
       icon: 'helper-line',
@@ -112,6 +122,13 @@ export const StudioDrawingRail: React.FC<Props> = p => {
       action: p.onAxes,
     },
     {
+  id: 'balcony',
+  label: 'رسم البلكونات',
+  icon: 'wall',
+  action: () => p.onStartBalconyMode?.(),
+  active: p.balconyMode,
+},
+    {
       id: 'floors',
       label: 'الأدوار',
       icon: 'floor',
@@ -123,9 +140,11 @@ export const StudioDrawingRail: React.FC<Props> = p => {
   const orderedIds = savedIds === null ? allIds : [
     ...savedIds.filter(id => allIds.includes(id)),
   ];
-  const visibleTools = orderedIds
-    .map(id => tools.find(t => t.id === id))
-    .filter((t): t is Tool => t !== undefined);
+  const allowedInBalcony = new Set(['select', 'exterior', 'curved', 'floors']);
+const visibleTools = orderedIds
+  .map(id => tools.find(t => t.id === id))
+  .filter((t): t is Tool => t !== undefined)
+  .filter(t => !p.balconyMode || allowedInBalcony.has(t.id));
   const availableTools = tools.filter(t => !orderedIds.includes(t.id));
   const moveTool = (id: string, delta: number) => {
     const next = [...orderedIds];
