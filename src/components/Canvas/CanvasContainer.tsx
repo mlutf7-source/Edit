@@ -239,8 +239,10 @@ interface Props {
   contours?: { id: string; polygon: Point[] }[];
   onCurvedDimWallClick?: (wall: Wall) => void;
   fitRequest?: number;
-  theme: ColorTheme;
-  }
+balconyMode?: boolean;
+balconyFloor?: number | null;
+theme: ColorTheme;
+}
 export const CanvasContainer: React.FC<Props> = (props) => {
   // ✅ فلترة العناصر حسب الدور النشط
   const activeFloor = props.activeFloor ?? 0;
