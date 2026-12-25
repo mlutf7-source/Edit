@@ -82,6 +82,8 @@ export function useAppState() {
 const [walls, setWalls] = useState<Wall[]>([]);
 const [mode, setMode] = useState<AppMode>('view');
 const [drawingType, setDrawingType] = useState<DrawingType>(null);
+    const [balconyMode, setBalconyMode] = useState(false);
+const [balconyFloor, setBalconyFloor] = useState<number | null>(null);
 // ✅ نوع الباب النشط
 const [currentDoorType, setCurrentDoorType] = useState<DoorType>('regular');
 // ✅ شكل العمود النشط
@@ -1226,7 +1228,28 @@ const handleStartDrawingBoundary = useCallback(() => {
       setDrawingType('helper-line');
         setMode('drawing');
         }, []);
+// ✅ دالة: بدء رسم حدود أرض منحنية
+const handleStartCurvedLandBoundary = useCallback(() => {
+  setDrawingType('curved-land-boundary');
+  setMode('drawing');
+}, []);
 
+// ✅ دالة: بدء وضع البلكونة على سقف دور محدد
+const handleStartBalconyMode = useCallback((floor: number) => {
+  setBalconyFloor(floor);
+  setBalconyMode(true);
+  setActiveFloor(floor);
+  setMode('drawing');
+  setDrawingType('exterior');
+}, []);
+
+// ✅ دالة: إنهاء وضع البلكونة
+const handleEndBalconyMode = useCallback(() => {
+  setBalconyMode(false);
+  setBalconyFloor(null);
+  setMode('view');
+  setDrawingType(null);
+}, []);
         // ✅ دالة 3: تحويل كل حدود الأرض إلى سور بسماكة 20 سم
         const handleBuildFenceOnBoundaries = useCallback(async () => {
           const boundaries = walls.filter(w => w.kind === 'land-boundary');
@@ -1779,8 +1802,14 @@ const { polygon } = computeContourProps(groupWalls);                            
 // ✅ دالة: تعيين الدور النشط
 const handleSetActiveFloor = useCallback((floor: number) => {
   if (floor < 0 || floor > maxFloor) return;
-    setActiveFloor(floor);
-    }, [maxFloor]);
+  if (balconyMode && balconyFloor !== null && floor !== balconyFloor) {
+    setBalconyMode(false);
+    setBalconyFloor(null);
+    setDrawingType(null);
+    setMode('view');
+  }
+  setActiveFloor(floor);
+}, [maxFloor, balconyMode, balconyFloor]);
 
     // ✅ دالة: إضافة دور فارغ جديد
     const handleAddFloor = useCallback(() => {
@@ -1970,6 +1999,11 @@ handleAddFloor,
 handleCopyFloor,
 handleDeleteFloor,
 handleTogglePreviousFloor,
+         handleStartCurvedLandBoundary,
+balconyMode,
+balconyFloor,
+handleStartBalconyMode,
+handleEndBalconyMode,
 // ✅ الأركان المقوسة
 roundCornerFirstWallId,
 roundedCorners,
