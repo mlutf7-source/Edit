@@ -45,6 +45,7 @@ export default function App() {
   // 🔧 اختيار ملف مشروع من داخل التطبيق
   const [showProjectPicker, setShowProjectPicker] = useState(false);
   const [showView3D, setShowView3D] = useState(false);
+  const [showBalconyFloorPicker, setShowBalconyFloorPicker] = useState(false);
     // نافذة مستقلة لتحديد حدود الأرض؛ لا تستخدم مسار استيراد الصور القديم.
   const [showBoundaryWindow, setShowBoundaryWindow] = useState(false);
   const [boundaryImageUrl, setBoundaryImageUrl] = useState<string | null>(null);
@@ -987,6 +988,19 @@ useEffect(() => {
 
   const [fitRequest, setFitRequest] = useState(0);
   const requestFit = () => setFitRequest(n => n + 1);
+  const handleStartBalconyPicker = () => {
+  if (state.balconyMode) {
+    state.handleEndBalconyMode();
+  } else {
+    setShowBalconyFloorPicker(true);
+  }
+};
+
+const handleStartBalconyMode = (floor: number) => {
+  state.handleStartBalconyMode(floor);
+  setShowBalconyFloorPicker(false);
+  requestFit();
+};
   const addTextDirect = async () => {
     state.setMode('view'); state.setDrawingType(null);
     const values = await studioFields('إضافة نص', [{label: 'أدخل النص'}]);
@@ -1450,6 +1464,15 @@ const pdf = async () => {
       snapIndicators={state.snapIndicators}
       onCurvedDimWallClick={state.handleCurvedDimWallClick}
       setSnapIndicators={state.setSnapIndicators}
+      balconyMode={state.balconyMode}
+balconyFloor={state.balconyFloor}
+contourHighlightIds={
+  state.balconyMode && state.balconyFloor !== null
+    ? state.walls
+        .filter(w => (w.floor ?? 0) === state.balconyFloor && w.type === 'exterior' && (!w.kind || w.kind === 'wall'))
+        .map(w => w.id)
+    : (state.selectedContourWalls?.map(w => w.id) ?? [])
+}
       theme={state.colorTheme}
     />
   );
@@ -1509,6 +1532,8 @@ const pdf = async () => {
       onSetColumnShape={state.handleSetColumnShape}
       onStartCurvedWall={state.handleStartCurvedWall}
       onStartDrawingBoundary={state.handleStartDrawingBoundary}
+      onStartCurvedLandBoundary={state.handleStartCurvedLandBoundary}
+onStartBalconyMode={handleStartBalconyPicker}
       onStartDrawingHelperLine={state.handleStartDrawingHelperLine}
       onBuildFenceOnBoundaries={state.handleBuildFenceOnBoundaries}
       onDeleteAllHelperLines={state.handleDeleteAllHelperLines}
@@ -3988,6 +4013,21 @@ style={{
 
       <div ref={canvasRef} className="edit-studio-canvas-area" style={{flex:1,minHeight:0,minWidth:0,position:'relative',overflow:'hidden'}}>
         <div className="studio-canvas-host">{canvas}</div>
+        {state.balconyMode && state.balconyFloor !== null && (
+  <div style={{
+    position: 'absolute', bottom: 16, left: '50%', transform: 'translateX(-50%)',
+    zIndex: 500, padding: '10px 16px', borderRadius: 10, background: '#087f8c',
+    color: '#fff', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 12,
+    boxShadow: '0 6px 20px rgba(0,0,0,0.35)'
+  }}>
+    <span>🏗 وضع البلكونة — سقف الدور {state.balconyFloor === 0 ? 'الأرضي' : state.balconyFloor}</span>
+    <button type="button" onClick={() => state.handleEndBalconyMode()}
+      style={{ padding: '6px 12px', borderRadius: 6, border: '1px solid #fff',
+        background: 'transparent', color: '#fff', fontWeight: 700, cursor: 'pointer', fontSize: 12 }}>
+      إنهاء
+    </button>
+  </div>
+)}
         {!state.showQuantities && <QuantitiesPanel {...quantities} display="all" />}
         <StudioDrawingRail
           mode={state.mode}
@@ -3995,6 +4035,9 @@ style={{
           onStartDrawing={type=>{state.setDrawingType(type);state.setMode('drawing');}}
           onCurvedWall={state.handleStartCurvedWall}
           onBoundary={state.handleStartDrawingBoundary}
+          balconyMode={state.balconyMode}
+onStartBalconyMode={handleStartBalconyPicker}
+onStartCurvedLandBoundary={state.handleStartCurvedLandBoundary}
           onHelperLine={state.handleStartDrawingHelperLine}
           onFence={state.handleBuildFenceOnBoundaries}
           onStairs={state.handleOpenMultiStairDialog}
@@ -4002,7 +4045,10 @@ style={{
           onAxes={state.handleAddAxesFromWalls}
           showFloorsPanel={showFloorsPanel}
           onToggleFloorsPanel={() => setShowFloorsPanel(v => !v)}
-          onCancel={()=>{state.setMode('view');state.setDrawingType(null);}}
+          onCancel={()=>{
+  if (state.balconyMode) state.handleEndBalconyMode();
+  else { state.setMode('view'); state.setDrawingType(null); }
+}}
         />
       </div>
 
@@ -4326,6 +4372,36 @@ style={{
           onClose={() => setShowView3D(false)}
         />
       )}
+      {/* نافذة اختيار سقف البلكونة */}
+{showBalconyFloorPicker && (
+  <div className="studio-ui-modal-backdrop" role="presentation"
+    onMouseDown={e => { if (e.target === e.currentTarget) setShowBalconyFloorPicker(false); }}
+    style={{ position: 'fixed', inset: 0, zIndex: 13000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, background: 'rgba(0,0,0,0.65)' }}>
+    <div className="studio-ui-modal" role="dialog" aria-modal="true" aria-label="رسم البلكونات" dir="rtl"
+      style={{ position: 'relative', width: 'min(420px, 100%)', maxHeight: 'calc(100dvh - 32px)', overflowY: 'auto',
+        padding: 20, background: '#fff', color: '#173247', borderRadius: 14, boxShadow: '0 16px 48px rgba(0,0,0,.35)' }}>
+      <div className="studio-ui-modal-header">
+        <strong>🏗 رسم البلكونات</strong>
+        <button type="button" aria-label="إغلاق" onClick={() => setShowBalconyFloorPicker(false)}>×</button>
+      </div>
+      <p className="studio-ui-modal-description">
+        اختر سقف الدور الذي تريد إضافة البلكونة عليه. ثم استخدم «جدار خارجي» أو «جدار منحني» لرسم البلكونة.
+      </p>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
+        {Array.from({ length: state.maxFloor + 1 }, (_, i) => i).reverse().map(floor => (
+          <button key={floor} type="button" onClick={() => handleStartBalconyMode(floor)}
+            style={{ padding: '12px 14px', borderRadius: 9, border: '1px solid #087f8c',
+              background: '#fff', color: '#087f8c', fontWeight: 700, fontSize: 14, cursor: 'pointer', textAlign: 'right' }}>
+            سقف الدور {floor === 0 ? 'الأرضي' : `الـ ${floor}`}
+          </button>
+        ))}
+      </div>
+      <div className="studio-ui-modal-actions" style={{ justifyContent: 'flex-end' }}>
+        <button type="button" onClick={() => setShowBalconyFloorPicker(false)}>إلغاء</button>
+      </div>
+    </div>
+  </div>
+)}
     </div>
   );
 }
