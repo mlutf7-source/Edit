@@ -319,70 +319,68 @@ const faceSnap = findSnapToFace(end, wallSnapCandidates, undefined, SNAP);
     setD(newState);
   }, [onAdd, walls, orthogonalMode, balconyMode]);
 
-  const finish = useCallback(() => {
-    const cur = ref.current;
-    if (!cur.active || !cur.start || !cur.end || !cur.type) { reset(); return; }
-    if (cur.type === 'curved-wall' || cur.type === 'curved-land-boundary') {
-  // يدخل وضع انتظار نصف القطر
+const finish = useCallback(() => {
+  const cur = ref.current;
+  if (!cur.active || !cur.start || !cur.end || !cur.type) { reset(); return; }
+  if (cur.type === 'curved-wall' || cur.type === 'curved-land-boundary') {
+    if (distance(cur.start, cur.end) < 0.1) { reset(); return; }
+    if (!cur.curveRadius) {
+      const chord = distance(cur.start, cur.end);
+      const defaultRadius = Math.max(chord, 2);
+      const waitingState: DrawState = { ...cur, curveRadius: defaultRadius };
+      ref.current = waitingState;
+      setD(waitingState);
     }
-      if (distance(cur.start, cur.end) < 0.1) { reset(); return; }
-      if (!cur.curveRadius) {
-        const chord = distance(cur.start, cur.end);
-        const defaultRadius = Math.max(chord, 2);
-        const waitingState: DrawState = { ...cur, curveRadius: defaultRadius };
-        ref.current = waitingState;
-        setD(waitingState);
-      }
-      return;
-    }
+    return;
+  }
 
-    if (distance(cur.start, cur.end) < 0.1) {
-      const newState = { ...cur, end: { ...cur.start } };
-      ref.current = newState;
-      setD(newState);
-      return;
-    }
-
-    const anchor = cur.originalStart ?? cur.start;
-
-    // ✅ orthogonal snap عند الإنهاء — يطبّق 0/90 على النقطة النهائية
-    let finalEnd: Point = { ...cur.end };
-    if (orthogonalMode) {
-      const angle = getAngle(anchor, cur.end);
-      const snapped = snapAngle(angle, Math.PI / 4);
-      const isHorizontal =
-        Math.abs(snapped) < 0.001 || Math.abs(snapped - Math.PI) < 0.001;
-      finalEnd = isHorizontal
-        ? { x: cur.end.x, y: anchor.y }
-        : { x: anchor.x, y: cur.end.y };
-    }
-
-    const prevWall = findPrevWall(walls, cur.type);
-    const normalSign = computeNormalSign(anchor, finalEnd, prevWall);
-
-    const newWall: Wall = {
-      id: uuidv4(),
-      start: { ...anchor },
-      end: { ...finalEnd },
-      thickness: getThickness(cur.type),
-      type: getWallType(cur.type),
-      normalSign,
-      lockDirection: false,
-      lockLength: false,
-      lockMove: true,
-      kind: getKind(cur.type, balconyMode),
-    };
-
-    onAdd(newWall);
-    setLastWallId(newWall.id);
-
-    const newState: DrawState = {
-      active: true, type: cur.type,
-      originalStart: { ...finalEnd }, start: { ...finalEnd }, end: { ...finalEnd },
-    };
+  if (distance(cur.start, cur.end) < 0.1) {
+    const newState = { ...cur, end: { ...cur.start } };
     ref.current = newState;
     setD(newState);
-  }, [onAdd, reset, walls, orthogonalMode, balconyMode]);
+    return;
+  }
+
+  const anchor = cur.originalStart ?? cur.start;
+
+  // ✅ orthogonal snap عند الإنهاء — يطبّق 0/90 على النقطة النهائية
+  let finalEnd: Point = { ...cur.end };
+  if (orthogonalMode) {
+    const angle = getAngle(anchor, cur.end);
+    const snapped = snapAngle(angle, Math.PI / 4);
+    const isHorizontal =
+      Math.abs(snapped) < 0.001 || Math.abs(snapped - Math.PI) < 0.001;
+    finalEnd = isHorizontal
+      ? { x: cur.end.x, y: anchor.y }
+      : { x: anchor.x, y: cur.end.y };
+  }
+
+  const prevWall = findPrevWall(walls, cur.type);
+  const normalSign = computeNormalSign(anchor, finalEnd, prevWall);
+
+  const newWall: Wall = {
+    id: uuidv4(),
+    start: { ...anchor },
+    end: { ...finalEnd },
+    thickness: getThickness(cur.type),
+    type: getWallType(cur.type),
+    normalSign,
+    lockDirection: false,
+    lockLength: false,
+    lockMove: true,
+    kind: getKind(cur.type, balconyMode),
+  };
+
+  onAdd(newWall);
+  setLastWallId(newWall.id);
+
+  const newState: DrawState = {
+    active: true, type: cur.type,
+    originalStart: { ...finalEnd }, start: { ...finalEnd }, end: { ...finalEnd },
+  };
+  ref.current = newState;
+  setD(newState);
+}, [onAdd, reset, walls, orthogonalMode, balconyMode]);
 
   const updateLastWallEnd = useCallback((newEnd: Point) => {
     const cur = ref.current;
