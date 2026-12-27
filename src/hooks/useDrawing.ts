@@ -428,6 +428,10 @@ const finish = useCallback(() => {
   setD(newState);
 }, [onAdd, reset, balconyMode]);
 
+  const cancelCurveRadius = useCallback(() => {
+    reset();
+  }, [reset]);
+
   return {
     isDrawing: d.active, drawingType: d.type,
     tempStart: d.start, tempEnd: d.end,
@@ -437,4 +441,4 @@ const finish = useCallback(() => {
     lastWallId, begin, move, finish, finishWithLength,
     cancel: reset, updateLastWallEnd,
   };
-    }
+}
