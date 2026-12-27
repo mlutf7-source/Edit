@@ -87,6 +87,7 @@ interface Props {
                                                                                                                                               axes, onUpdateAxis, stairElementEdit,
                                                                                                                                                 activeFloor = 0,
                                                                                                                                                   orthogonalMode = false,
+                                                                                                                                balconyMode = false,
                                                                                                                                 setSnapIndicators,
                                                                                                                                                   }: Props) {
                                                                                                                                                     const containerRef = useRef<HTMLDivElement>(null);
