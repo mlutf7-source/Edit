@@ -125,8 +125,15 @@ export function useDrawing(
   const ref = useRef(d);
   ref.current = d;
   const [lastWallId, setLastWallId] = useState<string | null>(null);
+const lastBalconyRef = useRef<{ contourId: string; end: Point } | null>(null);
 
-  const reset = useCallback(() => {
+useEffect(() => {
+  if (!balconyMode) {
+    lastBalconyRef.current = null;
+  }
+}, [balconyMode]);
+
+const reset = useCallback(() => {
     const newState: DrawState = { active: false, type: null, originalStart: null, start: null, end: null, awaitingCurveSide: false };
     ref.current = newState;
     setD(newState);
@@ -295,26 +302,35 @@ const faceSnap = findSnapToFace(end, wallSnapCandidates, undefined, SNAP);
     const prevWall = findPrevWall(walls, cur.type);
     const normalSign = computeNormalSign(anchor, end, prevWall);
 
-    const newWall: Wall = {
-      id: uuidv4(),
-      start: { ...anchor },
-      end,
-      thickness: getThickness(cur.type),
-      type: getWallType(cur.type),
-      normalSign,
-      lockDirection: false,
-      lockLength: false,
-      lockMove: true,
-      kind: getKind(cur.type, balconyMode),
-    };
+    let contourId: string | undefined;
+if (balconyMode) {
+  const last = lastBalconyRef.current;
+  const isContinuous = last && Math.hypot(anchor.x - last.end.x, anchor.y - last.end.y) < 0.5;
+  contourId = isContinuous ? last.contourId : `balcony-${crypto.randomUUID()}`;
+  lastBalconyRef.current = { contourId, end: { ...end } };
+}
 
-    onAdd(newWall);
-    setLastWallId(newWall.id);
+const newWall: Wall = {
+  id: uuidv4(),
+  start: { ...anchor },
+  end,
+  thickness: getThickness(cur.type),
+  type: getWallType(cur.type),
+  normalSign,
+  lockDirection: false,
+  lockLength: false,
+  lockMove: true,
+  kind: getKind(cur.type, balconyMode),
+  ...(contourId ? { contourId } : {}),
+};
 
-    const newState: DrawState = {
-      active: true, type: cur.type,
-      originalStart: { ...end }, start: { ...end }, end: { ...end },
-    };
+onAdd(newWall);
+setLastWallId(newWall.id);
+
+const newState: DrawState = {
+  active: true, type: cur.type,
+  originalStart: { ...end }, start: { ...end }, end: { ...end },
+};
     ref.current = newState;
     setD(newState);
   }, [onAdd, walls, orthogonalMode, balconyMode]);
@@ -358,26 +374,35 @@ const finish = useCallback(() => {
   const prevWall = findPrevWall(walls, cur.type);
   const normalSign = computeNormalSign(anchor, finalEnd, prevWall);
 
-  const newWall: Wall = {
-    id: uuidv4(),
-    start: { ...anchor },
-    end: { ...finalEnd },
-    thickness: getThickness(cur.type),
-    type: getWallType(cur.type),
-    normalSign,
-    lockDirection: false,
-    lockLength: false,
-    lockMove: true,
-    kind: getKind(cur.type, balconyMode),
-  };
+ let contourId: string | undefined;
+if (balconyMode) {
+  const last = lastBalconyRef.current;
+  const isContinuous = last && Math.hypot(anchor.x - last.end.x, anchor.y - last.end.y) < 0.5;
+  contourId = isContinuous ? last.contourId : `balcony-${crypto.randomUUID()}`;
+  lastBalconyRef.current = { contourId, end: { ...finalEnd } };
+}
 
-  onAdd(newWall);
-  setLastWallId(newWall.id);
+const newWall: Wall = {
+  id: uuidv4(),
+  start: { ...anchor },
+  end: { ...finalEnd },
+  thickness: getThickness(cur.type),
+  type: getWallType(cur.type),
+  normalSign,
+  lockDirection: false,
+  lockLength: false,
+  lockMove: true,
+  kind: getKind(cur.type, balconyMode),
+  ...(contourId ? { contourId } : {}),
+};
 
-  const newState: DrawState = {
-    active: true, type: cur.type,
-    originalStart: { ...finalEnd }, start: { ...finalEnd }, end: { ...finalEnd },
-  };
+onAdd(newWall);
+setLastWallId(newWall.id);
+
+const newState: DrawState = {
+  active: true, type: cur.type,
+  originalStart: { ...finalEnd }, start: { ...finalEnd }, end: { ...finalEnd },
+};
   ref.current = newState;
   setD(newState);
 }, [onAdd, reset, walls, orthogonalMode, balconyMode]);
@@ -411,13 +436,22 @@ const finish = useCallback(() => {
   if (!cur.active || (cur.type !== 'curved-wall' && cur.type !== 'curved-land-boundary') || !cur.curveRadius || !cur.start || !cur.end) { reset(); return; }
   const chord = distance(cur.start, cur.end);
   if (cur.curveRadius <= chord / 2) { reset(); return; }
-  const newWall: Wall = {
-    id: uuidv4(), start: { ...cur.start }, end: { ...cur.end },
-    thickness: getThickness(cur.type),
-    curveRadius: cur.curveRadius, curveSide: side,
-    type: getWallType(cur.type), normalSign: side, lockDirection: false, lockLength: false, lockMove: true,
-    kind: getKind(cur.type, balconyMode),
-  };
+  let contourId: string | undefined;
+if (balconyMode) {
+  const last = lastBalconyRef.current;
+  const isContinuous = last && Math.hypot(cur.start.x - last.end.x, cur.start.y - last.end.y) < 0.5;
+  contourId = isContinuous ? last.contourId : `balcony-${crypto.randomUUID()}`;
+  lastBalconyRef.current = { contourId, end: { ...cur.end } };
+}
+
+const newWall: Wall = {
+  id: uuidv4(), start: { ...cur.start }, end: { ...cur.end },
+  thickness: getThickness(cur.type),
+  curveRadius: cur.curveRadius, curveSide: side,
+  type: getWallType(cur.type), normalSign: side, lockDirection: false, lockLength: false, lockMove: true,
+  kind: getKind(cur.type, balconyMode),
+  ...(contourId ? { contourId } : {}),
+};
   onAdd(newWall);
   setLastWallId(newWall.id);
   const newState: DrawState = {
