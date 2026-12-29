@@ -222,12 +222,12 @@ interface Props {
   onUpdateRoundedCorner?: (id: string, radius: number) => void;
   onCommitRoundedCorner?: () => void;
   onDeleteRoundedCorner?: (id: string) => void;
-  
+
   onUndo: () => void;
   onRedo: () => void;
   canUndo: boolean;
   canRedo: boolean;
-  
+
   // ✅ ربط الجدران (Contour)
   joinWallsPending?: string[];
   onJoinWallClick?: (wallId: string) => boolean;
@@ -388,7 +388,7 @@ useEffect(() => {
     if (!rect) return null;
     return screenToWorld(event.clientX - rect.left, event.clientY - rect.top, rect.width, rect.height, view.zoom, view.offsetX, view.offsetY);
   };
-  const onDrawingStagePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    const onDrawingStagePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
   // ✅ الإضافة الجديدة: وضع تحديد المنطقة
   if (imageToolMode === 'select-region') {
     event.preventDefault();
@@ -605,19 +605,19 @@ const extractSelectedRegion = async () => {
   }
 
   setExtractingImageLines(true);
-  
+
   try {
     // ✅ استدعاء خوارزمية OpenCV الخاصة بك مع تمرير المنطقة
     const extraction = await extractRasterLinePaths(image.url, { region });
-    
+
     // 3. تحويل النقاط المستخرجة من بكسلات الصورة إلى إحداثيات العالم (المسقط)
     const paths = extraction.paths.map(path => path.map(p => {
       const localX = (p.x / img.naturalWidth - 0.5) * image.width;
       const localY = (p.y / img.naturalHeight - 0.5) * image.height;
-      
+
       const wx = centerX + localX * Math.cos(rotation) - localY * Math.sin(rotation);
       const wy = centerY + localX * Math.sin(rotation) + localY * Math.cos(rotation);
-      
+
       return { x: wx, y: wy };
     }));
 
@@ -627,8 +627,8 @@ const extractSelectedRegion = async () => {
     }
 
     setVectorPreview(paths);
-    setSelectedPreviewPathIds(new Set([0])); 
-    setImageToolMode(null); 
+    setSelectedPreviewPathIds(new Set([0]));
+    setImageToolMode(null);
     studioNotify('تم استخراج حدود الأرض بنجاح. يمكنك الآن اعتمادها.');
   } catch (error) {
     studioNotify(error instanceof Error ? error.message : 'تعذر استخراج المنطقة المحددة.');
@@ -920,7 +920,7 @@ const extractAllImageLines = async () => {
       return false;
   }
 };
-// ==========================================
+  // ==========================================
 // تجهيز مساحة رسم مستقلة لتصدير PDF
 // ==========================================
 const [pdfRender, setPdfRender] =
@@ -1028,7 +1028,7 @@ if (drawing.isDrawing && drawing.tempEnd) {
     if (!movingPt) return null;
     let best: { pt: Point; dist: number } | null = null;
     for (const w of filteredWalls) {
-      
+
       if (w.id === sel.id) continue; // تخطّي الجدار نفسه
       for (const ep of [w.start, w.end]) {
         const d = Math.hypot(movingPt.x - ep.x, movingPt.y - ep.y);
@@ -1098,7 +1098,7 @@ const curvedWallChord = (drawing.tempStart && drawing.tempEnd)
   ? Math.hypot(drawing.tempEnd.x - drawing.tempStart.x, drawing.tempEnd.y - drawing.tempStart.y)
   : 0;
 const curvedWallMinRadius = curvedWallChord / 2 + 0.01;
-  
+
 const previousClipId = useRef<string | null>(null);
 
 useEffect(() => {
@@ -1119,7 +1119,7 @@ useEffect(() => {
 
   previousClipId.current = id;
 }, [props.clipFrame?.id, props.layers.clipFrame]);
-  
+
     return (
     <div className="studio-canvas-container">
       {offsetOperation && (
@@ -1160,7 +1160,7 @@ useEffect(() => {
           onCancel={drawing.cancelCurveRadius}
         />
       )}
-      
+
 {toolActive && (
 
 <div
@@ -1181,8 +1181,7 @@ useEffect(() => {
   }}
 >
 
-    
-        
+
           <button onClick={() => { drawing.cancel(); props.onModeChange('view'); props.onCancelTool(); }} style={{ padding: '8px 14px', borderRadius: 8, border: '2px solid #f44', background: '#f44', color: '#fff', fontWeight: 700, cursor: 'pointer', fontSize: 14, boxShadow: '0 2px 6px rgba(0,0,0,0.2)' }}>✖ إلغاء الأداة</button>
           {drawing.lastWallId && props.mode === 'drawing' && (() => {
             // ✅ حساب الطول الحي (المسافة بين tempStart و tempEnd)
@@ -1218,14 +1217,16 @@ useEffect(() => {
                     const raw = e.currentTarget.value.replace(',', '.');
                     const val = parseFloat(raw);
                     if (!isNaN(val) && val > 0.01) {
-                      const wall = props.walls.find(w => w.id === drawing.lastWallId);
+                      // ✅ الإصلاح: البحث في جدران الدور الحالي فقط (وليس كل الأدوار)
+                      const wall = filteredWalls.find(w => w.id === drawing.lastWallId);
                       if (wall) {
                         const len = Math.hypot(wall.end.x - wall.start.x, wall.end.y - wall.start.y);
                         if (len > 0) {
                           const dirX = (wall.end.x - wall.start.x) / len;
                           const dirY = (wall.end.y - wall.start.y) / len;
                           const newEnd = { x: wall.start.x + dirX * val, y: wall.start.y + dirY * val };
-                          props.onWallsChange(props.walls.map(w => w.id === wall.id ? { ...w, end: newEnd } : w));
+                          // ✅ الإصلاح: تمرير جدران الدور الحالي فقط (وليس props.walls)
+                          props.onWallsChange(filteredWalls.map(w => w.id === wall.id ? { ...w, end: newEnd } : w));
                           drawing.updateLastWallEnd(newEnd);
                         }
                       }
@@ -1333,11 +1334,11 @@ useEffect(() => {
           /></FloatingProperties>
         );
       })()}
-      
+
 {props.clipFrame &&
   props.layers.clipFrame &&
   setup.clipFrameEdit.selectedClipFrameId === props.clipFrame.id && (
-  
+
     <div
       className="studio-object-actions"
       dir="rtl"
@@ -1379,7 +1380,7 @@ useEffect(() => {
       </button>
     </div>
   )}
-      
+
       <div className="studio-canvas-workspace">
         {/* ✅ أزرار التحكم بالصورة المستوردة (تظهر عند التحديد) */}
         {props.layers.planImage && props.planImage?.isSelected && (
@@ -1403,19 +1404,19 @@ useEffect(() => {
             onPointerDown={e => e.stopPropagation()}
             onPointerUp={e => e.stopPropagation()}
           >
-            <button 
-  type="button" 
-  onClick={() => { 
-    setImageToolMode('select-region'); 
-    setVectorPreview(null); 
+            <button
+  type="button"
+  onClick={() => {
+    setImageToolMode('select-region');
+    setVectorPreview(null);
     setSelectionBox(null);
-  }} 
+  }}
   style={{
-    padding:'8px 10px', 
-    borderRadius:8, 
-    border:'1px solid #0ea5e9', 
-    background: imageToolMode === 'select-region' ? '#0ea5e9' : '#10283d', 
-    color:'#fff', 
+    padding:'8px 10px',
+    borderRadius:8,
+    border:'1px solid #0ea5e9',
+    background: imageToolMode === 'select-region' ? '#0ea5e9' : '#10283d',
+    color:'#fff',
     fontWeight:700
   }}
 >
@@ -1429,18 +1430,18 @@ useEffect(() => {
               onClick={() => {
                 const currentRotation = props.planImage!.rotation || 0;
                 const newRotation = (currentRotation + Math.PI / 2) % (Math.PI * 2);
-                
+
 if (!props.planImage!.locked) {
   props.setPlanImage({
     ...props.planImage!,
     rotation: newRotation
   });
 }
-                
+
               }}
               style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #22d3ee', background: '#10283d', color: '#67e8f9', cursor: 'pointer', fontWeight: 700, fontSize: 13 }}
             >🔄 تدوير 90°</button>
-            
+
 
 <button
   type="button"
@@ -1465,8 +1466,8 @@ if (!props.planImage!.locked) {
 >
   {props.planImage.locked ? '🔓 فك القفل' : '🔒 قفل'}
 </button>
-            
-    
+
+
             <button
               onClick={async () => {
                 if (await studioConfirm('حذف الصورة المستوردة؟')) {
@@ -1522,15 +1523,15 @@ if (!props.planImage!.locked) {
           floorHeights={props.floorHeights}
           onSetFloorHeight={props.onSetFloorHeight}
         />
-        <div 
-  ref={containerRef} 
-  data-floor-plan-stage="true" 
-  data-zoom={view.zoom} 
-  data-offset-x={view.offsetX} 
-  data-offset-y={view.offsetY} 
-  style={{ width: '100%', height: '100%', touchAction: 'none', overflow: 'hidden', position: 'relative', cursor: imageToolMode ? 'crosshair' : toolActive ? 'crosshair' : props.mode === 'edit' ? 'move' : 'grab' }} 
-  onPointerDown={onDrawingStagePointerDown} 
-  
+        <div
+  ref={containerRef}
+  data-floor-plan-stage="true"
+  data-zoom={view.zoom}
+  data-offset-x={view.offsetX}
+  data-offset-y={view.offsetY}
+  style={{ width: '100%', height: '100%', touchAction: 'none', overflow: 'hidden', position: 'relative', cursor: imageToolMode ? 'crosshair' : toolActive ? 'crosshair' : props.mode === 'edit' ? 'move' : 'grab' }}
+  onPointerDown={onDrawingStagePointerDown}
+
   onPointerMove={imageToolMode === 'select-region' ? (e) => {
     if (!selectionStartRef.current) return;
     const point = pointFromPointer(e);
@@ -1541,19 +1542,19 @@ if (!props.planImage!.locked) {
       w: Math.abs(selectionStartRef.current.x - point.x),
       h: Math.abs(selectionStartRef.current.y - point.y),
     });
-  } : (imageToolMode ? undefined : events.onPointerMove)} 
-  
+  } : (imageToolMode ? undefined : events.onPointerMove)}
+
   onPointerUp={imageToolMode === 'select-region' ? () => {
     if (!selectionStartRef.current) return;
     selectionStartRef.current = null;
-    if (selectionBox && selectionBox.w > 0.1 && selectionBox.h > 0.1) { 
-      void extractSelectedRegion(); 
+    if (selectionBox && selectionBox.w > 0.1 && selectionBox.h > 0.1) {
+      void extractSelectedRegion();
     } else {
-      setSelectionBox(null); 
+      setSelectionBox(null);
     }
-  } : (imageToolMode ? undefined : events.onPointerUp)} 
-  
-  onPointerCancel={imageToolMode ? undefined : events.onPointerUp} 
+  } : (imageToolMode ? undefined : events.onPointerUp)}
+
+  onPointerCancel={imageToolMode ? undefined : events.onPointerUp}
 >
           <CanvasLayers
             darkCanvas={darkCanvas}
@@ -1604,7 +1605,7 @@ if (!props.planImage!.locked) {
           {(imageToolMode||vectorPreview) && <svg aria-hidden="true" style={{position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none',overflow:'visible'}}>
             {/* ✅ رسم مستطيل التحديد أثناء السحب */}
 {selectionBox && (
-  <rect 
+  <rect
     x={worldToScreen(selectionBox.x, selectionBox.y, size.w, size.h, view.zoom, view.offsetX, view.offsetY).x}
     y={worldToScreen(selectionBox.x, selectionBox.y, size.w, size.h, view.zoom, view.offsetX, view.offsetY).y}
     width={selectionBox.w * PX_PER_METER * view.zoom}
@@ -1639,19 +1640,19 @@ if (!props.planImage!.locked) {
             onZoomIn={() => events.zoomAtPoint(size.w / 2, size.h / 2, 1.2)}
             onZoomOut={() => events.zoomAtPoint(size.w / 2, size.h / 2, 1 / 1.2)}
             onReset={reset}
-            
+
 showZoom={true}
-            
+
             orthogonalMode={props.orthogonalMode}
-            
+
             onToggleOrthogonal={props.onToggleOrthogonal}
             onUndo={props.onUndo}
             onRedo={props.onRedo}
             canUndo={props.canUndo}
             canRedo={props.canRedo}
-            
+
           />
-          
+
         </div>
       </div>
       {/* ==========================================
