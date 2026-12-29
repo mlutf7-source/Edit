@@ -34,11 +34,11 @@ export interface FootprintResult {
 export function extractBuildingFootprint(
   walls: Wall[],
 ): FootprintResult {
-  const exteriorWalls = walls.filter(
-    w =>
-      w.type === 'exterior' &&
-      (w.kind === undefined || w.kind === 'wall'),
-  );
+ const exteriorWalls = walls.filter(
+  w =>
+    w.type === 'exterior' &&
+    (w.kind === undefined || w.kind === 'wall' || w.kind === 'balcony'),
+);
 
   // 🔄 تم التراجع — الشرط الأصلي (3 جدران فقط)
   if (exteriorWalls.length < 3) {
@@ -148,8 +148,8 @@ export function getEdgeInfos(polygon: Point[]): EdgeInfo[] {
 // ✅ دالة الأسقف المتعددة (مُعادة للحالة المستقرة — بدون شرط hasCurved)
 export function extractAllBuildingFootprints(walls: Wall[]): FootprintResult[] {
   const exteriorWalls = walls.filter(
-    w => w.type === 'exterior' && (w.kind === undefined || w.kind === 'wall')
-  );
+  w => w.type === 'exterior' && (w.kind === undefined || w.kind === 'wall' || w.kind === 'balcony')
+);
 
   if (exteriorWalls.length < 3) return [];
 
