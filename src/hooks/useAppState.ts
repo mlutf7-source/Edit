@@ -1235,14 +1235,18 @@ const handleStartCurvedLandBoundary = useCallback(() => {
 }, []);
 
 // ✅ دالة: بدء وضع البلكونة على سقف دور محدد
-const handleStartBalconyMode = useCallback((floor: number) => {
-  setBalconyFloor(floor);
+// ملاحظة: البلكونة على سقف الدور N تُرسم في مسقط الدور N+1 (لأنها تُفتح منه)
+const handleStartBalconyMode = useCallback((roofFloor: number) => {
+  if (roofFloor + 1 > maxFloor) {
+    studioNotify('لا يمكن إضافة بلكونة على سقف آخر دور — لا يوجد دور فوقه.');
+    return;
+  }
+  setBalconyFloor(roofFloor);
   setBalconyMode(true);
-  setActiveFloor(floor);
+  setActiveFloor(roofFloor + 1);   // ← التبديل للدور الذي فوق السقف
   setMode('drawing');
   setDrawingType('exterior');
-}, []);
-
+}, [maxFloor]);
 // ✅ دالة: إنهاء وضع البلكونة
 const handleEndBalconyMode = useCallback(() => {
   setBalconyMode(false);
@@ -1802,7 +1806,9 @@ const { polygon } = computeContourProps(groupWalls);                            
 // ✅ دالة: تعيين الدور النشط
 const handleSetActiveFloor = useCallback((floor: number) => {
   if (floor < 0 || floor > maxFloor) return;
-  if (balconyMode && balconyFloor !== null && floor !== balconyFloor) {
+  // في وضع البلكونة، activeFloor = balconyFloor + 1
+  // إذا حاول المستخدم التبديل لأي دور آخر → إنهاء وضع البلكونة
+  if (balconyMode && balconyFloor !== null && floor !== balconyFloor + 1) {
     setBalconyMode(false);
     setBalconyFloor(null);
     setDrawingType(null);
