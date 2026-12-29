@@ -1467,11 +1467,7 @@ const pdf = async () => {
       balconyMode={state.balconyMode}
 balconyFloor={state.balconyFloor}
 contourHighlightIds={
-  state.balconyMode && state.balconyFloor !== null
-    ? state.walls
-        .filter(w => (w.floor ?? 0) === state.balconyFloor && w.type === 'exterior' && (!w.kind || w.kind === 'wall'))
-        .map(w => w.id)
-    : (state.selectedContourWalls?.map(w => w.id) ?? [])
+  state.selectedContourWalls?.map(w => w.id) ?? []
 }
       theme={state.colorTheme}
     />
