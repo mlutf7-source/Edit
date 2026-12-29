@@ -4020,7 +4020,10 @@ style={{
     color: '#fff', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 12,
     boxShadow: '0 6px 20px rgba(0,0,0,0.35)'
   }}>
-    <span>🏗 وضع البلكونة — سقف الدور {state.balconyFloor === 0 ? 'الأرضي' : state.balconyFloor}</span>
+    <span>
+  🏗 وضع البلكونة — سقف الدور {state.balconyFloor === 0 ? 'الأرضي' : state.balconyFloor}
+  {' — '}مسقط الدور {state.balconyFloor + 1}
+</span>
     <button type="button" onClick={() => state.handleEndBalconyMode()}
       style={{ padding: '6px 12px', borderRadius: 6, border: '1px solid #fff',
         background: 'transparent', color: '#fff', fontWeight: 700, cursor: 'pointer', fontSize: 12 }}>
@@ -4388,14 +4391,25 @@ onStartCurvedLandBoundary={state.handleStartCurvedLandBoundary}
         اختر سقف الدور الذي تريد إضافة البلكونة عليه. ثم استخدم «جدار خارجي» أو «جدار منحني» لرسم البلكونة.
       </p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
-        {Array.from({ length: state.maxFloor + 1 }, (_, i) => i).reverse().map(floor => (
-          <button key={floor} type="button" onClick={() => handleStartBalconyMode(floor)}
-            style={{ padding: '12px 14px', borderRadius: 9, border: '1px solid #087f8c',
-              background: '#fff', color: '#087f8c', fontWeight: 700, fontSize: 14, cursor: 'pointer', textAlign: 'right' }}>
-            سقف الدور {floor === 0 ? 'الأرضي' : `الـ ${floor}`}
-          </button>
-        ))}
-      </div>
+  {state.maxFloor === 0 ? (
+    <p style={{ margin: 0, padding: 12, background: '#fff3cd', color: '#856404',
+      border: '1px solid #ffeeba', borderRadius: 8, fontSize: 13, lineHeight: 1.7 }}>
+      لا يمكن إضافة بلكونة — لا يوجد دور فوق أي سقف. أضف دوراً أولاً من زر «الأدوار».
+    </p>
+  ) : (
+    Array.from({ length: state.maxFloor }, (_, i) => i).reverse().map(roofFloor => (
+      <button key={roofFloor} type="button" onClick={() => handleStartBalconyMode(roofFloor)}
+        style={{ padding: '12px 14px', borderRadius: 9, border: '1px solid #087f8c',
+          background: '#fff', color: '#087f8c', fontWeight: 700, fontSize: 14,
+          cursor: 'pointer', textAlign: 'right' }}>
+        سقف الدور {roofFloor === 0 ? 'الأرضي' : `الـ ${roofFloor}`}
+        <span style={{ fontSize: 11, color: '#666', marginRight: 8 }}>
+          (رسم في مسقط الدور {roofFloor + 1})
+        </span>
+      </button>
+    ))
+  )}
+</div>
       <div className="studio-ui-modal-actions" style={{ justifyContent: 'flex-end' }}>
         <button type="button" onClick={() => setShowBalconyFloorPicker(false)}>إلغاء</button>
       </div>
