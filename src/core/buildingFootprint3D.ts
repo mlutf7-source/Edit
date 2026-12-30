@@ -148,37 +148,88 @@ export function getEdgeInfos(polygon: Point[]): EdgeInfo[] {
 // ✅ دالة الأسقف المتعددة (مُعادة للحالة المستقرة — بدون شرط hasCurved)
 export function extractAllBuildingFootprints(walls: Wall[]): FootprintResult[] {
   const exteriorWalls = walls.filter(
-  w => w.type === 'exterior' && (w.kind === undefined || w.kind === 'wall' || w.kind === 'balcony')
-);
+    w => w.type === 'exterior' && (w.kind === undefined || w.kind === 'wall' || w.kind === 'balcony')
+  );
 
   if (exteriorWalls.length < 3) return [];
 
+  // 1) مجموعة الحلقات المرتبطة بـ contourId
   const contourGroups = new Map<string, Wall[]>();
+  // 2) جدران بلكونة بلا contourId — ستُجمَّع بالتقارب
+  const freeBalconyWalls: Wall[] = [];
+  // 3) جدران عادية بلا contourId — ستُجمَّع بالتقارب
+  const freeNormalWalls: Wall[] = [];
+
   for (const wall of exteriorWalls) {
-    if (!wall.contourId) continue;
-    if (!contourGroups.has(wall.contourId)) {
-      contourGroups.set(wall.contourId, []);
+    if (wall.contourId) {
+      if (!contourGroups.has(wall.contourId)) contourGroups.set(wall.contourId, []);
+      contourGroups.get(wall.contourId)!.push(wall);
+    } else if (wall.kind === 'balcony') {
+      freeBalconyWalls.push(wall);
+    } else {
+      freeNormalWalls.push(wall);
     }
-    contourGroups.get(wall.contourId)!.push(wall);
   }
 
-  const validGroups: Wall[][] = [];
+  // تجميع بالتقارب المكاني (endpoints متقاربة < 50 سم)
+  const groupByProximity = (list: Wall[]): Wall[][] => {
+    const groups: Wall[][] = [];
+    const remaining = new Set(list.map(w => w.id));
+    const byId = new Map(list.map(w => [w.id, w]));
+    const TOL = 0.5;
+    while (remaining.size > 0) {
+      const firstId = remaining.values().next().value!;
+      const group: Wall[] = [byId.get(firstId)!];
+      remaining.delete(firstId);
+      let added = true;
+      while (added) {
+        added = false;
+        for (const id of Array.from(remaining)) {
+          const w = byId.get(id)!;
+          const connected = group.some(g =>
+            Math.hypot(g.start.x - w.start.x, g.start.y - w.start.y) < TOL ||
+            Math.hypot(g.start.x - w.end.x, g.start.y - w.end.y) < TOL ||
+            Math.hypot(g.end.x - w.start.x, g.end.y - w.start.y) < TOL ||
+            Math.hypot(g.end.x - w.end.x, g.end.y - w.end.y) < TOL
+          );
+          if (connected) {
+            group.push(w);
+            remaining.delete(id);
+            added = true;
+          }
+        }
+      }
+      if (group.length >= 3) groups.push(group);
+    }
+    return groups;
+  };
+
+  const allGroups: Wall[][] = [];
   for (const group of contourGroups.values()) {
-    // 🔄 تم التراجع — الشرط الأصلي (3 جدران)
-    if (group.length < 3) continue;
+    if (group.length >= 3) allGroups.push(group);
+  }
+  allGroups.push(...groupByProximity(freeBalconyWalls));
+  allGroups.push(...groupByProximity(freeNormalWalls));
+
+  // فلترة المجموعات الصالحة (مضلع ≥ 3 ومساحة > 0.5)
+  const validGroups: Wall[][] = [];
+  for (const group of allGroups) {
     const poly = buildContourPolygon(group, SLAB_BORDER_PROTRUSION);
     if (poly.length >= 3 && Number.isFinite(polygonArea(poly)) && polygonArea(poly) > 0.5) {
       validGroups.push(group);
     }
   }
 
-  if (validGroups.length > 1) {
-    return validGroups.map(group => {
-      const poly = buildContourPolygon(group, SLAB_BORDER_PROTRUSION);
-      const finalPoly = ensureCCW(poly);
-      return { polygon: finalPoly, loops: [finalPoly], valid: true };
-    });
+  if (validGroups.length === 0) {
+    return [extractBuildingFootprint(walls)];
   }
+
+  return validGroups.map(group => {
+    const poly = buildContourPolygon(group, SLAB_BORDER_PROTRUSION);
+    const finalPoly = ensureCCW(poly);
+    return { polygon: finalPoly, loops: [finalPoly], valid: true };
+  });
+}
 
   return [extractBuildingFootprint(walls)];
     }
