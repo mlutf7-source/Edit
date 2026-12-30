@@ -383,7 +383,6 @@ if (balconyMode) {
 }
 
 const newWall: Wall = {
-const newWall: Wall = {
   id: uuidv4(),
   start: { ...anchor },
   end: { ...finalEnd },
