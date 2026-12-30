@@ -124,14 +124,7 @@ export function useDrawing(
   });
   const ref = useRef(d);
   ref.current = d;
-  const [lastWallId, setLastWallId] = useState<string | null>(null);
-const lastBalconyRef = useRef<{ contourId: string; end: Point } | null>(null);
-
-useEffect(() => {
-  if (!balconyMode) {
-    lastBalconyRef.current = null;
-  }
-}, [balconyMode]);
+ const [lastWallId, setLastWallId] = useState<string | null>(null);
 
 const reset = useCallback(() => {
     const newState: DrawState = { active: false, type: null, originalStart: null, start: null, end: null, awaitingCurveSide: false };
@@ -301,15 +294,6 @@ const faceSnap = findSnapToFace(end, wallSnapCandidates, undefined, SNAP);
 
     const prevWall = findPrevWall(walls, cur.type);
     const normalSign = computeNormalSign(anchor, end, prevWall);
-
-    let contourId: string | undefined;
-if (balconyMode) {
-  const last = lastBalconyRef.current;
-  const isContinuous = last && Math.hypot(anchor.x - last.end.x, anchor.y - last.end.y) < 0.5;
-  contourId = isContinuous ? last.contourId : `balcony-${crypto.randomUUID()}`;
-  lastBalconyRef.current = { contourId, end: { ...end } };
-}
-
 const newWall: Wall = {
   id: uuidv4(),
   start: { ...anchor },
@@ -319,9 +303,8 @@ const newWall: Wall = {
   normalSign,
   lockDirection: false,
   lockLength: false,
-  lockMove: !balconyMode,   // ← جدران البلكونة قابلة للسحب
+  lockMove: !balconyMode,
   kind: getKind(cur.type, balconyMode),
-  ...(contourId ? { contourId } : {}),
 };
 
 onAdd(newWall);
@@ -374,14 +357,6 @@ const finish = useCallback(() => {
   const prevWall = findPrevWall(walls, cur.type);
   const normalSign = computeNormalSign(anchor, finalEnd, prevWall);
 
- let contourId: string | undefined;
-if (balconyMode) {
-  const last = lastBalconyRef.current;
-  const isContinuous = last && Math.hypot(anchor.x - last.end.x, anchor.y - last.end.y) < 0.5;
-  contourId = isContinuous ? last.contourId : `balcony-${crypto.randomUUID()}`;
-  lastBalconyRef.current = { contourId, end: { ...finalEnd } };
-}
-
 const newWall: Wall = {
   id: uuidv4(),
   start: { ...anchor },
@@ -391,9 +366,8 @@ const newWall: Wall = {
   normalSign,
   lockDirection: false,
   lockLength: false,
-  lockMove: !balconyMode,   // ← جدران البلكونة تبدأ غير مقفلة (قابلة للسحب)
+  lockMove: !balconyMode,
   kind: getKind(cur.type, balconyMode),
-  ...(contourId ? { contourId } : {}),
 };
 
 onAdd(newWall);
@@ -436,22 +410,13 @@ const newState: DrawState = {
   if (!cur.active || (cur.type !== 'curved-wall' && cur.type !== 'curved-land-boundary') || !cur.curveRadius || !cur.start || !cur.end) { reset(); return; }
   const chord = distance(cur.start, cur.end);
   if (cur.curveRadius <= chord / 2) { reset(); return; }
-  let contourId: string | undefined;
-if (balconyMode) {
-  const last = lastBalconyRef.current;
-  const isContinuous = last && Math.hypot(cur.start.x - last.end.x, cur.start.y - last.end.y) < 0.5;
-  contourId = isContinuous ? last.contourId : `balcony-${crypto.randomUUID()}`;
-  lastBalconyRef.current = { contourId, end: { ...cur.end } };
-}
-
 const newWall: Wall = {
   id: uuidv4(), start: { ...cur.start }, end: { ...cur.end },
   thickness: getThickness(cur.type),
   curveRadius: cur.curveRadius, curveSide: side,
   type: getWallType(cur.type), normalSign: side, lockDirection: false, lockLength: false,
-  lockMove: !balconyMode,   // ← جدران البلكونة قابلة للسحب
+  lockMove: !balconyMode,
   kind: getKind(cur.type, balconyMode),
-  ...(contourId ? { contourId } : {}),
 };
   onAdd(newWall);
   setLastWallId(newWall.id);
