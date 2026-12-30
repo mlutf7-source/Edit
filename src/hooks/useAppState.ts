@@ -1237,13 +1237,22 @@ const handleStartCurvedLandBoundary = useCallback(() => {
 // ✅ دالة: بدء وضع البلكونة على سقف دور محدد
 // ملاحظة: البلكونة على سقف الدور N تُرسم في مسقط الدور N+1 (لأنها تُفتح منه)
 const handleStartBalconyMode = useCallback((roofFloor: number) => {
-  if (roofFloor + 1 > maxFloor) {
-    studioNotify('لا يمكن إضافة بلكونة على سقف آخر دور — لا يوجد دور فوقه.');
-    return;
+  let targetFloor = roofFloor + 1;
+  if (targetFloor > maxFloor) {
+    // إنشاء دور جديد تلقائياً لرسم البلكونة على سقف الدور الأخير
+    const newFloor = maxFloor + 1;
+    setMaxFloor(newFloor);
+    setFloorHeights(prev => {
+      const next = [...prev];
+      while (next.length <= newFloor) next.push(3.0);
+      return next;
+    });
+    targetFloor = newFloor;
+    studioNotify(`تم إنشاء دور ${newFloor} تلقائياً لرسم البلكونة على سقف الدور ${roofFloor}.`);
   }
   setBalconyFloor(roofFloor);
   setBalconyMode(true);
-  setActiveFloor(roofFloor + 1);   // ← التبديل للدور الذي فوق السقف
+  setActiveFloor(targetFloor);
   setMode('drawing');
   setDrawingType('exterior');
 }, [maxFloor]);
