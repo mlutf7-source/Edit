@@ -4045,8 +4045,18 @@ onStartCurvedLandBoundary={state.handleStartCurvedLandBoundary}
           showFloorsPanel={showFloorsPanel}
           onToggleFloorsPanel={() => setShowFloorsPanel(v => !v)}
           onCancel={()=>{
-  if (state.balconyMode) state.handleEndBalconyMode();
-  else { state.setMode('view'); state.setDrawingType(null); }
+  if (state.balconyMode) {
+    // في وضع البلكونة: زر "تحديد" يُبدّل بين الرسم والعرض (مع حفظ وضع البلكونة)
+    if (state.mode === 'drawing') {
+      state.setMode('view');
+    } else {
+      state.setMode('drawing');
+      state.setDrawingType(state.drawingType || 'exterior');
+    }
+  } else {
+    state.setMode('view');
+    state.setDrawingType(null);
+  }
 }}
         />
       </div>
@@ -4387,24 +4397,19 @@ onStartCurvedLandBoundary={state.handleStartCurvedLandBoundary}
         اختر سقف الدور الذي تريد إضافة البلكونة عليه. ثم استخدم «جدار خارجي» أو «جدار منحني» لرسم البلكونة.
       </p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 12 }}>
-  {state.maxFloor === 0 ? (
-    <p style={{ margin: 0, padding: 12, background: '#fff3cd', color: '#856404',
-      border: '1px solid #ffeeba', borderRadius: 8, fontSize: 13, lineHeight: 1.7 }}>
-      لا يمكن إضافة بلكونة — لا يوجد دور فوق أي سقف. أضف دوراً أولاً من زر «الأدوار».
-    </p>
-  ) : (
-    Array.from({ length: state.maxFloor }, (_, i) => i).reverse().map(roofFloor => (
-      <button key={roofFloor} type="button" onClick={() => handleStartBalconyMode(roofFloor)}
-        style={{ padding: '12px 14px', borderRadius: 9, border: '1px solid #087f8c',
-          background: '#fff', color: '#087f8c', fontWeight: 700, fontSize: 14,
-          cursor: 'pointer', textAlign: 'right' }}>
-        سقف الدور {roofFloor === 0 ? 'الأرضي' : `الـ ${roofFloor}`}
-        <span style={{ fontSize: 11, color: '#666', marginRight: 8 }}>
-          (رسم في مسقط الدور {roofFloor + 1})
-        </span>
-      </button>
-    ))
-  )}
+{Array.from({ length: state.maxFloor + 1 }, (_, i) => i).reverse().map(roofFloor => (
+  <button key={roofFloor} type="button" onClick={() => handleStartBalconyMode(roofFloor)}
+    style={{ padding: '12px 14px', borderRadius: 9, border: '1px solid #087f8c',
+      background: '#fff', color: '#087f8c', fontWeight: 700, fontSize: 14,
+      cursor: 'pointer', textAlign: 'right' }}>
+    سقف الدور {roofFloor === 0 ? 'الأرضي' : `الـ ${roofFloor}`}
+    <span style={{ fontSize: 11, color: '#666', marginRight: 8 }}>
+      {roofFloor === state.maxFloor
+        ? '(سيتم إنشاء دور جديد للرسم تلقائياً)'
+        : `(رسم في مسقط الدور ${roofFloor + 1})`}
+    </span>
+  </button>
+))}
 </div>
       <div className="studio-ui-modal-actions" style={{ justifyContent: 'flex-end' }}>
         <button type="button" onClick={() => setShowBalconyFloorPicker(false)}>إلغاء</button>
