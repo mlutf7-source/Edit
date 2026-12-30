@@ -319,7 +319,7 @@ const newWall: Wall = {
   normalSign,
   lockDirection: false,
   lockLength: false,
-  lockMove: true,
+  lockMove: !balconyMode,   // ← جدران البلكونة قابلة للسحب
   kind: getKind(cur.type, balconyMode),
   ...(contourId ? { contourId } : {}),
 };
@@ -383,6 +383,7 @@ if (balconyMode) {
 }
 
 const newWall: Wall = {
+const newWall: Wall = {
   id: uuidv4(),
   start: { ...anchor },
   end: { ...finalEnd },
@@ -391,7 +392,7 @@ const newWall: Wall = {
   normalSign,
   lockDirection: false,
   lockLength: false,
-  lockMove: true,
+  lockMove: !balconyMode,   // ← جدران البلكونة تبدأ غير مقفلة (قابلة للسحب)
   kind: getKind(cur.type, balconyMode),
   ...(contourId ? { contourId } : {}),
 };
@@ -448,7 +449,8 @@ const newWall: Wall = {
   id: uuidv4(), start: { ...cur.start }, end: { ...cur.end },
   thickness: getThickness(cur.type),
   curveRadius: cur.curveRadius, curveSide: side,
-  type: getWallType(cur.type), normalSign: side, lockDirection: false, lockLength: false, lockMove: true,
+  type: getWallType(cur.type), normalSign: side, lockDirection: false, lockLength: false,
+  lockMove: !balconyMode,   // ← جدران البلكونة قابلة للسحب
   kind: getKind(cur.type, balconyMode),
   ...(contourId ? { contourId } : {}),
 };
