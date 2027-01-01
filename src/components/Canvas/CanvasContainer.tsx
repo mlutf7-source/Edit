@@ -1640,22 +1640,61 @@ if (!props.planImage!.locked) {
             {imageToolMode==='trace'&&<><button type="button" onPointerDown={e=>e.stopPropagation()} onClick={()=>setBoundaryTracePoints(points=>points.slice(0,-1))}>تراجع نقطة</button><button type="button" onPointerDown={e=>e.stopPropagation()} onClick={finishBoundaryTrace}>اعتماد الحدود</button></>}
             <button type="button" onPointerDown={e=>e.stopPropagation()} onClick={()=>{setVectorPreview(null);setSelectedPreviewPathIds(new Set());setSelectedRasterBoundaryPathIds(new Set());setImageToolMode(null);setCalibrationPoints([]);setBoundaryTracePoints([]);}}>إلغاء</button>
           </div>}
-          <CanvasZoomControls
-            onZoomIn={() => events.zoomAtPoint(size.w / 2, size.h / 2, 1.2)}
-            onZoomOut={() => events.zoomAtPoint(size.w / 2, size.h / 2, 1 / 1.2)}
-            onReset={reset}
-            
-showZoom={true}
-            
-            orthogonalMode={props.orthogonalMode}
-            
-            onToggleOrthogonal={props.onToggleOrthogonal}
-            onUndo={props.onUndo}
-            onRedo={props.onRedo}
-            canUndo={props.canUndo}
-            canRedo={props.canRedo}
-            
-          />
+    {/* شريط سفلي أيسر: تكبير/تصغير + اسم الدور المعروض */}
+<div
+  className="studio-bottom-left-panels"
+  style={{
+    position: 'absolute',
+    bottom: 16,
+    left: 16,
+    display: 'flex',
+    alignItems: 'stretch',
+    gap: 8,
+    zIndex: 5,
+  }}
+>
+  <CanvasZoomControls
+    onZoomIn={() => events.zoomAtPoint(size.w / 2, size.h / 2, 1.2)}
+    onZoomOut={() => events.zoomAtPoint(size.w / 2, size.h / 2, 1 / 1.2)}
+    onReset={reset}
+    showZoom={true}
+    orthogonalMode={props.orthogonalMode}
+    onToggleOrthogonal={props.onToggleOrthogonal}
+    onUndo={props.onUndo}
+    onRedo={props.onRedo}
+    canUndo={props.canUndo}
+    canRedo={props.canRedo}
+  />
+
+  {/* مؤشر الدور المعروض */}
+  <div
+    className="studio-floor-indicator"
+    title="الدور المعروض على شاشة الرسم"
+    style={{
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: '0 16px',
+      minWidth: 110,
+      minHeight: 44,
+      border: '2px solid #20b8c0',
+      borderRadius: 12,
+      background: '#0b2438',
+      color: '#f3fbff',
+      fontWeight: 700,
+      fontSize: 14,
+      fontFamily: 'inherit',
+      whiteSpace: 'nowrap',
+      boxSizing: 'border-box',
+      boxShadow: '0 4px 16px rgba(0,0,0,0.35)',
+      userSelect: 'none',
+    }}
+  >
+    {props.activeFloor === 0
+      ? 'الدور الأرضي'
+      : `الدور ${props.activeFloor}`}
+  </div>
+</div>
           
         </div>
       </div>
