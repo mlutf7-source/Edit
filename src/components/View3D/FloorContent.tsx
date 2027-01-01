@@ -216,22 +216,80 @@ export const FloorContent: React.FC<Props> = ({
     <>
       {/* 1 — الجدران */}
       {(() => {
+      return fWalls.flatMap((wall) => {
+  // ✅ جدار بارتفاع/منسوب مخصص (stairwell, برابيت, ...)
+  const hasCustomHeight = (wall.height !== undefined) || ((wall.baseElevation ?? 0) > 0);
+  if (hasCustomHeight && !wall.curveRadius) {
+    const wallHeight = wall.height ?? floorHeight;
+    const wallBase = wall.baseElevation ?? 0;
+    if (isCut && wallBase >= viewHeight) return [];
+    const visibleBase = wallBase;
+    const visibleTop = isCut ? Math.min(wallBase + wallHeight, viewHeight) : wallBase + wallHeight;
+    const visibleHeight = visibleTop - visibleBase;
+    if (visibleHeight <= 0.001) return [];
+    const dx = wall.end.x - wall.start.x;
+    const dy = wall.end.y - wall.start.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const midX = (wall.start.x + wall.end.x) / 2;
+    const midZ = (wall.start.y + wall.end.y) / 2;
+    const rotationY = -Math.atan2(dy, dx);
+    const centerY = visibleBase + visibleHeight / 2;
+    const box: WallBox = {
+      position: [midX, centerY, midZ],
+      size: [len, visibleHeight, wall.thickness],
+      rotationY,
+      isExterior: wall.type === 'exterior',
+      normalSign: wall.normalSign,
+    };
+    return [(
+      <Pickable key={`${wall.id}-custom`} target={{kind:'wall',id:wall.id,floor:floorIndex}} selected={selected} onPick={onPick}>
+        <WallMesh box={box} wall={wall} {...appearance(wall)} isCut={false} />
+      </Pickable>
+    )];
+  }
+  if (wall.curveRadius) {
         return fWalls.flatMap((wall) => {
           if (wall.curveRadius) {
-            return [(
-              <Pickable key={`curved-${wall.id}`} target={{kind:'wall',id:wall.id,floor:floorIndex}} selected={selected} onPick={onPick}><CurvedWallMesh
-                
-                wall={wall}
-                height={viewHeight}
-                {...appearance(wall)}
-                isCut={isCut}
-                cutColor={settings.cutSectionColor ?? '#B0B0B0'}
-                windows={fWindows}     // ✅ جديد
-                openings={fOpenings}   // ✅ جديد
-                doors={openingDoors}
-                doorElevations={doorElevations}
-              /></Pickable>
-            )];
+  const wallHeight = wall.height ?? floorHeight;
+  const wallBase = wall.baseElevation ?? 0;
+  const hasCustom = (wall.height !== undefined) || (wallBase > 0);
+  if (hasCustom) {
+    if (isCut && wallBase >= viewHeight) return [];
+    const visibleBase = wallBase;
+    const visibleTop = isCut ? Math.min(wallBase + wallHeight, viewHeight) : wallBase + wallHeight;
+    const visibleHeight = visibleTop - visibleBase;
+    if (visibleHeight <= 0.001) return [];
+    return [(
+      <Pickable key={`curved-${wall.id}`} target={{kind:'wall',id:wall.id,floor:floorIndex}} selected={selected} onPick={onPick}>
+        <group position={[0, visibleBase, 0]}>
+          <CurvedWallMesh
+            wall={wall}
+            height={visibleHeight}
+            {...appearance(wall)}
+            isCut={false}
+            cutColor={settings.cutSectionColor ?? '#B0B0B0'}
+            windows={[]}
+            openings={[]}
+            doors={[]}
+            doorElevations={{}}
+          />
+        </group>
+      </Pickable>
+    )];
+  }
+  return [(
+    <Pickable key={`curved-${wall.id}`} target={{kind:'wall',id:wall.id,floor:floorIndex}} selected={selected} onPick={onPick}><CurvedWallMesh
+      wall={wall}
+      height={viewHeight}
+      {...appearance(wall)}
+      isCut={isCut}
+      cutColor={settings.cutSectionColor ?? '#B0B0B0'}
+      windows={fWindows}
+      openings={fOpenings}
+      doors={openingDoors}
+      doorElevations={doorElevations}
+    /></Pickable>
+  )];
           }
 
           // ✅ تمرير fOpenings كمعامل سابع
