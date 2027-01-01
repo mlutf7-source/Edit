@@ -1272,6 +1272,18 @@ useEffect(() => {
             onChangeLength={edit.changeLength}
             onChangeRadius={edit.changeRadius}
             onFlipCurveSide={edit.flipCurveSide}
+            onChangeHeight={(h) => {
+  if (!edit.selectedWallId) return;
+  props.onWallsChange(filteredWalls.map(w =>
+    w.id === edit.selectedWallId ? { ...w, height: h } : w
+  ));
+}}
+onChangeBaseElevation={(e) => {
+  if (!edit.selectedWallId) return;
+  props.onWallsChange(filteredWalls.map(w =>
+    w.id === edit.selectedWallId ? { ...w, baseElevation: e } : w
+  ));
+}}
             onChangeThickness={edit.changeThickness}
             contourWalls={
               edit.selectedWall.contourId ? props.selectedContourWalls : undefined
