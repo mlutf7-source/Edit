@@ -17,6 +17,10 @@ export interface Wall {
   lockMove: boolean;
   kind?: WallKind;  // ✅ undefined = 'wall'
   floor?: number;
+  /** ارتفاع الجدار بالأمتار — إن لم يُحدَّد يُستخدم ارتفاع الدور */
+height?: number;
+/** منسوب بداية الجدار عن أرضية الدور بالأمتار — افتراضي 0 */
+baseElevation?: number;
   /** ✅ تقويس زاوية البداية */
   roundStartCorner?: boolean;
   /** ✅ تقويس زاوية النهاية */
