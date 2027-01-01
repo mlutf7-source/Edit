@@ -8,6 +8,8 @@ interface Props {
   onChangeLength: (len: number) => void;
   onChangeThickness: (t: number) => void;
   onChangeRadius: (radius: number) => void;
+  onChangeHeight?: (h: number | undefined) => void;
+onChangeBaseElevation?: (e: number | undefined) => void;
   onFlipCurveSide?: () => void;
   contourWalls?: Wall[];
   contourPerimeter?: number;
@@ -39,22 +41,28 @@ const normalizeNumber = (raw: string): number => {
 export const WallProperties: React.FC<Props> = ({
   wall, onChangeLength, onChangeThickness, onChangeRadius, onFlipCurveSide,
   contourWalls, contourPerimeter, contourArea, onUnlinkContour,
+  onChangeHeight, onChangeBaseElevation,
 }) => {
   const [lengthStr, setLengthStr] = useState('');
   const [thicknessStr, setThicknessStr] = useState('');
   const [radiusStr, setRadiusStr] = useState('');
   const [error, setError] = useState('');
+  const [heightStr, setHeightStr] = useState('');
+const [baseElevationStr, setBaseElevationStr] = useState('');
   useEffect(() => {
     if (!wall) {
-      setLengthStr(''); setThicknessStr(''); setRadiusStr(''); setError('');
-      return;
+  setLengthStr(''); setThicknessStr(''); setRadiusStr(''); setError('');
+  setHeightStr(''); setBaseElevationStr('');
+  return;
     }
     const actualLength = wall.curveRadius ? getWallActualLength(wall) : distance(wall.start, wall.end);
     setLengthStr(actualLength.toFixed(2));
     setThicknessStr(String(wall.thickness));
-    setRadiusStr(wall.curveRadius ? String(wall.curveRadius) : '');
-    setError('');
-  }, [wall]);
+      setRadiusStr(wall.curveRadius ? String(wall.curveRadius) : '');
+  setHeightStr(wall.height !== undefined ? String(wall.height) : '');
+  setBaseElevationStr(wall.baseElevation !== undefined ? String(wall.baseElevation) : '');
+  setError('');
+}, [wall]);
   if (!wall) return null;
   const isCurved = !!wall.curveRadius;
   const hasContour = !!contourWalls && contourWalls.length >= 2;
@@ -85,6 +93,32 @@ export const WallProperties: React.FC<Props> = ({
     }
     setError(''); onChangeRadius(value);
   };
+  const commitHeight = () => {
+  if (!onChangeHeight) return;
+  const trimmed = heightStr.trim();
+  if (trimmed === '') { setError(''); onChangeHeight(undefined); return; }
+  const value = normalizeNumber(heightStr);
+  if (!Number.isFinite(value) || value <= 0) {
+    setError('ارتفاع الجدار يجب أن يكون رقماً موجباً.');
+    setHeightStr(wall.height !== undefined ? String(wall.height) : '');
+    return;
+  }
+  setError(''); onChangeHeight(value);
+};
+
+const commitBaseElevation = () => {
+  if (!onChangeBaseElevation) return;
+  const trimmed = baseElevationStr.trim();
+  if (trimmed === '') { setError(''); onChangeBaseElevation(undefined); return; }
+  const value = normalizeNumber(baseElevationStr);
+  if (!Number.isFinite(value) || value < 0) {
+    setError('منسوب الجدار يجب أن يكون رقماً موجباً أو صفراً.');
+    setBaseElevationStr(wall.baseElevation !== undefined ? String(wall.baseElevation) : '');
+    return;
+  }
+  setError('');
+  onChangeBaseElevation(value === 0 ? undefined : value);
+};
   const onEnter = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') { event.preventDefault(); (event.currentTarget).blur(); }
     if (event.key === 'Escape') { event.currentTarget.blur(); }
@@ -126,9 +160,15 @@ export const WallProperties: React.FC<Props> = ({
         </div>
       )}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-        {field('studio-wall-length', isCurved ? 'طول القوس (م) — للعرض فقط' : 'الطول (م)', lengthStr, setLengthStr, commitLength, isCurved)}
-        {field('studio-wall-thickness', 'السماكة (م)', thicknessStr, setThicknessStr, commitThickness)}
-      </div>
+  {field('studio-wall-length', isCurved ? 'طول القوس (م) — للعرض فقط' : 'الطول (م)', lengthStr, setLengthStr, commitLength, isCurved)}
+  {field('studio-wall-thickness', 'السماكة (م)', thicknessStr, setThicknessStr, commitThickness)}
+</div>
+{(onChangeHeight || onChangeBaseElevation) && (
+  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+    {onChangeHeight && field('studio-wall-height', 'ارتفاع الجدار (م) — اتركه فارغاً للافتراضي', heightStr, setHeightStr, commitHeight)}
+    {onChangeBaseElevation && field('studio-wall-base-elevation', 'منسوب البداية (م)', baseElevationStr, setBaseElevationStr, commitBaseElevation)}
+  </div>
+)}
       {isCurved && (
         <div style={{ display: 'grid', gap: 10, padding: 10, background: colors.raised, borderRadius: 10, border: `1px solid ${colors.border}` }}>
           {field('studio-wall-radius', 'نصف قطر الانحناء (م)', radiusStr, setRadiusStr, commitRadius)}
