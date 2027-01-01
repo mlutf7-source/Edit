@@ -748,3 +748,41 @@ html,body,#root{width:100%;height:100%;margin:0;overflow:hidden}
   height: 38px !important;
   box-sizing: border-box;
 }
+/* ================================================
+   الشريط السفلي الأيسر (تكبير/تصغير + مؤشر الدور)
+   ================================================ */
+
+/* إعادة ضبط موضع شريط التكبير ليصبح داخل حاوية flex */
+.studio-bottom-left-panels > .studio-canvas-zoom-controls {
+  position: relative !important;
+  right: auto !important;
+  bottom: auto !important;
+  top: auto !important;
+  left: auto !important;
+  margin: 0 !important;
+}
+
+/* استقرار الحاوية على يسار أسفل الشاشة */
+.studio-bottom-left-panels {
+  pointer-events: auto;
+}
+
+/* مؤشر الدور — نفس الشكل البصري لشريط التكبير */
+.studio-floor-indicator {
+  font-family: 'Cairo', 'Tajawal', Arial, sans-serif;
+  letter-spacing: 0.2px;
+}
+
+@media (max-width: 600px) {
+  .studio-bottom-left-panels {
+    bottom: 10px !important;
+    left: 10px !important;
+    gap: 6px !important;
+  }
+  .studio-floor-indicator {
+    font-size: 12px !important;
+    padding: 0 10px !important;
+    min-width: 90px !important;
+    min-height: 38px !important;
+  }
+}
