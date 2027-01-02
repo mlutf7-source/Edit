@@ -214,13 +214,12 @@ export const FloorContent: React.FC<Props> = ({
   },[fWalls,fWindows,fDoors,fOpenings,corners,doorElevations,windowGroups,openingDoors]);
   return (
     <>
-{/* 1 — الجدران */}
+      {/* 1 — الجدران */}
 {(() => {
   return fWalls.flatMap((wall) => {
-    // ✅ جدار بارتفاع/منسوب مخصص
     const hasCustomHeight = (wall.height !== undefined) || ((wall.baseElevation ?? 0) > 0);
 
-    // ✅ جدار مستقيم بارتفاع/منسوب مخصص
+    // ✅ جدار مستقيم — مخصص (ارتفاع/منسوب)
     if (hasCustomHeight && !wall.curveRadius) {
       const wallHeight = wall.height ?? floorHeight;
       const wallBase = wall.baseElevation ?? 0;
@@ -229,28 +228,31 @@ export const FloorContent: React.FC<Props> = ({
       const visibleTop = isCut ? Math.min(wallBase + wallHeight, viewHeight) : wallBase + wallHeight;
       const visibleHeight = visibleTop - visibleBase;
       if (visibleHeight <= 0.001) return [];
-      const dx = wall.end.x - wall.start.x;
-      const dy = wall.end.y - wall.start.y;
-      const len = Math.hypot(dx, dy) || 1;
-      const midX = (wall.start.x + wall.end.x) / 2;
-      const midZ = (wall.start.y + wall.end.y) / 2;
-      const rotationY = -Math.atan2(dy, dx);
-      const centerY = visibleBase + visibleHeight / 2;
-      const box: WallBox = {
-        position: [midX, centerY, midZ],
-        size: [len, visibleHeight, wall.thickness],
-        rotationY,
-        isExterior: wall.type === 'exterior',
-        normalSign: wall.normalSign,
-      };
-      return [(
-        <Pickable key={`${wall.id}-custom`} target={{kind:'wall',id:wall.id,floor:floorIndex}} selected={selected} onPick={onPick}>
-          <WallMesh box={box} wall={wall} {...appearance(wall)} isCut={false} />
-        </Pickable>
-      )];
+      // ✅ استخدام splitWallByOpenings للتموضع الصحيح + ثقوب النوافذ/الأبواب
+      const boxes = splitWallByOpenings(
+        wall, windowGroups.map(g=>g.window), openingDoors, visibleHeight, visibleHeight,
+        doorElevations, fOpenings,
+      );
+      return boxes.flatMap(box => trimBox(wall, box)).map((box, idx) => {
+        const shiftedBox: WallBox = {
+          ...box,
+          position: [box.position[0], box.position[1] + visibleBase, box.position[2]],
+        };
+        return (
+          <Pickable key={`${wall.id}-custom-${idx}`} target={{kind:'wall',id:wall.id,floor:floorIndex}} selected={selected} onPick={onPick}>
+            <WallMesh
+              wall={wall}
+              box={shiftedBox}
+              windowSill={false}
+              {...appearance(wall)}
+              isCut={false}
+            />
+          </Pickable>
+        );
+      });
     }
 
-    // ✅ جدار منحني (مع دعم الارتفاع/المنسوب المخصص)
+    // ✅ جدار منحني (مخصص أو عادي)
     if (wall.curveRadius) {
       const wallHeight = wall.height ?? floorHeight;
       const wallBase = wall.baseElevation ?? 0;
@@ -270,10 +272,10 @@ export const FloorContent: React.FC<Props> = ({
                 {...appearance(wall)}
                 isCut={false}
                 cutColor={settings.cutSectionColor ?? '#B0B0B0'}
-                windows={[]}
-                openings={[]}
-                doors={[]}
-                doorElevations={{}}
+                windows={fWindows}
+                openings={fOpenings}
+                doors={openingDoors}
+                doorElevations={doorElevations}
               />
             </group>
           </Pickable>
@@ -296,30 +298,33 @@ export const FloorContent: React.FC<Props> = ({
       )];
     }
 
-    // ✅ جدار مستقيم عادي (مع الفتحات)
+    // ✅ جدار مستقيم عادي
     const boxes = splitWallByOpenings(
       wall, windowGroups.map(g=>g.window), openingDoors, floorHeight, viewHeight,
       doorElevations, fOpenings,
     );
 
     return boxes.flatMap(box=>trimBox(wall,box)).map((box, idx) => (
-      <Pickable key={`${wall.id}-${idx}`} target={{kind:'wall',id:wall.id,floor:floorIndex}} selected={selected} onPick={onPick}><WallMesh
-        wall={wall}
-        box={box}
-        windowSill={Math.abs(box.position[1]+box.size[1]/2-SILL_HEIGHT)<.0001 && windowGroups.some(({window:o})=>{
-          if(o.wallId!==wall.id)return false;
-          const dx=wall.end.x-wall.start.x,dy=wall.end.y-wall.start.y,len=Math.hypot(dx,dy)||1;
-          const along=(p:{x:number;y:number})=>((p.x-wall.start.x)*dx+(p.y-wall.start.y)*dy)/len;
-          const mid=o.center?along(o.center):o.position+o.width/2;
-          return Math.abs(along({x:box.position[0],y:box.position[2]})-mid)+box.size[0]/2<=o.width/2+.001;
-        })}
-        {...appearance(wall)}
-        isCut={isCut}
-        cutColor={settings.cutSectionColor ?? '#B0B0B0'}
-      /></Pickable>
+      <Pickable key={`${wall.id}-${idx}`} target={{kind:'wall',id:wall.id,floor:floorIndex}} selected={selected} onPick={onPick}>
+        <WallMesh
+          wall={wall}
+          box={box}
+          windowSill={Math.abs(box.position[1]+box.size[1]/2-SILL_HEIGHT)<.0001 && windowGroups.some(({window:o})=>{
+            if(o.wallId!==wall.id)return false;
+            const dx=wall.end.x-wall.start.x,dy=wall.end.y-wall.start.y,len=Math.hypot(dx,dy)||1;
+            const along=(p:{x:number;y:number})=>((p.x-wall.start.x)*dx+(p.y-wall.start.y)*dy)/len;
+            const mid=o.center?along(o.center):o.position+o.width/2;
+            return Math.abs(along({x:box.position[0],y:box.position[2]})-mid)+box.size[0]/2<=o.width/2+.001;
+          })}
+          {...appearance(wall)}
+          isCut={isCut}
+          cutColor={settings.cutSectionColor ?? '#B0B0B0'}
+        />
+      </Pickable>
     ));
   });
 })()}
+        
       {corners.map(({rc,g,a,b})=><RoundedCornerMesh key={rc.id} g={g} uvStart={((g.tangentA.x-a.start.x)*(a.end.x-a.start.x)+(g.tangentA.y-a.start.y)*(a.end.y-a.start.y))/(Math.hypot(a.end.x-a.start.x,a.end.y-a.start.y)||1)} uvDirection={((g.tangentA.x-a.start.x)*(a.end.x-a.start.x)+(g.tangentA.y-a.start.y)*(a.end.y-a.start.y))<Math.pow(Math.hypot(a.end.x-a.start.x,a.end.y-a.start.y),2)/2?-1:1} height={viewHeight} exterior={a.type==='exterior'||b.type==='exterior'} {...appearance(a.type==='exterior' ? a : b)} isCut={isCut} cutColor={settings.cutSectionColor ?? '#B0B0B0'}/>)}
       <FacadeRelief paths={facadePaths} settings={settings} height={viewHeight} floor={floorIndex} selected={selected} onPick={onPick} onBlockEdit={onBlockEdit} lockDrag={lockDrag} />
       <FacadeDecorations paths={facadePaths} settings={settings} height={viewHeight} fullHeight={floorHeight}/>
